@@ -147,6 +147,7 @@ iOSApp/Sources/Data/Client/S3ImageUploadClient.swift
 iOSApp/Sources/Data/Client/StoreAdImpressionQueueClient.swift
 iOSApp/Sources/Data/Client/StoreKitClient.swift
 iOSApp/Sources/Data/Client/UserDefaultsClient.swift
+iOSApp/Sources/Data/DebugAPIEnvironment.swift
 iOSApp/Sources/Data/ConstantValues.swift
 iOSApp/Sources/Data/Fetcher/AdvertiserAuthDataFetcher.swift
 iOSApp/Sources/Data/Fetcher/CreditDataFetcher.swift
@@ -193,6 +194,7 @@ iOSApp/Sources/Presentation/View/Advertiser/StoreEdit/StoreEditFeature.swift
 iOSApp/Sources/Presentation/View/App/Onboarding/Onboarding.swift
 iOSApp/Sources/Presentation/View/App/Root/RootFeature.swift
 iOSApp/Sources/Presentation/View/App/Settings/SettingsFeature.swift
+iOSApp/Sources/Presentation/View/App/Settings/DebugMenuFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ChangePassword/ChangePasswordFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ConfirmSignIn/ConfirmSignInFeature.swift
 iOSApp/Sources/Presentation/View/Auth/Login/LoginFeature.swift
