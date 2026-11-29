@@ -7,9 +7,10 @@ public enum SponsorshipPlan: String, Entity {
 }
 
 public struct Sponsorship: Entity, Identifiable {
+    /// Stable opaque identifier. It must not expose an owner ID or Apple transaction ID.
     public let id: String
     public let editionId: Edition.ID
-    @NullEncodable public var storeId: Store.ID?
+    @NullEncodable public var ownerId: String?
     public let name: String
     public let plan: SponsorshipPlan
     public let grantedAt: Date
@@ -19,7 +20,7 @@ public struct Sponsorship: Entity, Identifiable {
     public init(
         id: String,
         editionId: Edition.ID,
-        storeId: Store.ID? = nil,
+        ownerId: String? = nil,
         name: String,
         plan: SponsorshipPlan,
         grantedAt: Date,
@@ -28,7 +29,7 @@ public struct Sponsorship: Entity, Identifiable {
     ) {
         self.id = id
         self.editionId = editionId
-        self.storeId = storeId
+        self.ownerId = ownerId
         self.name = name
         self.plan = plan
         self.grantedAt = grantedAt
