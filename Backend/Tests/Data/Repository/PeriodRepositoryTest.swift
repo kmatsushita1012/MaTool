@@ -62,6 +62,38 @@ struct PeriodRepositoryTest {
     }
 
     @Test
+    func query_祭典配下の全Editionから期間を取得して並べる() async throws {
+        let olderEdition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
+        let newerEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
+        let earlierPeriod = Period.mock(
+            id: "period-2026",
+            editionId: olderEdition.id,
+            date: .init(year: 2026, month: 2, day: 22)
+        )
+        let laterPeriod = Period.mock(
+            id: "period-2027",
+            editionId: newerEdition.id,
+            date: .init(year: 2027, month: 2, day: 22)
+        )
+        var periodQueryCount = 0
+        let store = DataStoreMock(queryHandler: { _, _, _, _, _, type in
+            if type == EditionRecord.self {
+                return try JSONEncoder().encode([EditionRecord(newerEdition), EditionRecord(olderEdition)])
+            }
+
+            let period = periodQueryCount == 0 ? laterPeriod : earlierPeriod
+            periodQueryCount += 1
+            return try JSONEncoder().encode([try PeriodRecord(period)])
+        })
+        let repository = make(dataStore: store)
+
+        let periods = try await repository.query(by: "festival-1")
+
+        #expect(periods == [earlierPeriod, laterPeriod])
+        #expect(periodQueryCount == 2)
+    }
+
+    @Test
     func post_新しいキーで保存する() async throws {
         let period = Period.mock(id: "period-1", editionId: "edition-1")
         var saved: PeriodRecord?

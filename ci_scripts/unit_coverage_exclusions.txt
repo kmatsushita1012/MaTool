@@ -5,6 +5,7 @@ Backend/Sources/Data/Auth/AuthManager.swift | Cognito認証アダプタの抽象
 Backend/Sources/Data/Auth/CognitoAuthManager.swift | AWS Cognito SDKとの接続（インフラ）
 Backend/Sources/Data/Client/S3ImageClient.swift | AWS S3 SDKとの接続（インフラ）
 Backend/Sources/Data/Database/DynamoDBStore.swift | AWS DynamoDB SDKとの接続（インフラ）
+Backend/Sources/Data/Database/DatabaseConfiguration.swift | DynamoDBテーブル名をProcess環境から静的初期化する起動設定（インフラ）
 Backend/Sources/Data/Repository/Repository.swift | 抽象リポジトリ宣言のみ、実行可能行の計測なし
 Backend/Sources/Infrastructure/APIGateway.swift | AWS Lambdaイベント境界（追加依存不可）
 Backend/Sources/Utils/Environment.swift | 環境変数と設定ファイルの読込（インフラ）

@@ -127,6 +127,72 @@ struct EditionControllerTest {
         #expect(try ActiveEdition.from(response.body) == expected)
         #expect(receivedEditionId == "edition-2024")
     }
+
+    @Test
+    func ユーザー未設定時は全操作でGuestをUsecaseへ渡す() async throws {
+        var receivedUsers: [UserRole] = []
+        let edition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
+        let pack = EditionPack(edition: edition, periods: [])
+        let usecase = EditionUsecaseSpy(
+            queryHandler: { _, user in
+                receivedUsers.append(user)
+                return EditionListResponse(editions: [], activeEditionId: nil)
+            },
+            createHandler: { _, _, user in
+                receivedUsers.append(user)
+                return pack
+            },
+            getHandler: { _, _, user in
+                receivedUsers.append(user)
+                return pack
+            },
+            putHandler: { _, _, submittedPack, user in
+                receivedUsers.append(user)
+                return submittedPack
+            },
+            putActiveHandler: { festivalId, editionId, user in
+                receivedUsers.append(user)
+                return ActiveEdition(festivalId: festivalId, editionId: editionId)
+            }
+        )
+        let subject = make(usecase: usecase)
+        let queryRequest = Application.Request.make(
+            method: .get,
+            path: "/v1/festivals/festival-1/editions",
+            parameters: ["festivalId": "festival-1"]
+        )
+        let createRequest = Application.Request.make(
+            method: .post,
+            path: "/v1/festivals/festival-1/editions",
+            parameters: ["festivalId": "festival-1"],
+            body: try EditionCreateForm(year: 2027).toString()
+        )
+        let getRequest = Application.Request.make(
+            method: .get,
+            path: "/v1/festivals/festival-1/editions/2027",
+            parameters: ["festivalId": "festival-1", "year": "2027"]
+        )
+        let putRequest = Application.Request.make(
+            method: .put,
+            path: "/v1/festivals/festival-1/editions/2027",
+            parameters: ["festivalId": "festival-1", "year": "2027"],
+            body: try pack.toString()
+        )
+        let putActiveRequest = Application.Request.make(
+            method: .put,
+            path: "/v1/festivals/festival-1/active-edition",
+            parameters: ["festivalId": "festival-1"],
+            body: try ActiveEditionUpdateForm(editionId: edition.id).toString()
+        )
+
+        _ = try await subject.query(request: queryRequest, next: next)
+        _ = try await subject.create(request: createRequest, next: next)
+        _ = try await subject.get(request: getRequest, next: next)
+        _ = try await subject.put(request: putRequest, next: next)
+        _ = try await subject.putActive(request: putActiveRequest, next: next)
+
+        #expect(receivedUsers == Array(repeating: .guest, count: 5))
+    }
 }
 
 private extension EditionControllerTest {
