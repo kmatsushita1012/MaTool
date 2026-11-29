@@ -24,4 +24,30 @@ struct AdvertisementDTOTests {
         #expect(object["ownerId"] == nil)
         #expect(object["purchaseAccountToken"] == nil)
     }
+
+    @Test("AdCandidate は配信対象のEditionを保持し、旧呼び出し元もdecodeできる")
+    func adCandidateRoundTripsEdition() throws {
+        let candidate = AdCandidate(
+            storeId: "store-1",
+            festivalId: "festival-1",
+            editionId: "edition-2027",
+            placement: .banner,
+            imagePath: "https://cdn.example/banner.jpg",
+            updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            impressionId: "impression-1",
+            impressionToken: "token"
+        )
+
+        let data = try JSONEncoder().encode(candidate)
+        #expect(try JSONDecoder().decode(AdCandidate.self, from: data) == candidate)
+        #expect(AdCandidate(
+            storeId: "store-1",
+            festivalId: "festival-1",
+            placement: .banner,
+            imagePath: "image",
+            updatedAt: .now,
+            impressionId: "impression-1",
+            impressionToken: "token"
+        ).editionId == nil)
+    }
 }
