@@ -617,10 +617,6 @@ private extension RootFeature.Destination.Action {
              .adminFestival(.signOutReceived(.success(let launchState))),
              .advertiserDashboard(.signOutReceived(.success(let launchState))):
             launchState
-        case .adminDistrict(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))),
-             .adminFestival(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))),
-             .advertiserDashboard(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))):
-            launchState
         default:
             nil
         }

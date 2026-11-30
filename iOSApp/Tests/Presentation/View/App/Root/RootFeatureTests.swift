@@ -319,10 +319,15 @@ struct RootFeatureTests {
         let fixture = RootFeatureFixture()
         let appState = Shared<AppState?>(value: fixture.appState)
         let role = UserRole.headquarter(fixture.festival.id)
-        let settings = SettingsFeature.State(
-            selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
-            festivals: [fixture.festival], userRole: role, appState: appState
-        )
+        let settings = withDependencies {
+            $0.installTestSpies()
+            $0.values = rootTestConstantValues()
+        } operation: {
+            SettingsFeature.State(
+                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                festivals: [fixture.festival], userRole: role, appState: appState
+            )
+        }
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
@@ -353,10 +358,15 @@ struct RootFeatureTests {
         let fixture = RootFeatureFixture()
         let appState = Shared<AppState?>(value: fixture.appState)
         let role = UserRole.headquarter(fixture.festival.id)
-        let settings = SettingsFeature.State(
-            selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
-            festivals: [fixture.festival], userRole: role, appState: appState
-        )
+        let settings = withDependencies {
+            $0.installTestSpies()
+            $0.values = rootTestConstantValues()
+        } operation: {
+            SettingsFeature.State(
+                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                festivals: [fixture.festival], userRole: role, appState: appState
+            )
+        }
         var dashboard = FestivalDashboardFeature.State(fixture.festival, appState: appState)
         dashboard.destination = .settings(settings)
         var initial = RootFeature.State(appState: appState)

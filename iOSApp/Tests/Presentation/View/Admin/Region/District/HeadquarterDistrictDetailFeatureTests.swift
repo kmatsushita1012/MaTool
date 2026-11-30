@@ -191,6 +191,28 @@ struct HeadquarterDistrictDetailFeatureTests {
         await store.finish()
     }
 
+    @Test("日程表PDFの出力処理を最後まで実行して共有URLを保存する")
+    @MainActor
+    func tableExportCompletesAndStoresURL() async {
+        let store = TestStore(initialState: makeState()) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: { $0.installTestSpies() }
+        let expectedURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(store.state.district.pdfFileName(suffix: "_行動表"))
+
+        await store.send(.tableExportTapped) {
+            $0.activeExportKind = .table
+        }
+        await store.receive(.batchExportReceived(.success(expectedURL))) {
+            $0.activeExportKind = nil
+            $0.url = expectedURL
+        }
+        #expect(!store.state.isExportLoading)
+        #expect(store.state.url == expectedURL)
+        try? FileManager.default.removeItem(at: expectedURL)
+        await store.finish()
+    }
+
     @Test("保存・経路読込・PDF出力の失敗は同じ方法で状態を解除し理由を表示する")
     @MainActor
     func failuresClearAllBusyFlags() async {
