@@ -29,15 +29,26 @@ public struct PublicStore: DTO, Identifiable {
 public struct AdCandidate: DTO {
     public let storeId: Store.ID
     public let festivalId: Festival.ID
+    @NullEncodable public var editionId: Edition.ID?
     public let placement: StoreAdPlacement
     public let imagePath: String
     public let updatedAt: Date
     public let impressionId: String
     public let impressionToken: String
 
-    public init(storeId: String, festivalId: Festival.ID, placement: StoreAdPlacement, imagePath: String, updatedAt: Date, impressionId: String, impressionToken: String) {
+    public init(
+        storeId: String,
+        festivalId: Festival.ID,
+        editionId: Edition.ID? = nil,
+        placement: StoreAdPlacement,
+        imagePath: String,
+        updatedAt: Date,
+        impressionId: String,
+        impressionToken: String
+    ) {
         self.storeId = storeId
         self.festivalId = festivalId
+        self.editionId = editionId
         self.placement = placement
         self.imagePath = imagePath
         self.updatedAt = updatedAt

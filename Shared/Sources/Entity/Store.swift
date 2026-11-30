@@ -4,6 +4,8 @@ public struct Store: Entity, Identifiable {
     public let id: String
     public let festivalId: Festival.ID
     public let ownerId: String
+    /// Legacy purchase binding, retained only until the Credit/IAP migration in #478.
+    @available(*, deprecated, message: "旧店舗購入Tokenです。#478の利用側移行後に削除します。")
     public let purchaseAccountToken: UUID
     public var name: String
     @NullEncodable public var address: String?
