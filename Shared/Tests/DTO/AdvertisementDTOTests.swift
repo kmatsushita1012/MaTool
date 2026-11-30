@@ -49,5 +49,25 @@ struct AdvertisementDTOTests {
             impressionId: "impression-1",
             impressionToken: "token"
         ).editionId == nil)
+
+        var legacyObject = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacyObject.removeValue(forKey: "editionId")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
+        #expect(try JSONDecoder().decode(AdCandidate.self, from: legacyData).editionId == nil)
+    }
+
+    @Test("広告とImpressionの報告DTOをCodableで往復できる")
+    func advertisementReportRequestsRoundTrip() throws {
+        let impression = ImpressionReportRequest(impressionId: "impression-1", impressionToken: "token")
+        #expect(try JSONDecoder().decode(ImpressionReportRequest.self, from: JSONEncoder().encode(impression)) == impression)
+
+        let report = AdvertisementReportRequest(storeId: "store-1", placement: .interstitial, reason: "image issue")
+        #expect(try JSONDecoder().decode(AdvertisementReportRequest.self, from: JSONEncoder().encode(report)) == report)
+
+        let reportWithoutPlacement = AdvertisementReportRequest(storeId: "store-2", reason: "other")
+        #expect(try JSONDecoder().decode(
+            AdvertisementReportRequest.self,
+            from: JSONEncoder().encode(reportWithoutPlacement)
+        ) == reportWithoutPlacement)
     }
 }

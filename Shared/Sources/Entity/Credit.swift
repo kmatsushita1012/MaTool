@@ -136,22 +136,41 @@ public struct PurchaseRecord: Entity, Identifiable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         transactionId = try container.decode(String.self, forKey: .transactionId)
-        originalTransactionId = try container.decodeIfPresent(String.self, forKey: .originalTransactionId) ?? transactionId
-        _storeId = try container.decode(NullEncodable<Store.ID>.self, forKey: .storeId)
+
+        let decodedPlan = try container.decodeIfPresent(SponsorshipPlan.self, forKey: .plan)
+        let isLegacyCreditRecord = decodedPlan == nil
+            && container.contains(.storeId)
+            && container.contains(.creditedAmount)
+            && container.contains(.creditGranted)
+            && container.contains(.refundDeductedCredits)
+
+        if isLegacyCreditRecord {
+            // Old Credit records had no transaction-series ID; only those records may use this fallback.
+            originalTransactionId = try container.decodeIfPresent(String.self, forKey: .originalTransactionId) ?? transactionId
+            _plan = try container.decode(NullEncodable<SponsorshipPlan>.self, forKey: .plan)
+            _storeId = try container.decode(NullEncodable<Store.ID>.self, forKey: .storeId)
+            creditedAmount = try container.decode(Int.self, forKey: .creditedAmount)
+            creditGranted = try container.decode(Bool.self, forKey: .creditGranted)
+            refundDeductedCredits = try container.decode(Int.self, forKey: .refundDeductedCredits)
+        } else {
+            originalTransactionId = try container.decode(String.self, forKey: .originalTransactionId)
+            _plan = NullEncodable(wrappedValue: try container.decode(SponsorshipPlan.self, forKey: .plan))
+            _storeId = NullEncodable(wrappedValue: nil)
+            creditedAmount = 0
+            creditGranted = false
+            refundDeductedCredits = 0
+        }
+
         _ownerId = try container.decode(NullEncodable<String>.self, forKey: .ownerId)
         _appAccountToken = try container.decode(NullEncodable<UUID>.self, forKey: .appAccountToken)
         productId = try container.decode(String.self, forKey: .productId)
-        creditedAmount = try container.decodeIfPresent(Int.self, forKey: .creditedAmount) ?? 0
         purchasedAt = try container.decode(Date.self, forKey: .purchasedAt)
         environment = try container.decode(String.self, forKey: .environment)
-        creditGranted = try container.decodeIfPresent(Bool.self, forKey: .creditGranted) ?? false
-        refundStatus = try container.decodeIfPresent(PurchaseRefundStatus.self, forKey: .refundStatus) ?? .active
-        refundDeductedCredits = try container.decodeIfPresent(Int.self, forKey: .refundDeductedCredits) ?? 0
+        refundStatus = try container.decode(PurchaseRefundStatus.self, forKey: .refundStatus)
         _lastRefundEventSignedDate = try container.decode(NullEncodable<Date>.self, forKey: .lastRefundEventSignedDate)
         _refundedAt = try container.decode(NullEncodable<Date>.self, forKey: .refundedAt)
         _festivalId = try container.decode(NullEncodable<Festival.ID>.self, forKey: .festivalId)
         _editionId = try container.decode(NullEncodable<Edition.ID>.self, forKey: .editionId)
-        _plan = try container.decode(NullEncodable<SponsorshipPlan>.self, forKey: .plan)
         _expiresAt = try container.decode(NullEncodable<Date>.self, forKey: .expiresAt)
     }
 

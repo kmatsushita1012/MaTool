@@ -55,6 +55,34 @@ struct CreditTests {
         #expect(try JSONDecoder().decode(PurchaseHistoryItem.self, from: JSONEncoder().encode(item)) == item)
     }
 
+    @Test("旧Credit購入履歴はcreditedAmountを保持する")
+    func legacyPurchaseHistoryRoundTripsCreditAmount() throws {
+        let item = PurchaseHistoryItem(
+            transactionId: "legacy-history",
+            productId: "credit-250",
+            creditedAmount: 250,
+            purchasedAt: Date(timeIntervalSince1970: 1_700_000_000)
+        )
+        let data = try JSONEncoder().encode(item)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        #expect(item.id == "legacy-history")
+        #expect(object["creditedAmount"] as? Int == 250)
+        #expect(try JSONDecoder().decode(PurchaseHistoryItem.self, from: data) == item)
+    }
+
+    @Test("旧Credit購入結果はcreditedAmountとbalanceを保持する")
+    func legacyPurchaseResultRoundTripsCreditBalance() throws {
+        let result = PurchaseResult(transactionId: "legacy-result", creditedAmount: 500, balance: 1_000)
+        let data = try JSONEncoder().encode(result)
+        let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+
+        #expect(object["creditedAmount"] as? Int == 500)
+        #expect(object["balance"] as? Int == 1_000)
+        #expect(result.sponsorship == nil)
+        #expect(try JSONDecoder().decode(PurchaseResult.self, from: data) == result)
+    }
+
     @Test("確定済み協賛の購入履歴はFestival・Edition・planを保持する")
     func confirmedSponsorshipHistoryRoundTrips() throws {
         let item = PurchaseHistoryItem(
@@ -102,6 +130,57 @@ struct CreditTests {
         #expect(decoded.originalTransactionId == "transaction-1")
         #expect(decoded.editionId == nil)
         #expect(decoded.plan == nil)
+
+        object.removeValue(forKey: "refundStatus")
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(
+                PurchaseRecord.self,
+                from: JSONSerialization.data(withJSONObject: object)
+            )
+        }
+    }
+
+    @Test("協賛PurchaseRecordの必須取引系列・plan・返金状態が欠けるとdecodeに失敗する")
+    func sponsorshipPurchaseRecordRejectsMissingRequiredFields() throws {
+        let record = PurchaseRecord(
+            transactionId: "transaction-required",
+            originalTransactionId: "original-required",
+            productId: "sponsorship.silver",
+            plan: .silver,
+            purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            environment: "Sandbox"
+        )
+        let encoded = try JSONEncoder().encode(record)
+        let object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+
+        for key in [
+            "transactionId",
+            "originalTransactionId",
+            "productId",
+            "plan",
+            "purchasedAt",
+            "environment",
+            "refundStatus"
+        ] {
+            var malformedObject = object
+            malformedObject.removeValue(forKey: key)
+
+            #expect(throws: DecodingError.self) {
+                try JSONDecoder().decode(
+                    PurchaseRecord.self,
+                    from: JSONSerialization.data(withJSONObject: malformedObject)
+                )
+            }
+        }
+
+        var nullRefundObject = object
+        nullRefundObject["refundStatus"] = NSNull()
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(
+                PurchaseRecord.self,
+                from: JSONSerialization.data(withJSONObject: nullRefundObject)
+            )
+        }
     }
 
     @Test("通知先行レコードは広告主・Festival・Edition未確定を表現する")
