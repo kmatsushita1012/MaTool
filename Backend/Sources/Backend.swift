@@ -13,6 +13,7 @@ struct MaToolAPI: APIGateway {
         ImageRouter()
         StoreRouter()
         PurchaseRouter()
+        SponsorshipRouter()
         AdvertisementRouter()
         FestivalRouter()
         DistrictRouter()

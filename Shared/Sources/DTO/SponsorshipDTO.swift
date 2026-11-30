@@ -1,6 +1,6 @@
 import Foundation
 
-public struct PublicSponsorshipCredit: DTO, Identifiable {
+public struct PublicSponsorship: DTO, Identifiable {
     public let id: Sponsorship.ID
     public let name: String
     public let plan: SponsorshipPlan
@@ -24,19 +24,35 @@ public struct PublicSponsorshipCredit: DTO, Identifiable {
     }
 }
 
-public struct SponsorshipCreditsResponse: DTO {
+/// Purchase confirmation payload that returns the qualification without its
+/// transaction source IDs or advertiser account ID.
+public struct SponsorshipPurchaseReceipt: DTO, Identifiable {
+    public let id: Sponsorship.ID
+    public let editionId: Edition.ID
+    public let name: String
+    public let plan: SponsorshipPlan
+
+    public init(sponsorship: Sponsorship) {
+        id = sponsorship.id
+        editionId = sponsorship.editionId
+        name = sponsorship.name
+        plan = sponsorship.plan
+    }
+}
+
+public struct SponsorshipListResponse: DTO {
     public let festivalId: Festival.ID
     public let editionId: Edition.ID
-    public let credits: [PublicSponsorshipCredit]
+    public let sponsorships: [PublicSponsorship]
 
     public init(
         festivalId: Festival.ID,
         editionId: Edition.ID,
-        credits: [PublicSponsorshipCredit]
+        sponsorships: [PublicSponsorship]
     ) {
         self.festivalId = festivalId
         self.editionId = editionId
-        self.credits = credits
+        self.sponsorships = sponsorships
     }
 }
 

@@ -14,6 +14,11 @@ extension DependencyValues {
 }
 
 struct AdvertisingEnvironment: Sendable {
+    enum PurchaseKind: Sendable, Equatable { case singleYear, annual }
+    struct SponsorshipProduct: Sendable, Equatable {
+        let plan: SponsorshipPlan
+        let kind: PurchaseKind
+    }
     let maximumStoresPerOwner: Int
     let impressionTokenSecret: String
     let appStoreBundleId: String
@@ -24,6 +29,7 @@ struct AdvertisingEnvironment: Sendable {
     let appStoreEnvironment: AppStoreEnvironment
     let appleRootCertificates: [Data]
     let productCredits: [String: Int]
+    let sponsorshipProducts: [String: SponsorshipProduct]
     let reportTopicARN: String
 
     init(environment supplied: [String: String]? = nil) {
@@ -43,6 +49,24 @@ struct AdvertisingEnvironment: Sendable {
         if let product = environment["STORE_CREDIT_PRODUCT_ID_500"], !product.isEmpty { credits[product] = 500 }
         if let product = environment["STORE_CREDIT_PRODUCT_ID_1000"], !product.isEmpty { credits[product] = 1_000 }
         productCredits = credits
+        var sponsorshipProducts: [String: SponsorshipProduct] = [:]
+        for plan in [SponsorshipPlan.silver, .gold, .platinum] {
+            for kind in [PurchaseKind.singleYear, .annual] {
+                let suffix = kind == .singleYear ? "SINGLE" : "ANNUAL"
+                let key = "SPONSORSHIP_PRODUCT_ID_\(plan.rawValue.uppercased())_\(suffix)"
+                let defaultProduct = kind == .singleYear
+                    ? "sponsorship.\(plan.rawValue)"
+                    : "sponsorship.\(plan.rawValue).yearly"
+                if let configuredProduct = environment[key] {
+                    if !configuredProduct.isEmpty {
+                        sponsorshipProducts[configuredProduct] = SponsorshipProduct(plan: plan, kind: kind)
+                    }
+                } else {
+                    sponsorshipProducts[defaultProduct] = SponsorshipProduct(plan: plan, kind: kind)
+                }
+            }
+        }
+        self.sponsorshipProducts = sponsorshipProducts
         reportTopicARN = environment["ADVERTISEMENT_REPORT_TOPIC_ARN"] ?? ""
     }
 }

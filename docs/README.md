@@ -136,6 +136,7 @@ Debug の広告にはテスト ID を使います。Release の広告 ID を指�
 - `ADVERTISEMENT_MAX_STORES_PER_OWNER`（省略時10）と `ADVERTISEMENT_IMPRESSION_TOKEN_SECRET`（32 UTF-8 bytes 以上）
 - `APP_STORE_BUNDLE_ID`、Production 用 `APP_STORE_APP_ID`。`APP_STORE_ENVIRONMENT` はBackendデプロイWorkflowが `release-backend` を `production`、`main` と `backend/*` を `sandbox` としてLambdaバージョンへ注入します。
 - `APPLE_ROOT_CA_CERTIFICATES_BASE64`（Apple Root CA DER 証明書を Base64 化し、複数はカンマ区切り）
+- 協賛商品は `SPONSORSHIP_PRODUCT_ID_SILVER_SINGLE` / `SPONSORSHIP_PRODUCT_ID_SILVER_ANNUAL`、Gold と Platinum も同じ形式の6変数で設定できます。未設定時は当年度購入を `sponsorship.{silver|gold|platinum}`、年額自動更新を `.yearly` として扱います。
 - App Store Connect の商品 ID に対応する `STORE_CREDIT_PRODUCT_ID_500` と `STORE_CREDIT_PRODUCT_ID_1000`
 - 通報通知先 SNS Topic の `ADVERTISEMENT_REPORT_TOPIC_ARN`
 

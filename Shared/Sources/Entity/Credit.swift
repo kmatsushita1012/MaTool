@@ -300,7 +300,7 @@ public struct PurchaseClaimRequest: DTO {
 
 public struct PurchaseResult: DTO {
     public let transactionId: String
-    @NullEncodable public var sponsorship: Sponsorship?
+    @NullEncodable public var sponsorship: SponsorshipPurchaseReceipt?
     // Legacy Credit response fields remain only until the purchase endpoint migrates (#478).
     @available(*, deprecated, message: "旧Credit購入結果です。#478の利用側移行後に削除します。")
     public let creditedAmount: Int
@@ -317,7 +317,7 @@ public struct PurchaseResult: DTO {
 
     public init(transactionId: String, sponsorship: Sponsorship) {
         self.transactionId = transactionId
-        self.sponsorship = sponsorship
+        self.sponsorship = SponsorshipPurchaseReceipt(sponsorship: sponsorship)
         self.creditedAmount = 0
         self.balance = 0
     }
@@ -329,7 +329,7 @@ public struct PurchaseResult: DTO {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         transactionId = try container.decode(String.self, forKey: .transactionId)
-        _sponsorship = try container.decode(NullEncodable<Sponsorship>.self, forKey: .sponsorship)
+        _sponsorship = try container.decode(NullEncodable<SponsorshipPurchaseReceipt>.self, forKey: .sponsorship)
         creditedAmount = try container.decodeIfPresent(Int.self, forKey: .creditedAmount) ?? 0
         balance = try container.decodeIfPresent(Int.self, forKey: .balance) ?? 0
     }

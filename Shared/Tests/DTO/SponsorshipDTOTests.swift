@@ -4,7 +4,7 @@ import Testing
 
 struct SponsorshipDTOTests {
     @Test("公開協賛DTOは決済・個人情報を含めずFestival/Edition単位で返す")
-    func publicCreditsDoNotExposePrivateFields() throws {
+    func publicSponsorshipsDoNotExposePrivateFields() throws {
         let sponsorship = Sponsorship(
             id: "sponsorship-1",
             editionId: "edition-2027",
@@ -14,25 +14,25 @@ struct SponsorshipDTOTests {
             grantedAt: Date(timeIntervalSince1970: 1_700_000_000),
             sourceTransactionIds: ["private-transaction"]
         )
-        let response = SponsorshipCreditsResponse(
+        let response = SponsorshipListResponse(
             festivalId: "festival-1",
             editionId: "edition-2027",
-            credits: [PublicSponsorshipCredit(sponsorship: sponsorship)]
+            sponsorships: [PublicSponsorship(sponsorship: sponsorship)]
         )
 
         let data = try JSONEncoder().encode(response)
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let credit = try #require((object["credits"] as? [[String: Any]])?.first)
+        let publicSponsorship = try #require((object["sponsorships"] as? [[String: Any]])?.first)
 
         #expect(object["festivalId"] as? String == "festival-1")
         #expect(object["editionId"] as? String == "edition-2027")
-        #expect(credit["id"] as? String == "sponsorship-1")
-        #expect(credit["ownerId"] == nil)
-        #expect(credit["storeId"] == nil)
-        #expect(credit["sourceTransactionIds"] == nil)
-        #expect(credit["grantedAt"] == nil)
-        #expect(credit["originalTransactionId"] == nil)
-        #expect(try JSONDecoder().decode(SponsorshipCreditsResponse.self, from: data) == response)
+        #expect(publicSponsorship["id"] as? String == "sponsorship-1")
+        #expect(publicSponsorship["ownerId"] == nil)
+        #expect(publicSponsorship["storeId"] == nil)
+        #expect(publicSponsorship["sourceTransactionIds"] == nil)
+        #expect(publicSponsorship["grantedAt"] == nil)
+        #expect(publicSponsorship["originalTransactionId"] == nil)
+        #expect(try JSONDecoder().decode(SponsorshipListResponse.self, from: data) == response)
     }
 
     @Test("PurchaseClaimRequest は署名済み取引と掲載名を送れる")
@@ -54,17 +54,25 @@ struct SponsorshipDTOTests {
         let sponsorship = Sponsorship(
             id: "sponsorship-1",
             editionId: "edition-2027",
+            ownerId: "private-owner",
             name: "掲載名",
             plan: .silver,
             grantedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            sourceTransactionIds: ["transaction-1"]
+            sourceTransactionIds: ["private-transaction"]
         )
         let result = PurchaseResult(transactionId: "transaction-1", sponsorship: sponsorship)
         let data = try JSONEncoder().encode(result)
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let receipt = try #require(object["sponsorship"] as? [String: Any])
 
         #expect(try JSONDecoder().decode(PurchaseResult.self, from: data) == result)
-        #expect(result.sponsorship == sponsorship)
+        #expect(result.sponsorship?.id == sponsorship.id)
+        #expect(result.sponsorship?.editionId == sponsorship.editionId)
+        #expect(result.sponsorship?.name == sponsorship.name)
+        #expect(receipt["ownerId"] == nil)
+        #expect(receipt["sourceTransactionIds"] == nil)
+        #expect(!String(decoding: data, as: UTF8.self).contains("private-owner"))
+        #expect(!String(decoding: data, as: UTF8.self).contains("private-transaction"))
         #expect(object["creditedAmount"] == nil)
         #expect(object["balance"] == nil)
     }

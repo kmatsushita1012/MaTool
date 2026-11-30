@@ -16,6 +16,9 @@ public struct Sponsorship: Entity, Identifiable {
     public let grantedAt: Date
     @NullEncodable public var revokedAt: Date?
     public var sourceTransactionIds: Set<String>
+    /// Monotonically incremented when a qualification changes, preventing stale
+    /// purchase or refund calculations from overwriting a newer qualification.
+    public var revision: Int
 
     public init(
         id: String,
@@ -25,7 +28,8 @@ public struct Sponsorship: Entity, Identifiable {
         plan: SponsorshipPlan,
         grantedAt: Date,
         revokedAt: Date? = nil,
-        sourceTransactionIds: Set<String> = []
+        sourceTransactionIds: Set<String> = [],
+        revision: Int = 0
     ) {
         self.id = id
         self.editionId = editionId
@@ -35,5 +39,6 @@ public struct Sponsorship: Entity, Identifiable {
         self.grantedAt = grantedAt
         self.revokedAt = revokedAt
         self.sourceTransactionIds = sourceTransactionIds
+        self.revision = revision
     }
 }
