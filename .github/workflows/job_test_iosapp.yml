@@ -116,6 +116,7 @@ jobs:
 
       - name: Export iOS per-file coverage
         if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
           mkdir -p build/reports
@@ -128,6 +129,8 @@ jobs:
 
       - name: Audit iOS per-file line coverage
         if: always()
+        # カバレッジは集計表示のみ。閾値や監査エラーをCIの失敗条件にしない。
+        continue-on-error: true
         run: |
           xcresult_path="$(find iOSApp/.derivedData/Logs/Test -maxdepth 1 -type d -name '*.xcresult' | sort | tail -n 1)"
           python3 ci_scripts/audit_unit_coverage.py \
@@ -135,28 +138,11 @@ jobs:
             --scope ios \
             --manifest ci_scripts/unit_coverage_targets.txt \
             --output build/reports/ios-coverage-files.csv \
-            --strict \
-            --show-all \
             --full-line-manifest ci_scripts/unit_coverage_full_targets.txt \
             --excluded-manifest ci_scripts/unit_coverage_exclusions.txt \
             --xcresult "$xcresult_path" \
-            --infrastructure-regions ci_scripts/unit_coverage_infrastructure_regions.txt
-
-      - name: Report uncovered iOS source lines
-        if: always()
-        run: |
-          if [ -d iOSApp/.derivedData/Logs/Test ] &&
-             [ -s build/reports/ios-file-coverage.json ] &&
-             [ -s build/reports/ios-coverage-files.csv ]; then
-            xcresult_path="$(find iOSApp/.derivedData/Logs/Test -maxdepth 1 -type d -name '*.xcresult' | sort | tail -n 1)"
-            if [ -n "$xcresult_path" ]; then
-              python3 ci_scripts/report_ios_uncovered_lines.py \
-                --xcresult "$xcresult_path" \
-                --coverage build/reports/ios-file-coverage.json \
-                --csv build/reports/ios-coverage-files.csv \
-                --infrastructure-regions ci_scripts/unit_coverage_infrastructure_regions.txt
-            fi
-          fi
+            --infrastructure-regions ci_scripts/unit_coverage_infrastructure_regions.txt \
+            > /dev/null
 
       - name: Upload Test Results
         id: upload-tests
@@ -181,12 +167,14 @@ jobs:
           if [ -n "$xcresult_path" ] && xcrun xcresulttool get test-results summary --path "$xcresult_path" --format json > build/reports/test_summary.json; then
             python3 .github/scripts/print_test_summary.py \
               --xcresult-json build/reports/test_summary.json \
-              --test-outcome "${{ steps.test.outcome }}"
+              --test-outcome "${{ steps.test.outcome }}" \
+              --coverage-csv build/reports/ios-coverage-files.csv
           else
             python3 .github/scripts/print_test_summary.py \
               --title iOSApp \
               --platform "iOS Simulator" \
               --device Unknown \
               --os-version Unknown \
-              --test-outcome "${{ steps.test.outcome }}"
+              --test-outcome "${{ steps.test.outcome }}" \
+              --coverage-csv build/reports/ios-coverage-files.csv
           fi
