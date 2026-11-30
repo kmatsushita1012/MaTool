@@ -5,6 +5,27 @@ import Testing
 @testable import iOSApp
 
 struct SettingsFeatureTests {
+#if DEBUG
+    @Test("広告主ログインとDebugメニューの遷移先を設定する")
+    @MainActor
+    func advertiserLoginAndDebugMenuDestinations() async {
+        let store = TestStore(initialState: makeState()) {
+            SettingsFeature()
+        } withDependencies: { $0.installTestSpies() }
+
+        await store.send(.advertiserLoginTapped) {
+            $0.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+        }
+        await store.send(.debugMenuTapped) {
+            $0.debugMenu = DebugMenuFeature.State()
+        }
+        await store.send(.debugMenu(.dismiss)) {
+            $0.debugMenu = nil
+        }
+        await store.finish()
+    }
+#endif
+
     @Test("町Pickerはorderの昇順で並ぶ")
     func districtsAreSortedForPicker() {
         let festival = Festival(

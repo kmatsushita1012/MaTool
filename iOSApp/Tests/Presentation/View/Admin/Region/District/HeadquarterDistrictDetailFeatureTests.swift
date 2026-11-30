@@ -5,6 +5,22 @@ import Testing
 @testable import iOSApp
 
 struct HeadquarterDistrictDetailFeatureTests {
+    @Test("閉じる操作は親画面のdismissを呼ぶ")
+    @MainActor
+    func closeTappedDismissesFeature() async {
+        var dismissCount = 0
+        let store = TestStore(initialState: makeState()) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.dismiss = DismissEffect { dismissCount += 1 }
+        }
+
+        await store.send(.closeTapped)
+        #expect(dismissCount == 1)
+        await store.finish()
+    }
+
     @Test("町の再発行画面や警告を閉じても未保存の経路ドラフトと編集中の地区を保持する")
     @MainActor
     func childDismissalsPreserveUnsavedDistrictAndRouteDraft() async {

@@ -27,7 +27,6 @@ iOSApp/Sources/Presentation/View/Admin/Region/District/DistrictReissueFeature.sw
 iOSApp/Sources/Presentation/View/Admin/Region/District/HeadquarterDistrictDetailFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/District/HeadquarterDistrictListFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Edit/FestivalEditFeature.swift
-iOSApp/Sources/Presentation/View/Admin/Region/Period/PeriodListFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Top/FestivalDashboardFeature.swift
 iOSApp/Sources/Presentation/View/App/Onboarding/Onboarding.swift
 iOSApp/Sources/Presentation/View/App/Root/RootFeature.swift

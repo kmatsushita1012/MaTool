@@ -412,9 +412,6 @@ struct RootFeature {
                 }
                 return .none
 
-            case .destination:
-                return .none
-
             case .currentLocationTapped:
                 state.sheet = nil
                 return .send(.map(.contentSelected(.locations)))

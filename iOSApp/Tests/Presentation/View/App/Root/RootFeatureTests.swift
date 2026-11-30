@@ -5,6 +5,208 @@ import Testing
 @testable import iOSApp
 
 struct RootFeatureTests {
+    @Test("既に商品一覧を試行したセッションでは商品取得を重複実行しない")
+    @MainActor
+    func launchSkipsPreviouslyAttemptedProductLoad() async {
+        let catalog = StoreCreditUsecaseSpy()
+        let launch = LaunchSceneUseCaseSpy(response: (.loading, nil))
+        var initial = RootFeature.State()
+        initial.$storeCreditCatalog.withLock { $0.hasAttemptedLoad = true }
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.storeCreditUsecase = catalog
+            $0[LaunchSceneUseCaseKey.self] = launch
+        }
+        store.exhaustivity = .off
+
+        await store.send(.launch)
+        await store.receive(.launchFinished(.loading, nil))
+
+        #expect(await catalog.productLoadCount == 0)
+        #expect(await launch.calls == 1)
+        await store.finish()
+    }
+
+    @Test("クレジット商品取得失敗はカタログのエラー状態へ保存する")
+    @MainActor
+    func productLoadFailureIsKeptInCatalog() async {
+        var initial = RootFeature.State()
+        initial.$storeCreditCatalog.withLock { $0.isLoading = true }
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        }
+        let error = AppError.be(.network("offline"))
+
+        await store.send(.storeCreditProductsReceived(.failure(error))) {
+            $0.$storeCreditCatalog.withLock {
+                $0.errorMessage = error.message
+                $0.isLoading = false
+            }
+        }
+        #expect(store.state.storeCreditCatalog.errorMessage == error.message)
+        await store.finish()
+    }
+
+    @Test("広告主は地図の管理操作から広告主ダッシュボードを開く")
+    @MainActor
+    func advertiserMapActionOpensAdvertiserDashboard() async {
+        let appState = Shared<AppState?>(value: AppStateFixture.state())
+        let role = UserRole.advertiser("owner")
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: { $0.installTestSpies() }
+        store.exhaustivity = .off
+
+        await store.send(.map(.delegate(.settingsOrAdminTapped)))
+
+        #expect(store.state.destination?.advertiserDashboard?.userRole == role)
+        await store.finish()
+    }
+
+    @Test("広告主認証の成功をDashboardへ反映し、guest応答は拒否する")
+    @MainActor
+    func advertiserAuthenticationUpdatesOnlyAdvertiserSessions() async {
+        let fixture = RootFeatureFixture()
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let advertiser = UserRole.advertiser("owner")
+        var settings = withDependencies {
+            $0.installTestSpies()
+            $0.values = rootTestConstantValues()
+        } operation: {
+            SettingsFeature.State(
+                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                festivals: [fixture.festival], userRole: .guest, appState: appState
+            )
+        }
+        settings.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(.guest) }
+        initial.map = initial.makeMapState(userRole: .guest)
+        initial.destination = .settings(settings)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: { $0.installTestSpies() }
+        store.exhaustivity = .off
+
+        await store.send(.destination(.presented(.settings(.destination(.presented(
+            .advertiserAuth(.received(.success(advertiser)))
+        ))))))
+        #expect(store.state.launchState == .festival(advertiser))
+        #expect(store.state.destination?.advertiserDashboard?.userRole == advertiser)
+
+        var guestSettings = withDependencies {
+            $0.installTestSpies()
+            $0.values = rootTestConstantValues()
+        } operation: {
+            SettingsFeature.State(
+                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                festivals: [fixture.festival], userRole: .guest, appState: appState
+            )
+        }
+        guestSettings.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+        var guestInitial = RootFeature.State(appState: appState)
+        guestInitial.destination = .settings(guestSettings)
+        let guestStore = TestStore(initialState: guestInitial) {
+            RootFeature()
+        } withDependencies: { $0.installTestSpies() }
+        guestStore.exhaustivity = .off
+
+        await guestStore.send(.destination(.presented(.settings(.destination(.presented(
+            .advertiserAuth(.received(.success(.guest)))
+        ))))))
+        #expect(guestStore.state.alert == .error("広告主としてログインできませんでした"))
+        #expect(guestStore.state.destination?.settings != nil)
+        let emailBinding = AdvertiserAuthFeature.Action.binding(.set(\.email, "owner@example.com"))
+        let authSettingsAction = SettingsFeature.Action.destination(.presented(.advertiserAuth(emailBinding)))
+        await guestStore.send(.destination(.presented(.settings(authSettingsAction))))
+        #expect(guestStore.state.destination?.settings?.destination?.advertiserAuth?.email == "owner@example.com")
+        await store.finish()
+        await guestStore.finish()
+    }
+
+    @Test("町を選択中に広告主認証が成功したら町画面を維持する")
+    @MainActor
+    func advertiserSignInPreservesSelectedDistrict() async {
+        let fixture = RootFeatureFixture()
+        let appState = Shared<AppState?>(value: AppStateFixture.state())
+        let role = UserRole.advertiser("owner")
+        var settings = withDependencies {
+            $0.installTestSpies()
+            $0.values = rootTestConstantValues()
+        } operation: {
+            SettingsFeature.State(
+                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                festivals: [fixture.festival], userRole: .guest, appState: appState
+            )
+        }
+        settings.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(.guest) }
+        initial.map = initial.makeMapState(userRole: .guest)
+        initial.destination = .settings(settings)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: { $0.installTestSpies() }
+        store.exhaustivity = .off
+
+        let authResult = AdvertiserAuthFeature.Action.received(.success(role))
+        let authSettingsAction = SettingsFeature.Action.destination(.presented(.advertiserAuth(authResult)))
+        await store.send(.destination(.presented(.settings(authSettingsAction))))
+
+        #expect(store.state.launchState == .district(role, nil))
+        #expect(store.state.map?.userRole == role)
+        #expect(store.state.destination?.advertiserDashboard?.userRole == role)
+        await store.finish()
+    }
+
+    @Test("存在する町を指定した場合は地図の町経路を選択する")
+    @MainActor
+    func routeTapSelectsExistingDistrict() async {
+        let fixture = RootFeatureFixture()
+        var initial = RootFeature.State(appState: Shared(value: fixture.appState))
+        initial.map = initial.makeMapState(userRole: .guest)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LoadDistrictStateUseCaseKey.self] = DistrictLoadSpy(response: LaunchDistrictPack(
+                editionId: nil,
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
+        }
+        store.exhaustivity = .off
+
+        await store.send(.routeTapped(fixture.district.id))
+        await store.receive(.map(.contentSelected(.route(fixture.district))))
+        #expect(store.state.sheet == nil)
+        await store.finish()
+    }
+
+    @Test("未処理のDestination通知はRoot状態を変更しない")
+    @MainActor
+    func emptyDestinationActionIsIgnored() async {
+        let dashboard = AdvertiserDashboardFeature.State(
+            userRole: .advertiser("owner"), appState: Shared(value: nil)
+        )
+        var initial = RootFeature.State()
+        initial.destination = .advertiserDashboard(dashboard)
+        var expectedDashboard = dashboard
+        expectedDashboard.destination = .changePassword(ChangePasswordFeature.State())
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: { $0.installTestSpies() }
+
+        await store.send(.destination(.presented(.advertiserDashboard(.changePasswordTapped)))) {
+            $0.destination = .advertiserDashboard(expectedDashboard)
+        }
+        await store.finish()
+    }
+
     @Test("ゲスト権限では管理画面の遷移先を構築できない")
     @MainActor
     func guestRoleCannotCreateAdminDestination() {
@@ -105,6 +307,76 @@ struct RootFeatureTests {
         ))))
         #expect(store.state.launchState == .district(.guest, "route"))
         #expect(store.state.map?.selectedContent == .route(fixture.district))
+        #expect(store.state.map?.userRole == .guest)
+        #expect(store.state.destination == nil)
+        #expect(lastScreen.value == nil)
+        await store.finish()
+    }
+
+    @Test("Root直下の設定画面からのログアウト結果をRootへ反映する")
+    @MainActor
+    func signOutFromRootSettingsClearsNavigation() async {
+        let fixture = RootFeatureFixture()
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.headquarter(fixture.festival.id)
+        let settings = SettingsFeature.State(
+            selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+            festivals: [fixture.festival], userRole: role, appState: appState
+        )
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
+        initial.destination = .settings(settings)
+        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LastMainScreenUseCaseKey.self] = lastScreen
+        }
+        store.exhaustivity = .off
+
+        await store.send(.destination(.presented(.settings(
+            .signOutReceived(.success(.festival(.guest)))
+        ))))
+
+        #expect(store.state.launchState == .festival(.guest))
+        #expect(store.state.map?.userRole == .guest)
+        #expect(store.state.destination == nil)
+        #expect(lastScreen.value == nil)
+        await store.finish()
+    }
+
+    @Test("管理画面内の設定からのログアウト結果をRootへ反映する")
+    @MainActor
+    func signOutFromFestivalSettingsClearsNavigation() async {
+        let fixture = RootFeatureFixture()
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.headquarter(fixture.festival.id)
+        let settings = SettingsFeature.State(
+            selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+            festivals: [fixture.festival], userRole: role, appState: appState
+        )
+        var dashboard = FestivalDashboardFeature.State(fixture.festival, appState: appState)
+        dashboard.destination = .settings(settings)
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
+        initial.destination = .adminFestival(dashboard)
+        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LastMainScreenUseCaseKey.self] = lastScreen
+        }
+        store.exhaustivity = .off
+
+        await store.send(.destination(.presented(.adminFestival(.destination(.presented(
+            .settings(.signOutReceived(.success(.festival(.guest))))
+        ))))))
+
+        #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
         #expect(lastScreen.value == nil)
