@@ -907,6 +907,7 @@ struct PurchaseUsecaseTest {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
             $0[PurchaseRepositoryKey.self] = PurchaseRepositorySpy(records: [record])
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [sponsorship])
+            $0[AppStoreClientKey.self] = appStore
         } operation: {
             try await PurchaseUsecase().lookup(signedTransactionInfo: "claimed-jws", user: .guest)
         }

@@ -29,7 +29,13 @@ struct SponsorshipRepositoryTest {
         var conditions: [QueryCondition] = []
         let store = DataStoreMock(queryHandler: { _, keys, _, _, _, _ in
             conditions = keys
-            return try JSONEncoder().encode([Record(pk: "USER#owner-1", sk: "SPONSORSHIP#edition-2026", content: sponsorship)])
+            return try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
+                pk: "USER#owner-1",
+                sk: "SPONSORSHIP#edition-2026",
+                type: "SPONSORSHIPOWNERREFERENCE",
+                id: "owner-1#edition-2026#opaque-id",
+                content: sponsorship
+            )])
         })
         let repository = make(dataStore: store)
 
@@ -92,6 +98,14 @@ private extension SponsorshipRepositoryTest {
         guard case let .beginsWith(actualField, actualPrefix) = condition else { return false }
         return actualField == field && actualPrefix == prefix
     }
+}
+
+private struct SponsorshipOwnerRecordFixture: Encodable {
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: Sponsorship
 }
 
 private func makeSponsorship(ownerId: String?) -> Sponsorship {
