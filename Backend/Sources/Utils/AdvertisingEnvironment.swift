@@ -1,6 +1,7 @@
 import AppStoreServerLibrary
 import Dependencies
 import Foundation
+import Shared
 
 enum AdvertisingEnvironmentKey: DependencyKey {
     static let liveValue = AdvertisingEnvironment()

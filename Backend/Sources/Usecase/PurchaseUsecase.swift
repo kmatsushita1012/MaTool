@@ -47,13 +47,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         let existingRecord = try await purchases.get(transactionId: verified.transactionId)
         let series = try await purchases.series(originalTransactionId: verified.originalTransactionId)
         let linkedSeries = try boundSponsorshipRecords(in: series, plan: product.plan)
-        if let linked = linkedSeries.first,
-           !linkedSeries.allSatisfy({
-               $0.festivalId == linked.festivalId
-                   && $0.ownerId == linked.ownerId
-                   && $0.plan == linked.plan
-                   && $0.environment == linked.environment
-           }) {
+        if !hasConsistentSponsorshipBinding(in: linkedSeries) {
             throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
         }
         if let existingRecord { try validate(existingRecord, matches: verified) }
@@ -180,13 +174,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         let record = try await purchases.get(transactionId: verified.transactionId)
         let series = try await purchases.series(originalTransactionId: verified.originalTransactionId)
         let linkedSeries = try boundSponsorshipRecords(in: series, plan: product.plan)
-        if let linked = linkedSeries.first,
-           !linkedSeries.allSatisfy({
-               $0.festivalId == linked.festivalId
-                   && $0.ownerId == linked.ownerId
-                   && $0.plan == linked.plan
-                   && $0.environment == linked.environment
-           }) {
+        if !hasConsistentSponsorshipBinding(in: linkedSeries) {
             throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
         }
         if let record {
@@ -332,6 +320,17 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             bound.append(record)
         }
         return bound
+    }
+
+    private func hasConsistentSponsorshipBinding(in records: [PurchaseRecord]) -> Bool {
+        guard let first = records.first else { return true }
+        for record in records.dropFirst() {
+            guard record.festivalId == first.festivalId,
+                  record.ownerId == first.ownerId,
+                  record.plan == first.plan,
+                  record.environment == first.environment else { return false }
+        }
+        return true
     }
 
     private func sponsorshipName(in linkedRecords: [PurchaseRecord]) async throws -> String? {

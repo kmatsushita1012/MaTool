@@ -503,7 +503,6 @@ private extension Record where Content == PurchaseSeriesReference {
             pk: "PURCHASESERIES#\(purchase.originalTransactionId)",
             sk: "TRANSACTION#\(purchase.transactionId)",
             type: "PURCHASESERIESREFERENCE",
-            id: purchase.originalTransactionId,
             content: PurchaseSeriesReference(transactionId: purchase.transactionId)
         )
     }

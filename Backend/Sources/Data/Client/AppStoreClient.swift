@@ -238,8 +238,8 @@ struct AppStoreClient: AppStoreClientProtocol {
     ) -> Bool {
         guard transaction.quantity == 1 else { return false }
         if let product = config.sponsorshipProducts[productId] {
-            return (product.kind == .singleYear && transaction.type == .nonRenewable)
-                || (product.kind == .annual && transaction.type == .autoRenewable)
+            return (product.kind == .singleYear && transaction.type == .nonRenewingSubscription)
+                || (product.kind == .annual && transaction.type == .autoRenewableSubscription)
         }
         return config.productCredits[productId] != nil && transaction.type == .consumable
     }
