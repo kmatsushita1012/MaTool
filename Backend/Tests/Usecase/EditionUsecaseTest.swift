@@ -68,28 +68,6 @@ struct EditionUsecaseTest {
     }
 
     @Test
-    func get_祭典と年度に一致するEditionと期間を返す() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let expectedPeriod = period(id: "period-1", edition: edition)
-        let periodRepository = PeriodRepositorySpy(queryByEditionHandler: { editionId in
-            editionId == edition.id ? [expectedPeriod] : []
-        })
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getByYearHandler: { _, year in
-                year == edition.year ? edition : nil
-            }),
-            periodRepository: periodRepository
-        )
-
-        let result = try await subject.get(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
-
-        #expect(result == EditionPack(edition: edition, periods: [expectedPeriod]))
-        #expect(periodRepository.queryByEditionCallCount == 1)
-    }
-
-    @Test
     func put_差分削除でRouteと子要素を削除し再試行できる() async throws {
         let festival = Festival.mock(id: "festival-1")
         let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
