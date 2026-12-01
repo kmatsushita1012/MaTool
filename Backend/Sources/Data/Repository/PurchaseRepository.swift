@@ -91,8 +91,8 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         history: PurchaseHistoryItem,
         bindsTransactionSeries: Bool
     ) async throws -> Bool {
-        // Apple transaction, series references, qualification, and advertiser history
-        // must commit together so retries cannot reassign or duplicate a purchase.
+        // Apple transaction, series references, qualification, source references, and
+        // advertiser history commit together so refunds can find every rooted edition.
         let purchaseWrite: DynamoDBTransactionOperation
         if let oldRecord {
             let condition = try sponsorshipNotificationCondition(oldRecord)
@@ -131,6 +131,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                 condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
             ))
         }
+        writes.append(contentsOf: try sponsorshipSourceWrites(for: [sponsorship]))
         do {
             try await store.transactWrite(writes)
             return true
@@ -232,6 +233,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                 ))
             }
         }
+        writes.append(contentsOf: try sponsorshipSourceWrites(for: updatedSponsorships))
         do {
             try await store.transactWrite(writes)
             return true
@@ -407,6 +409,27 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             expressionAttributeNames: names,
             expressionAttributeValues: values
         )
+    }
+
+    private func sponsorshipSourceWrites(
+        for sponsorships: [Sponsorship]
+    ) throws -> [DynamoDBTransactionOperation] {
+        var references: [String: SponsorshipSourceRecord] = [:]
+        for sponsorship in sponsorships {
+            for transactionId in sponsorship.sourceTransactionIds {
+                let reference = SponsorshipSourceRecord(
+                    transactionId: transactionId,
+                    sponsorship: sponsorship
+                )
+                references["\(reference.pk)#\(reference.sk)"] = reference
+            }
+        }
+        return try references.keys.sorted().map { key in
+            guard let reference = references[key] else {
+                throw Error.internalServerError("協賛の取引参照を作成できません。")
+            }
+            return try putOperation(reference, condition: nil, names: [:], values: [:])
+        }
     }
 
     private func sponsorshipRevisionNames(_ replacing: Sponsorship?) -> [String: String] {

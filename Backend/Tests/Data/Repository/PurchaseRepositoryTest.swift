@@ -68,7 +68,7 @@ struct PurchaseRepositoryTest {
 
         #expect(committed)
         let writes = try #require(dataStore.lastTransaction)
-        #expect(writes.count == 6)
+        #expect(writes.count == 7)
         guard case let .put(_, purchaseCondition, _, _) = writes[0],
               case let .put(_, seriesCondition, _, _) = writes[1],
               case let .put(_, bindingCondition, _, _) = writes[2] else {
@@ -84,7 +84,7 @@ struct PurchaseRepositoryTest {
     func sponsorshipClaimConditionProtectsNotificationBinding() async throws {
         let oldRecord = PurchaseRecord(
             transactionId: "silver-transaction", originalTransactionId: "silver-series",
-            productId: "sponsorship.silver.yearly", plan: .silver,
+            productId: "sponsorship.silver.annual", plan: .silver,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             environment: "Sandbox", lastRefundEventSignedDate: Date(timeIntervalSince1970: 1_700_000_050)
         )
@@ -157,7 +157,7 @@ struct PurchaseRepositoryTest {
         }
 
         let writes = try #require(dataStore.lastTransaction)
-        #expect(writes.count == 5)
+        #expect(writes.count == 7)
         for index in [2, 3] {
             guard case let .put(_, condition, _, values) = writes[index] else {
                 Issue.record("協賛本体と広告主参照を条件付きで保存していません。")
@@ -174,7 +174,7 @@ struct PurchaseRepositoryTest {
         let oldRecord = PurchaseRecord(
             transactionId: "refund-tx", originalTransactionId: "refund-series",
             ownerId: "owner-1", festivalId: "festival-1", editionId: "edition-2026",
-            productId: "sponsorship.gold", plan: .gold, purchasedAt: date,
+            productId: "sponsorship.gold.single", plan: .gold, purchasedAt: date,
             environment: "Sandbox"
         )
         let updatedRecord = PurchaseRecord(
@@ -208,7 +208,7 @@ struct PurchaseRepositoryTest {
 
         #expect(committed)
         let writes = try #require(dataStore.lastTransaction)
-        #expect(writes.count == 3)
+        #expect(writes.count == 4)
         for index in [1, 2] {
             guard case let .put(_, condition, _, values) = writes[index] else {
                 Issue.record("返金対象の資格を条件付きで保存していません。")
@@ -578,7 +578,7 @@ private func sponsorshipRecord(
         ownerId: ownerId,
         festivalId: "festival-1",
         editionId: "edition-2026",
-        productId: ownerId == nil ? "sponsorship.silver" : "sponsorship.gold",
+        productId: ownerId == nil ? "sponsorship.silver.single" : "sponsorship.gold.single",
         plan: ownerId == nil ? .silver : .gold,
         purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
         environment: "Sandbox"

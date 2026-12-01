@@ -44,6 +44,31 @@ struct SponsorshipRepositoryTest {
         #expect(conditions.contains { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") })
     }
 
+    @Test("取引根拠から年度をまたぐ協賛を強整合queryする")
+    func queryBySourceTransactionUsesPurchasePartition() async throws {
+        let sponsorship = makeSponsorship(ownerId: nil)
+        var conditions: [QueryCondition] = []
+        let store = DataStoreMock(consistentQueryHandler: { _, keys, filters, limit, ascending, consistent, _ in
+            conditions = keys
+            #expect(filters.isEmpty)
+            #expect(limit == nil)
+            #expect(ascending)
+            #expect(consistent)
+            return try JSONEncoder().encode([SponsorshipSourceRecordFixture(
+                pk: "PURCHASESOURCE#private-transaction-id",
+                sk: "SPONSORSHIP#edition-2026#opaque-id",
+                type: "SPONSORSHIPSOURCEREFERENCE",
+                id: "private-transaction-id#edition-2026#opaque-id",
+                content: sponsorship
+            )])
+        })
+        let repository = make(dataStore: store)
+
+        #expect(try await repository.query(sourceTransactionId: "private-transaction-id") == [sponsorship])
+        #expect(conditions.contains { isEquals($0, field: "pk", value: "PURCHASESOURCE#private-transaction-id") })
+        #expect(conditions.contains { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") })
+    }
+
     @Test("協賛保存は通常DataStoreのputだけを使いGold/Platinumのowner参照を作る")
     func putUsesDataStoreAndCreatesPrivateOwnerReference() async throws {
         let sponsorship = makeSponsorship(ownerId: "owner-1")
@@ -55,12 +80,14 @@ struct SponsorshipRepositoryTest {
 
         try await repository.put(sponsorship)
 
-        #expect(saved.count == 2)
+        #expect(saved.count == 3)
         #expect(saved[0].pk == "EDITION#edition-2026")
         #expect(saved[0].sk == "SPONSORSHIP#opaque-id")
         #expect(saved[1].pk == "USER#owner-1")
         #expect(saved[1].sk == "SPONSORSHIP#edition-2026")
-        #expect(store.putCallCount == 2)
+        #expect(saved[2].pk == "PURCHASESOURCE#private-transaction-id")
+        #expect(saved[2].sk == "SPONSORSHIP#edition-2026#opaque-id")
+        #expect(store.putCallCount == 3)
     }
 
     @Test("Silverの保存には広告主参照を作らない")
@@ -74,8 +101,9 @@ struct SponsorshipRepositoryTest {
 
         try await repository.put(sponsorship)
 
-        #expect(saved.count == 1)
+        #expect(saved.count == 2)
         #expect(saved[0].pk == "EDITION#edition-2026")
+        #expect(saved[1].pk == "PURCHASESOURCE#private-transaction-id")
     }
 }
 
@@ -101,6 +129,14 @@ private extension SponsorshipRepositoryTest {
 }
 
 private struct SponsorshipOwnerRecordFixture: Encodable {
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: Sponsorship
+}
+
+private struct SponsorshipSourceRecordFixture: Encodable {
     let pk: String
     let sk: String
     let type: String

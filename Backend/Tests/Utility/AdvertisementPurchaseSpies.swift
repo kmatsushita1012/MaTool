@@ -175,6 +175,10 @@ actor SponsorshipRepositorySpy: SponsorshipRepositoryProtocol {
         values.filter { $0.ownerId == ownerId }
     }
 
+    func query(sourceTransactionId: String) async throws -> [Sponsorship] {
+        values.filter { $0.sourceTransactionIds.contains(sourceTransactionId) }
+    }
+
     func put(_ sponsorship: Sponsorship) async throws {
         putCalls.append(sponsorship)
         values.removeAll { $0.id == sponsorship.id && $0.editionId == sponsorship.editionId }

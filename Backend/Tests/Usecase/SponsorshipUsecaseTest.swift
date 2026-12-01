@@ -75,7 +75,7 @@ struct SponsorshipUsecaseTest {
     @Test("購入履歴は認証された広告主の全祭典購入だけを返し旧Credit行を除く")
     func advertiserPurchasesArePrivateAndSponsorshipOnly() async throws {
         let currentPurchase = PurchaseHistoryItem(
-            transactionId: "tx-current", productId: "sponsorship.gold",
+            transactionId: "tx-current", productId: "sponsorship.gold.single",
             purchasedAt: Date(timeIntervalSince1970: 100), plan: .gold,
             festivalId: "festival-1", editionId: "edition-2026"
         )

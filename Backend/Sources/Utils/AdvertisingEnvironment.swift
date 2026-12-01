@@ -55,9 +55,8 @@ struct AdvertisingEnvironment: Sendable {
             for kind in [PurchaseKind.singleYear, .annual] {
                 let suffix = kind == .singleYear ? "SINGLE" : "ANNUAL"
                 let key = "SPONSORSHIP_PRODUCT_ID_\(plan.rawValue.uppercased())_\(suffix)"
-                let defaultProduct = kind == .singleYear
-                    ? "sponsorship.\(plan.rawValue)"
-                    : "sponsorship.\(plan.rawValue).yearly"
+                let defaultSuffix = kind == .singleYear ? "single" : "annual"
+                let defaultProduct = "sponsorship.\(plan.rawValue).\(defaultSuffix)"
                 if let configuredProduct = environment[key] {
                     if !configuredProduct.isEmpty {
                         sponsorshipProducts[configuredProduct] = SponsorshipProduct(plan: plan, kind: kind)

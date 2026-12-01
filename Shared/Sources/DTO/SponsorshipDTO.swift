@@ -1,6 +1,6 @@
 import Foundation
 
-public struct PublicSponsorship: DTO, Identifiable {
+public struct PublicSponsorshipCredit: DTO, Identifiable {
     public let id: Sponsorship.ID
     public let name: String
     public let plan: SponsorshipPlan
@@ -40,19 +40,19 @@ public struct SponsorshipPurchaseReceipt: DTO, Identifiable {
     }
 }
 
-public struct SponsorshipListResponse: DTO {
+public struct SponsorshipCreditsResponse: DTO {
     public let festivalId: Festival.ID
     public let editionId: Edition.ID
-    public let sponsorships: [PublicSponsorship]
+    public let credits: [PublicSponsorshipCredit]
 
     public init(
         festivalId: Festival.ID,
         editionId: Edition.ID,
-        sponsorships: [PublicSponsorship]
+        credits: [PublicSponsorshipCredit]
     ) {
         self.festivalId = festivalId
         self.editionId = editionId
-        self.sponsorships = sponsorships
+        self.credits = credits
     }
 }
 

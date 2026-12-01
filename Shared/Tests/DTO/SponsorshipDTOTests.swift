@@ -14,15 +14,15 @@ struct SponsorshipDTOTests {
             grantedAt: Date(timeIntervalSince1970: 1_700_000_000),
             sourceTransactionIds: ["private-transaction"]
         )
-        let response = SponsorshipListResponse(
+        let response = SponsorshipCreditsResponse(
             festivalId: "festival-1",
             editionId: "edition-2027",
-            sponsorships: [PublicSponsorship(sponsorship: sponsorship)]
+            credits: [PublicSponsorshipCredit(sponsorship: sponsorship)]
         )
 
         let data = try JSONEncoder().encode(response)
         let object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let publicSponsorship = try #require((object["sponsorships"] as? [[String: Any]])?.first)
+        let publicSponsorship = try #require((object["credits"] as? [[String: Any]])?.first)
 
         #expect(object["festivalId"] as? String == "festival-1")
         #expect(object["editionId"] as? String == "edition-2027")
@@ -32,7 +32,8 @@ struct SponsorshipDTOTests {
         #expect(publicSponsorship["sourceTransactionIds"] == nil)
         #expect(publicSponsorship["grantedAt"] == nil)
         #expect(publicSponsorship["originalTransactionId"] == nil)
-        #expect(try JSONDecoder().decode(SponsorshipListResponse.self, from: data) == response)
+        #expect(object["sponsorships"] == nil)
+        #expect(try JSONDecoder().decode(SponsorshipCreditsResponse.self, from: data) == response)
     }
 
     @Test("PurchaseClaimRequest は署名済み取引と掲載名を送れる")

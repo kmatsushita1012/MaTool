@@ -10,7 +10,7 @@ struct AppStoreClientTest {
             transactionId: "transaction-1",
             originalTransactionId: "original-1",
             appAccountToken: nil,
-            productId: "sponsorship.silver.yearly",
+            productId: "sponsorship.silver.annual",
             purchasedAt: Date(timeIntervalSince1970: 1_000),
             expiresAt: expiresAt,
             environment: "Sandbox",

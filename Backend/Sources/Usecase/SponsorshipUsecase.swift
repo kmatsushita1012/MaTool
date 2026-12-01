@@ -14,7 +14,7 @@ extension DependencyValues {
 }
 
 protocol SponsorshipUsecaseProtocol: Sendable {
-    func publicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipListResponse
+    func publicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
     func availability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse
     func advertiserSponsorships(user: UserRole) async throws -> [AdvertiserSponsorship]
     func advertiserPurchases(user: UserRole) async throws -> [PurchaseHistoryItem]
@@ -26,15 +26,15 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     @Dependency(EditionRepositoryKey.self) private var editions
     @Dependency(PurchaseRepositoryKey.self) private var purchases
 
-    func publicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipListResponse {
+    func publicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         guard let edition = try await activeEdition(festivalId: festivalId) else {
             throw Error.notFound("祭典の有効年度が設定されていません。")
         }
         let publicSponsorships = try await sponsorships.query(editionId: edition.id)
             .filter { $0.revokedAt == nil }
-            .map { PublicSponsorship(sponsorship: $0) }
+            .map { PublicSponsorshipCredit(sponsorship: $0) }
             .sorted(by: Self.publicOrder)
-        return SponsorshipListResponse(festivalId: festivalId, editionId: edition.id, sponsorships: publicSponsorships)
+        return SponsorshipCreditsResponse(festivalId: festivalId, editionId: edition.id, credits: publicSponsorships)
     }
 
     func availability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse {
@@ -88,7 +88,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         return edition
     }
 
-    private static func publicOrder(_ lhs: PublicSponsorship, _ rhs: PublicSponsorship) -> Bool {
+    private static func publicOrder(_ lhs: PublicSponsorshipCredit, _ rhs: PublicSponsorshipCredit) -> Bool {
         let rank: [SponsorshipPlan: Int] = [.platinum: 0, .gold: 1, .silver: 2]
         if rank[lhs.plan] != rank[rhs.plan] { return rank[lhs.plan, default: 3] < rank[rhs.plan, default: 3] }
         let nameOrder = lhs.name.localizedStandardCompare(rhs.name)

@@ -542,6 +542,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         for _ in 0..<5 {
             let old = try await purchases.get(transactionId: verified.transactionId)
             let series = try await purchases.series(originalTransactionId: verified.originalTransactionId)
+            let isRefundEvent = notification.type == .refund || notification.type == .refundReversed
             if let old {
                 guard old.originalTransactionId == verified.originalTransactionId,
                       old.productId == verified.productId,
@@ -551,7 +552,11 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                         || old.appAccountToken == verified.appAccountToken else {
                     throw Error.conflict("Apple 通知と購入台帳の取引情報が一致しません。")
                 }
-                if let previousDate = old.lastRefundEventSignedDate, notification.signedDate <= previousDate { return }
+                if isRefundEvent,
+                   let previousDate = old.lastRefundEventSignedDate,
+                   notification.signedDate <= previousDate {
+                    return
+                }
                 guard old.plan == nil || old.plan == product.plan else {
                     throw Error.conflict("Apple 通知と購入台帳の協賛プランが一致しません。")
                 }
@@ -597,6 +602,16 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             case .refundReversed: refundStatus = .active
             case .subscribed, .didRenew, .other: break
             }
+            let lastRefundEventSignedDate = isRefundEvent ? notification.signedDate : old?.lastRefundEventSignedDate
+            let refundedAt: Date?
+            switch notification.type {
+            case .refund:
+                refundedAt = verified.revocationDate ?? notification.signedDate
+            case .refundReversed:
+                refundedAt = nil
+            case .subscribed, .didRenew, .other:
+                refundedAt = old?.refundedAt
+            }
             let updated = PurchaseRecord(
                 transactionId: verified.transactionId,
                 originalTransactionId: verified.originalTransactionId,
@@ -610,8 +625,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 expiresAt: verified.expiresAt,
                 environment: verified.environment,
                 refundStatus: refundStatus,
-                lastRefundEventSignedDate: notification.signedDate,
-                refundedAt: refundStatus == .refunded ? verified.revocationDate ?? notification.signedDate : nil
+                lastRefundEventSignedDate: lastRefundEventSignedDate,
+                refundedAt: refundedAt
             )
 
             if linked != nil,
@@ -695,12 +710,26 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             if !latestSeries.contains(where: { $0.transactionId == verified.transactionId }) {
                 latestSeries.append(updated)
             }
-            let editionIds = Set(series.compactMap(\.editionId) + (updated.editionId.map { [$0] } ?? []))
-            for affectedEditionId in editionIds {
-                let editionSponsorships = try await sponsorships.query(editionId: affectedEditionId)
-                let linkedSponsorships = editionSponsorships.filter { sponsorship in
-                    return !sponsorship.sourceTransactionIds.isDisjoint(with: seriesTransactionIds)
+            let recordedEditionIds = Set(series.compactMap(\.editionId) + (updated.editionId.map { [$0] } ?? []))
+            var sponsorshipsByKey: [String: Sponsorship] = [:]
+            for transactionId in seriesTransactionIds.sorted() {
+                for sponsorship in try await sponsorships.query(sourceTransactionId: transactionId) {
+                    sponsorshipsByKey["\(sponsorship.editionId)#\(sponsorship.id)"] = sponsorship
                 }
+            }
+            // Also query editions referenced by PurchaseRecords so existing records
+            // written before the source-reference index can still be reevaluated.
+            for editionId in recordedEditionIds.sorted() {
+                let editionSponsorships = try await sponsorships.query(editionId: editionId)
+                for sponsorship in editionSponsorships
+                where !sponsorship.sourceTransactionIds.isDisjoint(with: seriesTransactionIds) {
+                    sponsorshipsByKey["\(sponsorship.editionId)#\(sponsorship.id)"] = sponsorship
+                }
+            }
+            let linkedSponsorships = sponsorshipsByKey.keys.sorted().compactMap { sponsorshipsByKey[$0] }
+            let affectedEditionIds = recordedEditionIds.union(linkedSponsorships.map(\.editionId))
+            for affectedEditionId in affectedEditionIds.sorted() {
+                let editionSponsorships = linkedSponsorships.filter { $0.editionId == affectedEditionId }
                 let hadConfirmedTransaction = series.contains { $0.editionId == affectedEditionId }
                     || old?.editionId == affectedEditionId
                 if hadConfirmedTransaction, linkedSponsorships.isEmpty {
