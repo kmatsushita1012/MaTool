@@ -178,6 +178,7 @@ private func makeCandidate(imagePath: String = "https://images.example/banner.jp
     AdCandidate(
         storeId: "store",
         festivalId: "festival",
+        editionId: "edition",
         placement: .banner,
         imagePath: imagePath,
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000),

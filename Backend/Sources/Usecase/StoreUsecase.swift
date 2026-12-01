@@ -18,6 +18,9 @@ struct StoreUsecase: StoreUsecaseProtocol {
     @Dependency(\.advertisingEnvironment) var advertisingEnvironment
     @Dependency(StoreRepositoryKey.self) var stores
     @Dependency(FestivalRepositoryKey.self) var festivals
+    @Dependency(ActiveEditionRepositoryKey.self) var activeEditions
+    @Dependency(EditionRepositoryKey.self) var editions
+    @Dependency(SponsorshipRepositoryKey.self) var sponsorships
 
     func storesOwned(by user: UserRole) async throws -> [Store] {
         try await stores.storesOwned(by: advertiserId(user))
@@ -113,10 +116,21 @@ struct StoreUsecase: StoreUsecaseProtocol {
     }
 
     func publicStores(in festivalId: Festival.ID) async throws -> [PublicStore] {
-        try await stores.stores(in: festivalId)
+        guard let edition = try await resolveActiveEdition(
+            festivalId: festivalId,
+            activeEditionRepository: activeEditions,
+            editionRepository: editions
+        ) else { return [] }
+        let qualifications = try await sponsorships.query(editionId: edition.id)
+            .filter { $0.revokedAt == nil && ($0.plan == .gold || $0.plan == .platinum) }
+        let qualifiedOwners = Set(qualifications.compactMap(\.ownerId))
+        let goldOwners = Set(qualifications.filter { $0.plan == .gold }.compactMap(\.ownerId))
+
+        return try await stores.stores(in: festivalId)
+            .filter { qualifiedOwners.contains($0.ownerId) }
             .filter { $0.moderationStatus == .approved }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            .map { PublicStore(store: $0, hideImages: $0.ownerPaused) }
+            .map { PublicStore(store: $0, hideImages: $0.ownerPaused || goldOwners.contains($0.ownerId)) }
     }
 
     private func advertiserId(_ user: UserRole) throws -> String {

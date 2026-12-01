@@ -41,6 +41,7 @@ Backend/Sources/Data/Repository/PointRepository.swift
 Backend/Sources/Data/Repository/PurchaseRepository.swift
 Backend/Sources/Data/Repository/Repository.swift
 Backend/Sources/Data/Repository/RouteRepository.swift
+Backend/Sources/Data/Repository/SponsorshipRepository.swift
 Backend/Sources/Data/Repository/StoreRepository.swift
 Backend/Sources/Infrastructure/APIGateway.swift
 Backend/Sources/Infrastructure/Application.swift
@@ -67,6 +68,7 @@ Backend/Sources/Usecase/PurchaseUsecase.swift
 Backend/Sources/Usecase/RouteUsecase.swift
 Backend/Sources/Usecase/SceneUsecase.swift
 Backend/Sources/Usecase/StoreUsecase.swift
+Backend/Sources/Usecase/Utils/AdvertisementRandomIndex.swift
 Backend/Sources/Usecase/Utils/ImageObjectKey.swift
 Backend/Sources/Usecase/Utils/ImagePathFinalizer.swift
 Backend/Sources/Usecase/Utils/ImpressionToken.swift
