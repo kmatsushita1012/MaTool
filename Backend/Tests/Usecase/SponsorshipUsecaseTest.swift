@@ -21,7 +21,7 @@ struct SponsorshipUsecaseTest {
             try await $0.publicSponsorships(festivalId: edition.festivalId)
         }
 
-        #expect(result.sponsorships.map(\.id) == ["platinum-a", "platinum-z", "platinum-b", "gold-a", "silver-a", "silver-b"])
+        #expect(result.credits.map(\.id) == ["platinum-a", "platinum-z", "platinum-b", "gold-a", "silver-a", "silver-b"])
         let json = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         #expect(!json.contains("private-owner"))
         #expect(!json.contains("transaction"))
