@@ -100,7 +100,7 @@ struct PublicMapFeatureTests {
             $0.installTestSpies()
             $0[LoadDistrictStateUseCaseKey.self] = loadUseCase
             $0[PublicMapAdUsecaseKey.self] = PublicMapAdUsecaseSpy()
-            $0[StoreAdBannerUsecaseKey.self] = StoreAdBannerUsecaseSpy()
+            $0.storeAdBannerUsecase = StoreAdBannerUsecaseSpy()
         }
         store.exhaustivity = .off
 
@@ -123,6 +123,25 @@ struct PublicMapFeatureTests {
         #expect(PublicMapFeature.Content.route(firstDistrict).id == "district-1")
         #expect(PublicMapFeature.Content.route(secondDistrict).id == "district-2")
         #expect(PublicMapFeature.Content.route(firstDistrict) != .route(secondDistrict))
+    }
+
+    @Test("ContentのHashable、選択項目fallback、町の副題を検証する")
+    func contentHashSelectionFallbackAndSubname() {
+        let locations = PublicMapFeature.Content.locations
+        let knownDistrict = AppStateFixture.district(id: "known")
+        let unknownDistrict = District(
+            id: "unknown", name: "Unknown", festivalId: "festival", subname: "Subname"
+        )
+        let appState = Shared<AppState?>(value: AppStateFixture.state(districts: [knownDistrict]))
+        var state = PublicMapFeature.State(
+            festival: AppStateFixture.festival(), userRole: .guest, appState: appState
+        )
+        state.selectedContent = .route(unknownDistrict)
+
+        #expect(Set([locations, .route(knownDistrict), .route(unknownDistrict)]).count == 3)
+        #expect(state.selectedContentItem == .route(unknownDistrict))
+        #expect(locations.subname == nil)
+        #expect(PublicMapFeature.Content.route(unknownDistrict).subname == "Subname")
     }
 
     @Test("地図のPicker表示名は祭典名・町名から生成される")

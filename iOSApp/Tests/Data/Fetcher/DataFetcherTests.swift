@@ -51,4 +51,35 @@ struct DataFetcherTests {
 
         #expect(token == nil)
     }
+
+    @Test("必須トークン取得は成功値を返す")
+    func requiredTokenSuccess() async throws {
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "required-token" }
+
+        let token = try await withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+        } operation: {
+            try await FestivalDataFetcher().getRequiredToken()
+        }
+
+        #expect(token == "required-token")
+    }
+
+    @Test("必須トークン取得は認証失敗をそのまま投げる")
+    func requiredTokenPropagatesFailure() async {
+        let error = AppError.auth(.unauthorized("expired"))
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { throw error }
+
+        await #expect(throws: error) {
+            try await withDependencies {
+                $0.installTestSpies()
+                $0.authProvider = auth
+            } operation: {
+                try await FestivalDataFetcher().getRequiredToken()
+            }
+        }
+    }
 }

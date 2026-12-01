@@ -17,6 +17,7 @@ iOSApp/Sources/Data/Client/ImageCacheClient.swift | 画像キャッシュSDKと�
 iOSApp/Sources/Data/Client/ImageJPEGProcessingClient.swift | ImageIOでの画像符号化処理（インフラ）
 iOSApp/Sources/Data/Client/MapLocationProvider.swift | CoreLocation地図位置情報（インフラ）
 iOSApp/Sources/Data/Client/PhotoLibraryClient.swift | PhotosUIとの統合（インフラ）
+iOSApp/Sources/Data/Client/StoreKitClient.swift | StoreKit Product・Transaction APIとの外部SDK統合（インフラ）
 iOSApp/Sources/Data/ConstantValues.swift | XCConfigとBundleアプリ設定の読込（インフラ）
 Backend/Sources/Backend.swift | Lambdaアプリ起動と依存配線のみ（インフラ）
 Backend/Sources/Controller/AdvertisementController.swift | HTTP受信・レスポンス変換の境界（ビジネス判定はUsecaseで検証）

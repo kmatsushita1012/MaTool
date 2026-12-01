@@ -99,6 +99,15 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         return try response()
     }
 
+    func post<Body: Encodable>(
+        path: String, body: Body, query: [String: Any], accessToken: String?
+    ) async throws {
+        let encoded = try encode(body)
+        record(method: "POST", path: path, query: query,
+               accessToken: accessToken, isCache: false, body: encoded)
+        if shouldFail { throw Failure.requested }
+    }
+
     func put<Response: Decodable, Body: Encodable>(
         path: String, body: Body, query: [String: Any], accessToken: String?
     ) async throws -> Response {

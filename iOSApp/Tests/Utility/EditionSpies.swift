@@ -21,9 +21,10 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
 
     private(set) var list: EditionListResponse
     let pack: EditionPack
+    let createdPack: EditionPack
     let activeEdition: ActiveEdition
     let failures: [Operation: AppError]
-    let updatedPack: EditionPack
+    let updatedPack: EditionPack?
     private var recorded: [Call] = []
 
     init(
@@ -31,13 +32,15 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
         pack: EditionPack,
         activeEdition: ActiveEdition,
         failures: [Operation: AppError] = [:],
+        createdPack: EditionPack? = nil,
         updatedPack: EditionPack? = nil
     ) {
         self.list = list
         self.pack = pack
+        self.createdPack = createdPack ?? pack
         self.activeEdition = activeEdition
         self.failures = failures
-        self.updatedPack = updatedPack ?? pack
+        self.updatedPack = updatedPack
     }
 
     func calls() -> [Call] { recorded }
@@ -51,7 +54,7 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
     func create(festivalID: Festival.ID, year: Int) async throws -> EditionPack {
         recorded.append(.create(festivalID, year))
         try checkFailure(.create)
-        return pack
+        return createdPack
     }
 
     func fetch(festivalID: Festival.ID, year: Int) async throws -> EditionPack {
@@ -63,7 +66,7 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
     func update(_ pack: EditionPack) async throws -> EditionPack {
         recorded.append(.update(pack.edition.year, pack.periods.map(\.id)))
         try checkFailure(.update)
-        return updatedPack
+        return updatedPack ?? pack
     }
 
     func activate(festivalID: Festival.ID, editionID: Edition.ID) async throws -> ActiveEdition {

@@ -93,16 +93,13 @@ iOSApp/Sources/Application/Common/LaunchEditionConsistency.swift
 iOSApp/Sources/Application/Common/StoreCreditTransactionRecovery.swift
 iOSApp/Sources/Application/ConfirmSignInUseCase.swift
 iOSApp/Sources/Application/CreateDistrictUseCase.swift
-iOSApp/Sources/Application/CreatePeriodUseCase.swift
 iOSApp/Sources/Application/CreateRouteUseCase.swift
 iOSApp/Sources/Application/DeleteLocationUseCase.swift
-iOSApp/Sources/Application/DeletePeriodUseCase.swift
 iOSApp/Sources/Application/DeleteRouteUseCase.swift
 iOSApp/Sources/Application/DistrictStateUpdates.swift
 iOSApp/Sources/Application/EditionStateUpdates.swift
 iOSApp/Sources/Application/FetchDistrictUseCase.swift
 iOSApp/Sources/Application/FetchFestivalListUseCase.swift
-iOSApp/Sources/Application/FetchFestivalPeriodsUseCase.swift
 iOSApp/Sources/Application/FetchLocationUseCase.swift
 iOSApp/Sources/Application/FetchRouteHistoryUseCase.swift
 iOSApp/Sources/Application/FetchRoutePackUseCase.swift
@@ -113,7 +110,6 @@ iOSApp/Sources/Application/LaunchSceneUseCase.swift
 iOSApp/Sources/Application/LoadDistrictStateUseCase.swift
 iOSApp/Sources/Application/LoadRouteStateUseCase.swift
 iOSApp/Sources/Application/LocationUsecase.swift
-iOSApp/Sources/Application/PeriodStateUpdates.swift
 iOSApp/Sources/Application/PublicMapAdUsecase.swift
 iOSApp/Sources/Application/ReissueDistrictUseCase.swift
 iOSApp/Sources/Application/RouteStateUpdates.swift
@@ -130,7 +126,6 @@ iOSApp/Sources/Application/SignInUseCase.swift
 iOSApp/Sources/Application/SignOutUseCase.swift
 iOSApp/Sources/Application/StoreAdBannerUsecase.swift
 iOSApp/Sources/Application/StoreCreditUsecase.swift
-iOSApp/Sources/Application/UpdatePeriodUseCase.swift
 iOSApp/Sources/Application/UpdateRouteUseCase.swift
 iOSApp/Sources/Application/UploadImageUseCase.swift
 iOSApp/Sources/Data/Client/AdManager.swift
@@ -148,6 +143,7 @@ iOSApp/Sources/Data/Client/StoreAdImpressionQueueClient.swift
 iOSApp/Sources/Data/Client/StoreKitClient.swift
 iOSApp/Sources/Data/Client/UserDefaultsClient.swift
 iOSApp/Sources/Data/ConstantValues.swift
+iOSApp/Sources/Data/DebugAPIEnvironment.swift
 iOSApp/Sources/Data/Fetcher/AdvertiserAuthDataFetcher.swift
 iOSApp/Sources/Data/Fetcher/CreditDataFetcher.swift
 iOSApp/Sources/Data/Fetcher/DataFetcher.swift
@@ -163,7 +159,6 @@ iOSApp/Sources/Data/Fetcher/StoreDataFetcher.swift
 iOSApp/Sources/Presentation/Parts/Advertisement/StoreAdBannerFeature.swift
 iOSApp/Sources/Presentation/Parts/Map/MapCoordinatePickerFeature.swift
 iOSApp/Sources/Presentation/View/Admin/District/Edit/Area/DistrictAreaEditFeature.swift
-iOSApp/Sources/Presentation/View/Admin/District/Edit/Base/DistrictBaseEditFeature.swift
 iOSApp/Sources/Presentation/View/Admin/District/Edit/DistrictEditFeature.swift
 iOSApp/Sources/Presentation/View/Admin/District/Edit/Performance/PerformanceEditFeature.swift
 iOSApp/Sources/Presentation/View/Admin/District/Location/LocationTrackingFeature.swift
@@ -180,9 +175,6 @@ iOSApp/Sources/Presentation/View/Admin/Region/Edit/HazardSectionFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Edition/EditionEditFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Edition/EditionListFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Edition/PeriodDraftEditFeature.swift
-iOSApp/Sources/Presentation/View/Admin/Region/Period/PeriodArchivesFeature.swift
-iOSApp/Sources/Presentation/View/Admin/Region/Period/PeriodEditFeature.swift
-iOSApp/Sources/Presentation/View/Admin/Region/Period/PeriodListFeature.swift
 iOSApp/Sources/Presentation/View/Admin/Region/Top/FestivalDashboardFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/Auth/AdvertiserAuthFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/Auth/AdvertiserSignUpFeature.swift
@@ -192,6 +184,7 @@ iOSApp/Sources/Presentation/View/Advertiser/StoreDashboard/StoreDashboardFeature
 iOSApp/Sources/Presentation/View/Advertiser/StoreEdit/StoreEditFeature.swift
 iOSApp/Sources/Presentation/View/App/Onboarding/Onboarding.swift
 iOSApp/Sources/Presentation/View/App/Root/RootFeature.swift
+iOSApp/Sources/Presentation/View/App/Settings/DebugMenuFeature.swift
 iOSApp/Sources/Presentation/View/App/Settings/SettingsFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ChangePassword/ChangePasswordFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ConfirmSignIn/ConfirmSignInFeature.swift

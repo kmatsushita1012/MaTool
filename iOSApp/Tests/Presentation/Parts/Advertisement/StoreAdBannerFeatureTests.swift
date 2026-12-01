@@ -6,6 +6,44 @@ import Testing
 @testable import iOSApp
 
 struct StoreAdBannerFeatureTests {
+    @Test("候補なし・不正な画像URL・取得失敗は表示対象を空にする")
+    @MainActor
+    func unavailableCandidatesLeaveBannerHidden() async {
+        let noCandidateStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+            StoreAdBannerFeature()
+        } withDependencies: {
+            $0.storeAdBannerUsecase = StoreAdBannerUsecaseSpy(candidate: nil)
+        }
+        await noCandidateStore.send(.load) { $0.isLoading = true }
+        await noCandidateStore.receive(.loadReceived(.success(nil))) {
+            $0.isLoading = false
+            $0.hasLoaded = true
+        }
+        #expect(noCandidateStore.state.candidate == nil)
+        await noCandidateStore.finish()
+
+        let invalidCandidate = makeCandidate(imagePath: "file:///tmp/banner.jpg")
+        let invalidStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+            StoreAdBannerFeature()
+        }
+        await invalidStore.send(.loadReceived(.success(invalidCandidate))) {
+            $0.hasLoaded = true
+        }
+        #expect(invalidStore.state.candidate == nil)
+        await invalidStore.finish()
+
+        let error = AppError.be(.network("offline"))
+        let failureStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+            StoreAdBannerFeature()
+        }
+        await failureStore.send(.loadReceived(.failure(error))) {
+            $0.hasLoaded = true
+        }
+        #expect(failureStore.state.candidate == nil)
+        #expect(!failureStore.state.isDismissEnabled)
+        await failureStore.finish()
+    }
+
     @Test("画像が実際に表示されてからimpressionと5秒タイマーを開始する")
     @MainActor
     func startsImpressionAndDismissTimerAfterDisplay() async {
@@ -15,7 +53,7 @@ struct StoreAdBannerFeatureTests {
         let store = TestStore(initialState: StoreAdBannerFeature.State(festivalId: candidate.festivalId)) {
             StoreAdBannerFeature()
         } withDependencies: {
-            $0[StoreAdBannerUsecaseKey.self] = usecase
+            $0.storeAdBannerUsecase = usecase
             $0.continuousClock = clock
         }
         store.exhaustivity = .off
@@ -58,7 +96,7 @@ struct StoreAdBannerFeatureTests {
         let store = TestStore(initialState: StoreAdBannerFeature.State(festivalId: candidate.festivalId)) {
             StoreAdBannerFeature()
         } withDependencies: {
-            $0[StoreAdBannerUsecaseKey.self] = usecase
+            $0.storeAdBannerUsecase = usecase
             $0.continuousClock = clock
         }
         store.exhaustivity = .off
@@ -73,21 +111,76 @@ struct StoreAdBannerFeatureTests {
         }
         await store.send(.imageLoaded("stale-impression"))
         await store.send(.imageAppeared("stale-impression"))
+        await store.send(.dismissButtonEnabled("stale-impression"))
 
         #expect(!store.state.isImageLoaded)
         #expect(!store.state.isImageVisible)
         #expect(await usecase.reportedImpressions.isEmpty)
         await store.finish()
     }
+
+    @Test("画像失敗と閉じる操作は一致する広告だけを破棄する")
+    @MainActor
+    func failedImageAndDismissResetBannerState() async {
+        let candidate = makeCandidate()
+        let initial = StoreAdBannerFeature.State(festivalId: candidate.festivalId)
+        var loaded = initial
+        loaded.candidate = candidate
+        loaded.isImageLoaded = true
+        loaded.isImageVisible = true
+        loaded.hasStartedDisplayingImage = true
+        loaded.isDismissEnabled = true
+        let store = TestStore(initialState: loaded) {
+            StoreAdBannerFeature()
+        } withDependencies: {
+            $0.continuousClock = TestClock()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.dismissTapped("stale-impression"))
+        #expect(store.state.candidate == candidate)
+        await store.send(.dismissButtonEnabled("stale-impression"))
+        await store.send(.imageFailed("stale-impression"))
+        #expect(store.state.candidate == candidate)
+
+        await store.send(.imageFailed(candidate.impressionId)) {
+            $0.candidate = nil
+            $0.isDismissEnabled = false
+            $0.isImageLoaded = false
+            $0.isImageVisible = false
+            $0.hasStartedDisplayingImage = false
+        }
+        #expect(store.state.candidate == nil)
+        await store.finish()
+
+        var dismissible = initial
+        dismissible.candidate = candidate
+        dismissible.isImageLoaded = true
+        dismissible.isImageVisible = true
+        dismissible.hasStartedDisplayingImage = true
+        dismissible.isDismissEnabled = true
+        let dismissStore = TestStore(initialState: dismissible) {
+            StoreAdBannerFeature()
+        } withDependencies: { $0.continuousClock = TestClock() }
+
+        await dismissStore.send(.dismissTapped(candidate.impressionId)) {
+            $0.candidate = nil
+            $0.isDismissEnabled = false
+            $0.isImageLoaded = false
+            $0.isImageVisible = false
+            $0.hasStartedDisplayingImage = false
+        }
+        await dismissStore.finish()
+    }
 }
 
-private func makeCandidate() -> AdCandidate {
+private func makeCandidate(imagePath: String = "https://images.example/banner.jpg") -> AdCandidate {
     AdCandidate(
         storeId: "store",
         festivalId: "festival",
         editionId: "edition",
         placement: .banner,
-        imagePath: "https://images.example/banner.jpg",
+        imagePath: imagePath,
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
         impressionId: "impression",
         impressionToken: "token"

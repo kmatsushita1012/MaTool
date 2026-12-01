@@ -5,6 +5,22 @@ import Testing
 @testable import iOSApp
 
 struct StoreAdBannerUsecaseTests {
+    @Test("候補なしはプリロードを行わずnilを返す")
+    func returnsNilWithoutPreloadingWhenNoCandidateExists() async throws {
+        let fetcher = StoreAdDataFetcherSpy(candidate: nil)
+        let imageCache = ImageCacheClientSpy()
+        let result = try await withDependencies {
+            $0[StoreAdDataFetcherKey.self] = fetcher
+            $0[ImageCacheClientKey.self] = imageCache
+        } operation: {
+            try await StoreAdBannerUsecase().nextBanner(festivalId: "festival")
+        }
+
+        #expect(result == nil)
+        #expect(await fetcher.requestedFestivalIDs == ["festival"])
+        #expect(await imageCache.preloadedPaths.isEmpty)
+    }
+
     @Test("候補画像のプリロード完了後に表示候補を返す")
     func preloadsBannerBeforeReturningCandidate() async throws {
         let candidate = makeCandidate()

@@ -4,6 +4,26 @@ import Testing
 @testable import iOSApp
 
 struct OnboardingFeatureTests {
+#if DEBUG
+    @Test("Debugメニューの表示とDismissを処理する")
+    @MainActor
+    func debugMenuPresentation() async {
+        let store = TestStore(initialState: OnboardingFeature.State(
+            launchState: Shared(value: .loading), appState: Shared<AppState?>(value: nil)
+        )) {
+            OnboardingFeature()
+        } withDependencies: { $0.installTestSpies() }
+
+        await store.send(.debugMenuTapped) {
+            $0.debugMenu = DebugMenuFeature.State()
+        }
+        await store.send(.debugMenu(.dismiss)) {
+            $0.debugMenu = nil
+        }
+        await store.finish()
+    }
+#endif
+
     @Test("祭典一覧の成功応答を状態へ反映する")
     @MainActor
     func acceptsFestivalList() async {

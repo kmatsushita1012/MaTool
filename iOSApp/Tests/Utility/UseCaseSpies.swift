@@ -174,22 +174,57 @@ struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
 
 // Default use-case spies record unexpected work without reaching live services.
 actor LaunchSceneUseCaseSpy: LaunchSceneUseCaseProtocol {
+    private let response: (LaunchState, StatusCheckResult?)?
     private(set) var calls = 0
+
+    init(response: (LaunchState, StatusCheckResult?)? = nil) {
+        self.response = response
+    }
 
     func callAsFunction(appState: Shared<AppState?>?) async -> (LaunchState, StatusCheckResult?) {
         calls += 1
-        Issue.record("Unexpected LaunchSceneUseCaseSpy call")
-        return (.loading, nil)
+        guard let response else {
+            Issue.record("Unexpected LaunchSceneUseCaseSpy call")
+            return (.loading, nil)
+        }
+        return response
     }
 }
 
 actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
+    private let result: Result<LaunchState, AppError>?
     private(set) var calls = 0
+
+    init(result: Result<LaunchState, AppError>? = nil) {
+        self.result = result
+    }
 
     func callAsFunction(appState: Shared<AppState?>) async throws -> LaunchState {
         calls += 1
+        if let result { return try result.get() }
         Issue.record("Unexpected SignOutUseCaseSpy call")
         throw SpyInvocationError.unexpected("SignOutUseCase")
+    }
+}
+
+actor AutoCreateEditionUseCaseSpy: AutoCreateEditionUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let sourceEdition: Edition
+        let targetYear: Int
+    }
+
+    private let result: Result<EditionPack, AppError>
+    private(set) var recorded: [Call] = []
+
+    init(result: Result<EditionPack, AppError>) {
+        self.result = result
+    }
+
+    func calls() -> [Call] { recorded }
+
+    func callAsFunction(sourceEdition: Edition, targetYear: Int) async throws -> EditionPack {
+        recorded.append(Call(sourceEdition: sourceEdition, targetYear: targetYear))
+        return try result.get()
     }
 }
 

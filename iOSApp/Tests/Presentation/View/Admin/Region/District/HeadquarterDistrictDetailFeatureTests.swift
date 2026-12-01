@@ -5,6 +5,22 @@ import Testing
 @testable import iOSApp
 
 struct HeadquarterDistrictDetailFeatureTests {
+    @Test("閉じる操作は親画面のdismissを呼ぶ")
+    @MainActor
+    func closeTappedDismissesFeature() async {
+        var dismissCount = 0
+        let store = TestStore(initialState: makeState()) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.dismiss = DismissEffect { dismissCount += 1 }
+        }
+
+        await store.send(.closeTapped)
+        #expect(dismissCount == 1)
+        await store.finish()
+    }
+
     @Test("町の再発行画面や警告を閉じても未保存の経路ドラフトと編集中の地区を保持する")
     @MainActor
     func childDismissalsPreserveUnsavedDistrictAndRouteDraft() async {
@@ -172,6 +188,28 @@ struct HeadquarterDistrictDetailFeatureTests {
             $0.url = url
         }
         #expect(!store.state.isExportLoading)
+        await store.finish()
+    }
+
+    @Test("日程表PDFの出力処理を最後まで実行して共有URLを保存する")
+    @MainActor
+    func tableExportCompletesAndStoresURL() async {
+        let store = TestStore(initialState: makeState()) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: { $0.installTestSpies() }
+        let expectedURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(store.state.district.pdfFileName(suffix: "_行動表"))
+
+        await store.send(.tableExportTapped) {
+            $0.activeExportKind = .table
+        }
+        await store.receive(.batchExportReceived(.success(expectedURL))) {
+            $0.activeExportKind = nil
+            $0.url = expectedURL
+        }
+        #expect(!store.state.isExportLoading)
+        #expect(store.state.url == expectedURL)
+        try? FileManager.default.removeItem(at: expectedURL)
         await store.finish()
     }
 

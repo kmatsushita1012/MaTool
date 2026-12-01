@@ -4,6 +4,67 @@ import Testing
 @testable import iOSApp
 
 struct EditionEditFeatureTests {
+    @Test("読込済み年度に日程を追加し、閉じる操作で親画面へ戻る")
+    @MainActor
+    func addsPeriodAndDismisses() async {
+        let edition = edition()
+        let store = TestStore(initialState: EditionEditFeature.State(
+            festivalID: edition.festivalId,
+            pack: EditionPack(edition: edition, periods: []),
+            activeEditionID: nil
+        )) {
+            EditionEditFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.dismiss = DismissEffect {}
+        }
+        store.exhaustivity = .off
+
+        await store.send(.addPeriodTapped)
+        #expect(store.state.periodEditor?.period.editionId == edition.id)
+        #expect(store.state.periodEditor?.period.title == "")
+        await store.send(.closeTapped)
+        await store.finish()
+    }
+
+    @Test("パック読込成功と有効化後の再取得失敗を状態へ反映する")
+    @MainActor
+    func packSuccessAndActivationReloadFailure() async {
+        let edition = edition()
+        let period = period(id: "loaded", edition: edition)
+        let pack = EditionPack(edition: edition, periods: [period])
+        let store = TestStore(initialState: EditionEditFeature.State(
+            festivalID: edition.festivalId, edition: edition, activeEditionID: nil
+        )) {
+            EditionEditFeature()
+        }
+        await store.send(.packReceived(.success(pack))) {
+            $0.isLoading = false
+            $0.hasLoaded = true
+            $0.hasLoadError = false
+            $0.periods = [period]
+            $0.serverPeriods = [period]
+        }
+
+        let reloadError = AppError.be(.network("offline"))
+        let active = ActiveEdition(festivalId: edition.festivalId, editionId: edition.id)
+        await store.send(.activationReceived(.success(EditionActivationResult(
+            activeEdition: active, appStateReloadError: reloadError
+        )))) {
+            $0.isActivating = false
+            $0.activeEditionID = edition.id
+            $0.alert = AlertFeature.error(
+                "年度は切り替わりましたが、起動データを再取得できませんでした。\n\(reloadError.message)"
+            )
+        }
+        await store.send(.activationReceived(.failure(reloadError))) {
+            $0.isActivating = false
+            $0.alert = AlertFeature.error("有効化に失敗しました。\n\(reloadError.message)")
+        }
+        await store.send(.serverSnapshotReceived(.failure(reloadError)))
+        await store.finish()
+    }
+
     @Test("日程の追加・編集・削除はPack保存までネットワークへ送らない")
     @MainActor
     func periodDraftsStayLocalUntilPackSave() async {
