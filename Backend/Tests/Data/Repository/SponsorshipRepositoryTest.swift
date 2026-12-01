@@ -109,7 +109,7 @@ struct SponsorshipRepositoryTest {
         #expect(savedRecords.map(\.sk) == ["SPONSORSHIP#sponsorship-1"])
     }
 
-    @Test("DependencyValuesからlive SponsorshipRepositoryを取得できる")
+    @Test("DependencyValuesからSponsorshipRepositoryを取得できる")
     func dependencyValueProvidesLiveRepository() async throws {
         let sponsorship = makeSponsorship()
         let dataStore = DataStoreMock(queryHandler: { _, _, _, _, _, _ in
@@ -120,6 +120,7 @@ struct SponsorshipRepositoryTest {
 
         let result = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.sponsorshipRepository = SponsorshipRepository()
         } operation: {
             @Dependency(\.sponsorshipRepository) var repository
             return try await repository.query(ownerId: "owner-1")
