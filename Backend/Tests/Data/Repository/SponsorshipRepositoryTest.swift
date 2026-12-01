@@ -41,11 +41,8 @@ struct SponsorshipRepositoryTest {
         var queryArguments: (String?, [QueryCondition], [FilterCondition], Int?, Bool)?
         let dataStore = DataStoreMock(queryHandler: { indexName, keyConditions, filters, limit, ascending, _ in
             queryArguments = (indexName, keyConditions, filters, limit, ascending)
-            return try JSONEncoder().encode([Record(
-                pk: "USER#owner-1",
-                sk: "SPONSORSHIP#edition-1",
-                type: "SPONSORSHIPOWNERREFERENCE",
-                content: sponsorship
+            return try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
+                ownerId: "owner-1", sponsorship: sponsorship
             )])
         })
 
@@ -116,11 +113,8 @@ struct SponsorshipRepositoryTest {
     func dependencyValueProvidesLiveRepository() async throws {
         let sponsorship = makeSponsorship()
         let dataStore = DataStoreMock(queryHandler: { _, _, _, _, _, _ in
-            try JSONEncoder().encode([Record(
-                pk: "USER#owner-1",
-                sk: "SPONSORSHIP#edition-1",
-                type: "SPONSORSHIPOWNERREFERENCE",
-                content: sponsorship
+            try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
+                ownerId: "owner-1", sponsorship: sponsorship
             )])
         })
 
@@ -133,6 +127,22 @@ struct SponsorshipRepositoryTest {
 
         #expect(result == [sponsorship])
         #expect(dataStore.queryCallCount == 1)
+    }
+}
+
+private struct SponsorshipOwnerRecordFixture: Encodable {
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: Sponsorship
+
+    init(ownerId: String, sponsorship: Sponsorship) {
+        pk = "USER#\(ownerId)"
+        sk = "SPONSORSHIP#\(sponsorship.editionId)"
+        type = "SPONSORSHIPOWNERREFERENCE"
+        id = "\(ownerId)#\(sponsorship.editionId)#\(sponsorship.id)"
+        content = sponsorship
     }
 }
 
