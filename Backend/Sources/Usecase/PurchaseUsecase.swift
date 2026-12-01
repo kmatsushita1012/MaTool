@@ -732,7 +732,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 let editionSponsorships = linkedSponsorships.filter { $0.editionId == affectedEditionId }
                 let hadConfirmedTransaction = series.contains { $0.editionId == affectedEditionId }
                     || old?.editionId == affectedEditionId
-                if hadConfirmedTransaction, linkedSponsorships.isEmpty {
+                if hadConfirmedTransaction, editionSponsorships.isEmpty {
                     throw Error.conflict("確定済み購入系列の協賛資格を参照できません。")
                 }
                 for sponsorship in editionSponsorships {
