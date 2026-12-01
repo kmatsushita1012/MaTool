@@ -3,45 +3,45 @@ import Shared
 @testable import Backend
 
 actor StoreRepositorySpy: StoreRepositoryProtocol {
-    var storedStore: Store?
+    private var storedStores: [Store]
 
-    init(store: Store? = nil) {
-        self.storedStore = store
+    init(store: Store? = nil, stores: [Store] = []) {
+        storedStores = (store.map { [$0] } ?? []) + stores
     }
 
     func get(id: Store.ID, festivalId: Festival.ID, consistentRead: Bool) async throws -> Store? {
-        guard let storedStore, storedStore.id == id, storedStore.festivalId == festivalId else { return nil }
-        return storedStore
+        storedStores.first { $0.id == id && $0.festivalId == festivalId }
     }
 
     func find(id: Store.ID) async throws -> Store? {
-        storedStore?.id == id ? storedStore : nil
+        storedStores.first { $0.id == id }
     }
 
     func getOwned(id: Store.ID, ownerId: String) async throws -> Store? {
-        guard let storedStore, storedStore.id == id, storedStore.ownerId == ownerId else { return nil }
-        return storedStore
+        storedStores.first { $0.id == id && $0.ownerId == ownerId }
     }
 
     func storesOwned(by ownerId: String) async throws -> [Store] {
-        storedStore?.ownerId == ownerId ? [storedStore!] : []
+        storedStores.filter { $0.ownerId == ownerId }
     }
 
     func stores(in festivalId: Festival.ID) async throws -> [Store] {
-        storedStore?.festivalId == festivalId ? [storedStore!] : []
+        storedStores.filter { $0.festivalId == festivalId }
     }
 
     func create(_ store: Store) async throws {
-        storedStore = store
+        storedStores.append(store)
     }
 
     func update(_ store: Store) async throws -> Store {
-        storedStore = store
+        if let index = storedStores.firstIndex(where: { $0.id == store.id }) {
+            storedStores[index] = store
+        }
         return store
     }
 
     func snapshot() -> Store? {
-        storedStore
+        storedStores.first
     }
 }
 

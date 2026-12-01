@@ -62,6 +62,7 @@ private func makeCandidate() -> AdCandidate {
     AdCandidate(
         storeId: "store",
         festivalId: "festival",
+        editionId: "edition",
         placement: .banner,
         imagePath: "https://images.example/banner.jpg",
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000),

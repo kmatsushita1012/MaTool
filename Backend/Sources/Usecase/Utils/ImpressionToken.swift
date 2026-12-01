@@ -6,6 +6,7 @@ struct ImpressionTokenPayload: Codable, Sendable, Equatable {
     let impressionId: String
     let storeId: Store.ID
     let festivalId: Festival.ID
+    let editionId: Edition.ID
     let placement: StoreAdPlacement
     let expiresAt: Date
 }
