@@ -117,10 +117,14 @@ struct SponsorshipRepositoryTest {
                 ownerId: "owner-1", sponsorship: sponsorship
             )])
         })
+        let repository = withDependencies {
+            $0.dataStoreFactory = { dataStore }
+        } operation: {
+            SponsorshipRepository()
+        }
 
         let result = try await withDependencies {
-            $0.dataStoreFactory = { dataStore }
-            $0.sponsorshipRepository = SponsorshipRepository()
+            $0.sponsorshipRepository = repository
         } operation: {
             @Dependency(\.sponsorshipRepository) var repository
             return try await repository.query(ownerId: "owner-1")
