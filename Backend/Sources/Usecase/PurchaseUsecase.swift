@@ -735,7 +735,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 if hadConfirmedTransaction, linkedSponsorships.isEmpty {
                     throw Error.conflict("確定済み購入系列の協賛資格を参照できません。")
                 }
-                for sponsorship in linkedSponsorships {
+                for sponsorship in editionSponsorships {
                     var sourceTransactionIds = sponsorship.sourceTransactionIds
                     if sponsorship.editionId == updated.editionId,
                        (notification.type == .subscribed || notification.type == .didRenew || notification.type == .refundReversed) {
