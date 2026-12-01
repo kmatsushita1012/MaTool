@@ -1,3 +1,4 @@
+import ComposableArchitecture
 import Shared
 @testable import iOSApp
 
@@ -142,16 +143,25 @@ actor SignInSceneDataFetcherSpy: SceneDataFetcherProtocol {
 actor LaunchPairSequenceDataFetcherSpy: SceneDataFetcherProtocol {
     private let festivalResponses: [LaunchFestivalPack]
     private let districtResponses: [LaunchDistrictPack]
+    private let appStateToClearOnFestivalLaunch: Shared<AppState?>?
     private var festivalDistrictRequests: [District.ID] = []
+    private var festivalRequests: [Festival.ID] = []
     private var districtRequests: [(District.ID, Period.ID?)] = []
 
-    init(festivalResponses: [LaunchFestivalPack], districtResponses: [LaunchDistrictPack]) {
+    init(
+        festivalResponses: [LaunchFestivalPack],
+        districtResponses: [LaunchDistrictPack],
+        appStateToClearOnFestivalLaunch: Shared<AppState?>? = nil
+    ) {
         self.festivalResponses = festivalResponses
         self.districtResponses = districtResponses
+        self.appStateToClearOnFestivalLaunch = appStateToClearOnFestivalLaunch
     }
 
     func launchFestival(festivalId: Festival.ID) async throws -> LaunchFestivalPack {
-        throw SpyInvocationError.unexpected("launchFestival(festivalId:)")
+        festivalRequests.append(festivalId)
+        appStateToClearOnFestivalLaunch?.withLock { $0 = nil }
+        return festivalResponses[min(festivalRequests.count - 1, festivalResponses.count - 1)]
     }
 
     func launchFestival(districtId: District.ID) async throws -> LaunchFestivalPack {
@@ -167,6 +177,8 @@ actor LaunchPairSequenceDataFetcherSpy: SceneDataFetcherProtocol {
     func callCounts() -> (festival: Int, district: Int) {
         (festivalDistrictRequests.count, districtRequests.count)
     }
+
+    func requestedFestivalIDs() -> [Festival.ID] { festivalRequests }
 
     func requestedDistrictPeriods() -> [Period.ID?] {
         districtRequests.map(\.1)

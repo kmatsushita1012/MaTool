@@ -430,12 +430,18 @@ final class AdManagerSpy: AdManagerProtocol, @unchecked Sendable {
 actor SceneSessionCoordinatorSpy: SceneSessionCoordinatorProtocol {
     private var sessionId = UUID()
     private(set) var sessionStarts = 0
+    private let currentSessionOverride: Bool?
+
+    init(isCurrent: Bool? = nil) {
+        currentSessionOverride = isCurrent
+    }
+
     func beginSession() -> UUID {
         sessionStarts += 1
         sessionId = UUID()
         return sessionId
     }
-    func isCurrent(_ id: UUID) -> Bool { sessionId == id }
+    func isCurrent(_ id: UUID) -> Bool { currentSessionOverride ?? (sessionId == id) }
 }
 
 actor FetchFestivalListUseCaseSpy: FetchFestivalListUseCaseProtocol {

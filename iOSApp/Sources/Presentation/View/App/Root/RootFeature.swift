@@ -412,9 +412,6 @@ struct RootFeature {
                 }
                 return .none
 
-            case .destination:
-                return .none
-
             case .currentLocationTapped:
                 state.sheet = nil
                 return .send(.map(.contentSelected(.locations)))
@@ -619,10 +616,6 @@ private extension RootFeature.Destination.Action {
         case .adminDistrict(.signOutReceived(.success(let launchState))),
              .adminFestival(.signOutReceived(.success(let launchState))),
              .advertiserDashboard(.signOutReceived(.success(let launchState))):
-            launchState
-        case .adminDistrict(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))),
-             .adminFestival(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))),
-             .advertiserDashboard(.destination(.presented(.settings(.signOutReceived(.success(let launchState)))))):
             launchState
         default:
             nil
