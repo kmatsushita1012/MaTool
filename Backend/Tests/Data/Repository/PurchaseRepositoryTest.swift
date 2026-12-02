@@ -451,9 +451,16 @@ struct PurchaseRepositoryTest {
                             type: "SPONSORSHIPOWNERREFERENCE", id: "existing", content: sponsorship
                         ))
                     }
+                    if existingSortKey != "BINDING" {
+                        return try encodeForDataStore(SilverSponsorshipUniqueFixture(
+                            pk: existingKey, sk: existingSortKey,
+                            type: "SILVERSPONSORSHIPREFERENCE", id: "existing",
+                            content: PurchaseSeriesFixture(transactionId: "already-claimed")
+                        ))
+                    }
                     return try encodeForDataStore(Record(
                         pk: existingKey, sk: existingSortKey,
-                        type: existingSortKey == "BINDING" ? "PURCHASESERIESBINDINGREFERENCE" : "SILVERSPONSORSHIPREFERENCE",
+                        type: "PURCHASESERIESBINDINGREFERENCE",
                         content: PurchaseSeriesFixture(transactionId: "already-claimed")
                     ))
                 },
@@ -1108,4 +1115,13 @@ private struct OwnerQualificationFixture: RecordProtocol {
     let type: String
     let id: String
     let content: Sponsorship
+}
+
+private struct SilverSponsorshipUniqueFixture: RecordProtocol {
+    typealias Content = PurchaseSeriesFixture
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: PurchaseSeriesFixture
 }
