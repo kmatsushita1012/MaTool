@@ -65,6 +65,7 @@ actor CreditRepositorySpy: CreditRepositoryProtocol {
 
 actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     private var records: [String: PurchaseRecord] = [:]
+    private var seriesSnapshots: [[PurchaseRecord]] = []
     private(set) var grantCalls: [PurchaseRecord] = []
     private(set) var refundMarkerCalls: [PurchaseRecord] = []
     private(set) var notificationCalls: [PurchaseRecord] = []
@@ -80,11 +81,13 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     init(
         records: [PurchaseRecord] = [],
         grantResult: Bool = true,
-        advertiserHistoryItems: [PurchaseHistoryItem] = []
+        advertiserHistoryItems: [PurchaseHistoryItem] = [],
+        seriesSnapshots: [[PurchaseRecord]] = []
     ) {
         self.records = Dictionary(uniqueKeysWithValues: records.map { ($0.transactionId, $0) })
         self.grantResult = grantResult
         self.advertiserHistoryItems = advertiserHistoryItems
+        self.seriesSnapshots = seriesSnapshots
     }
 
     func get(transactionId: String) async throws -> PurchaseRecord? {
@@ -92,7 +95,8 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     }
 
     func series(originalTransactionId: String) async throws -> [PurchaseRecord] {
-        records.values.filter { $0.originalTransactionId == originalTransactionId }
+        if !seriesSnapshots.isEmpty { return seriesSnapshots.removeFirst() }
+        return records.values.filter { $0.originalTransactionId == originalTransactionId }
     }
 
     func advertiserHistory(ownerId: String) async throws -> [PurchaseHistoryItem] {
@@ -121,11 +125,13 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     func saveSponsorshipNotification(
         _ record: PurchaseRecord,
         replacing oldRecord: PurchaseRecord?,
+        expectedPurchaseSources: [PurchaseRecord],
         expectedSponsorships: [Sponsorship],
         sponsorships: [Sponsorship]
     ) async throws -> Bool {
         sponsorshipNotificationCalls.append(record)
-        guard records[record.transactionId] == oldRecord else { return false }
+        guard records[record.transactionId] == oldRecord,
+              expectedPurchaseSources.allSatisfy({ records[$0.transactionId] == $0 }) else { return false }
         records[record.transactionId] = record
         sponsorshipNotificationSponsorshipUpdates.append(contentsOf: sponsorships)
         savedSponsorships = sponsorships + savedSponsorships

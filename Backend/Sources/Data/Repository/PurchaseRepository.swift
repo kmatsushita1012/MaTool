@@ -19,7 +19,7 @@ protocol PurchaseRepositoryProtocol: Sendable {
     func history(storeId: Store.ID) async throws -> [PurchaseHistoryItem]
     func advertiserHistory(ownerId: String) async throws -> [PurchaseHistoryItem]
     func saveSponsorshipPurchase(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, sponsorship: Sponsorship, replacingSponsorship: Sponsorship?, history: PurchaseHistoryItem, bindsTransactionSeries: Bool) async throws -> Bool
-    func saveSponsorshipNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, expectedSponsorships: [Sponsorship], sponsorships: [Sponsorship]) async throws -> Bool
+    func saveSponsorshipNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, expectedPurchaseSources: [PurchaseRecord], expectedSponsorships: [Sponsorship], sponsorships: [Sponsorship]) async throws -> Bool
     func grant(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int, newLastPurchasedAt: Date) async throws -> Bool
     func createRefundMarker(_ record: PurchaseRecord) async throws -> Bool
     func applyNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord, credit: CreditAccount?, newBalance: Int?) async throws -> Bool
@@ -176,6 +176,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     func saveSponsorshipNotification(
         _ record: PurchaseRecord,
         replacing oldRecord: PurchaseRecord?,
+        expectedPurchaseSources: [PurchaseRecord],
         expectedSponsorships: [Sponsorship],
         sponsorships updatedSponsorships: [Sponsorship]
     ) async throws -> Bool {
@@ -189,6 +190,10 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             recordWrite = try putOperation(PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
         }
         var writes = [recordWrite]
+        writes.append(contentsOf: try expectedPurchaseSources
+            .filter { $0.transactionId != record.transactionId }
+            .sorted { $0.transactionId < $1.transactionId }
+            .map(purchaseSourceConditionCheck))
         if oldRecord == nil { writes.append(try putOperation(PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"], values: [:])) }
         if (oldRecord?.festivalId == nil),
            let ownerId = record.ownerId,
@@ -247,6 +252,9 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                     as: SponsorshipRecord.self
                 )?.content
                 if latest?.revision != expected.revision { return false }
+            }
+            for expected in expectedPurchaseSources where expected.transactionId != record.transactionId {
+                if try await get(transactionId: expected.transactionId) != expected { return false }
             }
             throw error
         }
@@ -395,6 +403,34 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             expression += " AND attribute_type(#content.#lastRefundDate, :nullType)"
         }
         return (expression, names, values)
+    }
+
+    private func purchaseSourceConditionCheck(_ expected: PurchaseRecord) throws -> DynamoDBTransactionOperation {
+        let names = [
+            "#pk": "pk",
+            "#content": "content",
+            "#originalTransactionId": "original_transaction_id",
+            "#refundStatus": "refund_status",
+            "#lastRefundDate": "last_refund_event_signed_date"
+        ]
+        var values: [String: DynamoDBAttribute] = [
+            ":originalTransactionId": try encoder.encodeValue(expected.originalTransactionId),
+            ":refundStatus": try encoder.encodeValue(expected.refundStatus),
+            ":nullType": try encoder.encodeValue("NULL")
+        ]
+        var condition = "attribute_exists(#pk) AND #content.#originalTransactionId = :originalTransactionId AND #content.#refundStatus = :refundStatus"
+        if let signedDate = expected.lastRefundEventSignedDate {
+            values[":lastRefundDate"] = try encoder.encodeValue(signedDate)
+            condition += " AND #content.#lastRefundDate = :lastRefundDate"
+        } else {
+            condition += " AND attribute_type(#content.#lastRefundDate, :nullType)"
+        }
+        return .conditionCheck(
+            keys: ["pk": .s("PURCHASE#\(expected.transactionId)"), "sk": .s("METADATA")],
+            conditionExpression: condition,
+            expressionAttributeNames: names,
+            expressionAttributeValues: values
+        )
     }
 
     private func putOperation<R: RecordProtocol>(

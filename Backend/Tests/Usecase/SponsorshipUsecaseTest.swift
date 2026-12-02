@@ -47,17 +47,29 @@ struct SponsorshipUsecaseTest {
     func advertiserSponsorshipsOnlyReturnCurrentEditions() async throws {
         let current = Edition(id: "edition-current", festivalId: "festival-current", year: 2026)
         let old = Edition(id: "edition-old", festivalId: "festival-old", year: 2025)
+        let currentFirst = makeSponsorship("current-a", edition: current, name: "Current A", plan: .gold, owner: "owner")
+        let currentSecond = makeSponsorship("current-b", edition: current, name: "Current B", plan: .gold, owner: "owner")
+        let revoked = makeSponsorship("revoked", edition: current, name: "Revoked", plan: .platinum, owner: "owner", revoked: true)
+        let missingEdition = Sponsorship(
+            id: "missing-edition", editionId: "edition-missing", ownerId: "owner", name: "Missing",
+            plan: .gold, grantedAt: Date(timeIntervalSince1970: 100)
+        )
+        let missingActiveEdition = Edition(id: "edition-no-active", festivalId: "festival-no-active", year: 2026)
         let repository = SponsorshipRepositorySpy(sponsorships: [
-            makeSponsorship("current", edition: current, name: "Current", plan: .gold, owner: "owner"),
-            makeSponsorship("old", edition: old, name: "Old", plan: .platinum, owner: "owner")
+            currentSecond, currentFirst, revoked,
+            makeSponsorship("old", edition: old, name: "Old", plan: .platinum, owner: "owner"),
+            missingEdition,
+            makeSponsorship("no-active", edition: missingActiveEdition, name: "No active", plan: .gold, owner: "owner")
         ])
         let activeEditions = ActiveEditionRepositorySpy(getHandler: { festivalId in
-            festivalId == current.festivalId
-                ? ActiveEdition(festivalId: festivalId, editionId: current.id)
-                : ActiveEdition(festivalId: festivalId, editionId: "edition-next")
+            switch festivalId {
+            case current.festivalId: return ActiveEdition(festivalId: festivalId, editionId: current.id)
+            case old.festivalId: return ActiveEdition(festivalId: festivalId, editionId: "edition-next")
+            default: return nil
+            }
         })
         let editionRepository = EditionRepositorySpy(getHandler: { id in
-            [current, old].first(where: { $0.id == id })
+            [current, old, missingActiveEdition].first(where: { $0.id == id })
         })
 
         let result = try await withDependencies {
@@ -68,8 +80,8 @@ struct SponsorshipUsecaseTest {
             try await SponsorshipUsecase().advertiserSponsorships(user: .advertiser("owner"))
         }
 
-        #expect(result.map(\.festivalId) == [current.festivalId])
-        #expect(result.first?.sponsorship.id == "current")
+        #expect(result.map(\.festivalId) == [current.festivalId, current.festivalId])
+        #expect(result.map(\.sponsorship.id) == ["current-a", "current-b"])
     }
 
     @Test("購入履歴は認証された広告主の全祭典購入だけを返し旧Credit行を除く")
@@ -106,6 +118,63 @@ struct SponsorshipUsecaseTest {
         await #expect(throws: Error.notFound("祭典の有効年度が設定されていません。")) {
             try await withUsecase(edition: nil, sponsorships: []) {
                 try await $0.publicSponsorships(festivalId: "festival-1")
+            }
+        }
+    }
+
+    @Test("Editionの祭典IDが要求と異なる場合は公開一覧に返さない")
+    func publicSponsorshipsRejectsEditionFromAnotherFestival() async {
+        let wrongEdition = Edition(id: "edition-wrong", festivalId: "festival-other", year: 2026)
+        let active = ActiveEditionRepositorySpy(getHandler: { festivalId in
+            ActiveEdition(festivalId: festivalId, editionId: wrongEdition.id)
+        })
+        await #expect(throws: Error.notFound("祭典の有効年度が設定されていません。")) {
+            try await withDependencies {
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy()
+                $0[ActiveEditionRepositoryKey.self] = active
+                $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { _ in wrongEdition })
+            } operation: {
+                try await SponsorshipUsecase().publicSponsorships(festivalId: "festival-1")
+            }
+        }
+    }
+
+    @Test("広告主以外のロールでは本人協賛を返さない")
+    func advertiserSponsorshipsRejectsNonAdvertiserRole() async {
+        await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy()
+            } operation: {
+                try await SponsorshipUsecase().advertiserSponsorships(user: .headquarter("hq-1"))
+            }
+        }
+    }
+
+    @Test("広告主購入履歴も広告主以外のロールでは拒否する")
+    func advertiserPurchasesRejectsNonAdvertiserRole() async {
+        await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[PurchaseRepositoryKey.self] = PurchaseRepositorySpy()
+            } operation: {
+                try await SponsorshipUsecase().advertiserPurchases(user: .headquarter("hq-1"))
+            }
+        }
+    }
+
+    @Test("空の広告主IDは本人協賛・購入履歴の両方で拒否する")
+    func emptyAdvertiserIdIsRejected() async {
+        await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy()
+            } operation: {
+                try await SponsorshipUsecase().advertiserSponsorships(user: .advertiser(""))
+            }
+        }
+        await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[PurchaseRepositoryKey.self] = PurchaseRepositorySpy()
+            } operation: {
+                try await SponsorshipUsecase().advertiserPurchases(user: .advertiser(""))
             }
         }
     }

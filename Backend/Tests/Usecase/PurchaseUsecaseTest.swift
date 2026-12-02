@@ -1405,6 +1405,125 @@ struct PurchaseUsecaseTest {
         #expect(await repository.sponsorshipPurchaseCalls.first?.lastRefundEventSignedDate == reversalDate)
     }
 
+    @Test("REFUND後のDID_RENEWをREFUND_REVERSEDが解消したら年度資格に紐付ける")
+    func refundReversedAfterDidRenewBindsAnnualSeries() async throws {
+        let original = makeSponsorshipPurchase(
+            transactionId: "annual-original-refund-first",
+            originalTransactionId: "annual-series-refund-first",
+            productId: "sponsorship.silver.annual"
+        )
+        let renewal = makeSponsorshipPurchase(
+            transactionId: "annual-renewal-refund-first",
+            originalTransactionId: original.originalTransactionId,
+            productId: "sponsorship.silver.annual",
+            purchasedAt: Date(timeIntervalSince1970: 2_000),
+            expiresAt: Date(timeIntervalSince1970: 3_000)
+        )
+        let originalRecord = PurchaseRecord(
+            transactionId: original.transactionId,
+            originalTransactionId: original.originalTransactionId,
+            festivalId: "festival-1", editionId: "edition-2026",
+            productId: original.productId, plan: .silver,
+            purchasedAt: original.purchasedAt, environment: original.environment
+        )
+        let refundDate = Date(timeIntervalSince1970: 2_500)
+        let renewalDate = Date(timeIntervalSince1970: 3_000)
+        let reversalDate = Date(timeIntervalSince1970: 4_000)
+        let originalSponsorship = Sponsorship(
+            id: "opaque-silver-refund-first", editionId: "edition-2026", name: "Original name",
+            plan: .silver, grantedAt: original.purchasedAt,
+            sourceTransactionIds: [original.transactionId]
+        )
+        let newEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
+        let repository = PurchaseRepositorySpy(records: [originalRecord])
+        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
+            notificationUUID: "refund-first", type: .refund,
+            signedDate: refundDate, purchase: renewal
+        ))
+
+        try await withDependencies {
+            $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
+            $0[PurchaseRepositoryKey.self] = repository
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [originalSponsorship])
+            $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
+                ActiveEdition(festivalId: festivalId, editionId: newEdition.id)
+            })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == newEdition.id ? newEdition : nil })
+            $0[AppStoreClientKey.self] = appStore
+        } operation: {
+            let usecase = PurchaseUsecase()
+            try await usecase.applyNotification(signedPayload: "refund-first")
+            await appStore.setNotification(.init(
+                notificationUUID: "did-renew-after-refund", type: .didRenew,
+                signedDate: renewalDate, purchase: renewal
+            ))
+            try await usecase.applyNotification(signedPayload: "did-renew-after-refund")
+
+            let refundedRenewal = try #require(await repository.get(transactionId: renewal.transactionId))
+            #expect(refundedRenewal.refundStatus == .refunded)
+            #expect(refundedRenewal.editionId == nil)
+
+            await appStore.setNotification(.init(
+                notificationUUID: "refund-reversed-after-renewal", type: .refundReversed,
+                signedDate: reversalDate, purchase: renewal
+            ))
+            try await usecase.applyNotification(signedPayload: "refund-reversed-after-renewal")
+        }
+
+        let restoredRenewal = try #require(await repository.get(transactionId: renewal.transactionId))
+        #expect(restoredRenewal.refundStatus == .active)
+        #expect(restoredRenewal.editionId == newEdition.id)
+        #expect(restoredRenewal.lastRefundEventSignedDate == reversalDate)
+        #expect(await repository.sponsorshipPurchaseCalls.last?.editionId == newEdition.id)
+    }
+
+    @Test("別の返金元が読み取り後に変わったら再読込して資格を再評価する")
+    func refundRetriesWhenAnotherPurchaseSourceChangedAfterRead() async throws {
+        let activeA = sponsorshipRecordForConcurrency(
+            transactionId: "source-a", originalTransactionId: "concurrent-series", status: .active
+        )
+        let refundedA = sponsorshipRecordForConcurrency(
+            transactionId: "source-a", originalTransactionId: "concurrent-series", status: .refunded,
+            lastRefundDate: Date(timeIntervalSince1970: 3_000)
+        )
+        let sourceB = sponsorshipRecordForConcurrency(
+            transactionId: "source-b", originalTransactionId: "concurrent-series", status: .active
+        )
+        let refundDate = Date(timeIntervalSince1970: 4_000)
+        let purchaseB = makeSponsorshipPurchase(
+            transactionId: sourceB.transactionId,
+            originalTransactionId: sourceB.originalTransactionId,
+            productId: "sponsorship.silver.single",
+            purchasedAt: sourceB.purchasedAt
+        )
+        let sponsorship = Sponsorship(
+            id: "opaque-concurrent", editionId: "edition-2026", name: "Silver",
+            plan: .silver, grantedAt: activeA.purchasedAt,
+            sourceTransactionIds: [activeA.transactionId, sourceB.transactionId], revision: 7
+        )
+        let repository = PurchaseRepositorySpy(
+            records: [refundedA, sourceB],
+            seriesSnapshots: [[activeA, sourceB]]
+        )
+        let appStore = AppStoreClientSpy(purchase: purchaseB, notification: .init(
+            notificationUUID: "concurrent-refund", type: .refund,
+            signedDate: refundDate, purchase: purchaseB
+        ))
+
+        try await withDependencies {
+            $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
+            $0[PurchaseRepositoryKey.self] = repository
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [sponsorship])
+            $0[AppStoreClientKey.self] = appStore
+        } operation: {
+            try await PurchaseUsecase().applyNotification(signedPayload: "concurrent-refund")
+        }
+
+        #expect(await repository.sponsorshipNotificationCalls.count == 2)
+        #expect(await repository.get(transactionId: sourceB.transactionId)?.refundStatus == .refunded)
+        #expect(await repository.sponsorshipNotificationSponsorshipUpdates.last?.revokedAt == refundDate)
+    }
+
     @Test("初回の購読通知は祭典・広告主を推測せず未紐付けとして保存する")
     func firstSubscriptionNotificationRemainsUnbound() async throws {
         let purchase = makeSponsorshipPurchase(
@@ -1434,6 +1553,22 @@ struct PurchaseUsecaseTest {
         #expect(marker.ownerId == nil)
     }
 
+}
+
+private func sponsorshipRecordForConcurrency(
+    transactionId: String,
+    originalTransactionId: String,
+    status: PurchaseRefundStatus,
+    lastRefundDate: Date? = nil
+) -> PurchaseRecord {
+    PurchaseRecord(
+        transactionId: transactionId,
+        originalTransactionId: originalTransactionId,
+        festivalId: "festival-1", editionId: "edition-2026",
+        productId: "sponsorship.silver.single", plan: .silver,
+        purchasedAt: Date(timeIntervalSince1970: 1_000), environment: "Sandbox",
+        refundStatus: status, lastRefundEventSignedDate: lastRefundDate
+    )
 }
 
 private func makeEnvironment() -> AdvertisingEnvironment {

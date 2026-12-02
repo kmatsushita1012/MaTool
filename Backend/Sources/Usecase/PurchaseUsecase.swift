@@ -632,7 +632,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             if linked != nil,
                editionId == nil,
                product.kind == .annual,
-               (notification.type == .subscribed || notification.type == .didRenew),
+               (notification.type == .subscribed || notification.type == .didRenew || notification.type == .refundReversed),
                updated.refundStatus == .active,
                verified.revocationDate == nil,
                let festivalId,
@@ -641,6 +641,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                     if try await purchases.saveSponsorshipNotification(
                         updated,
                         replacing: old,
+                        expectedPurchaseSources: series.filter { $0.transactionId != verified.transactionId },
                         expectedSponsorships: [],
                         sponsorships: []
                     ) { return }
@@ -766,6 +767,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             if try await purchases.saveSponsorshipNotification(
                 updated,
                 replacing: old,
+                expectedPurchaseSources: series.filter { $0.transactionId != verified.transactionId },
                 expectedSponsorships: expectedSponsorships,
                 sponsorships: sponsorshipUpdates
             ) { return }
