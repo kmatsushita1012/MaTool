@@ -25,6 +25,9 @@ extension DependencyValues {
         self[PublicMapAdUsecaseKey.self] = PublicMapAdUsecaseSpy()
         self[StoreAdBannerUsecaseKey.self] = StoreAdBannerUsecaseSpy()
         self[StoreCreditUsecaseKey.self] = StoreCreditUsecaseSpy()
+        self[SponsorshipUsecaseKey.self] = SponsorshipUsecaseSpy()
+        self[StoreKitClientKey.self] = StoreKitClientSpy()
+        self[SponsorshipDataFetcherKey.self] = SponsorshipDataFetcherSpy()
         self[StoreAdImpressionQueueClientKey.self] = StoreAdImpressionQueueClientSpy()
         self[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy()
         self.userDefaultsClient = UserDefaultsClientSpy().client
@@ -58,8 +61,8 @@ extension ConstantValues {
         admobAppId: nil,
         publicMapInterstitialAdUnitId: nil,
         publicMapBannerAdUnitId: nil,
-        storeCreditProductId500: nil,
-        storeCreditProductId1000: nil
+        storeCreditProductId500: "credit-500",
+        storeCreditProductId1000: "credit-1000"
     )
 }
 
@@ -274,9 +277,15 @@ actor AuthProviderRoleLookupSpy {
 final class UserDefaultsClientSpy: @unchecked Sendable {
     private let lock = NSLock()
     private var strings: [String: String] = [:]
+    private var storedData: [String: Data]
     private var recorded: [String] = []
 
+    init(data: [String: Data] = [:]) {
+        storedData = data
+    }
+
     var calls: [String] { lock.withLock { recorded } }
+    func data(for key: String) -> Data? { lock.withLock { storedData[key] } }
 
     private func record(_ action: String) {
         lock.withLock { recorded.append(action) }
@@ -291,7 +300,12 @@ final class UserDefaultsClientSpy: @unchecked Sendable {
                 }
             },
             bool: { key in self.record("bool:\(key)"); return false },
-            data: { key in self.record("data:\(key)"); return nil },
+            data: { key in
+                self.lock.withLock {
+                    self.recorded.append("data:\(key)")
+                    return self.storedData[key]
+                }
+            },
             double: { key in self.record("double:\(key)"); return 0 },
             integer: { key in self.record("integer:\(key)"); return 0 },
             remove: { key in
@@ -307,7 +321,16 @@ final class UserDefaultsClientSpy: @unchecked Sendable {
                 }
             },
             setBool: { _, key in self.record("setBool:\(key)") },
-            setData: { _, key in self.record("setData:\(key)") },
+            setData: { value, key in
+                self.lock.withLock {
+                    self.recorded.append("setData:\(key)")
+                    if let value {
+                        self.storedData[key] = value
+                    } else {
+                        self.storedData.removeValue(forKey: key)
+                    }
+                }
+            },
             setDouble: { _, key in self.record("setDouble:\(key)") },
             setInteger: { _, key in self.record("setInteger:\(key)") }
         )

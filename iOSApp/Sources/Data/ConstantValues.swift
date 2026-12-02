@@ -29,6 +29,76 @@ struct ConstantValues:Sendable {
     let publicMapBannerAdUnitId: String?
     let storeCreditProductId500: String?
     let storeCreditProductId1000: String?
+    let sponsorshipProductIdSilverSingle: String
+    let sponsorshipProductIdSilverAnnual: String
+    let sponsorshipProductIdGoldSingle: String
+    let sponsorshipProductIdGoldAnnual: String
+    let sponsorshipProductIdPlatinumSingle: String
+    let sponsorshipProductIdPlatinumAnnual: String
+
+    init(
+        apiBaseUrl: String,
+        appStatusUrl: String,
+        defaultFestivalKey: String,
+        defaultDistrictKey: String,
+        loginIdKey: String,
+        hasLaunchedBeforeKey: String,
+        userGuideUrl: String,
+        contactURL: String,
+        isLiquidGlassEnabled: Bool,
+        admobAppId: String?,
+        publicMapInterstitialAdUnitId: String?,
+        publicMapBannerAdUnitId: String?,
+        storeCreditProductId500: String?,
+        storeCreditProductId1000: String?,
+        sponsorshipProductIdSilverSingle: String = "sponsorship.silver.single",
+        sponsorshipProductIdSilverAnnual: String = "sponsorship.silver.annual",
+        sponsorshipProductIdGoldSingle: String = "sponsorship.gold.single",
+        sponsorshipProductIdGoldAnnual: String = "sponsorship.gold.annual",
+        sponsorshipProductIdPlatinumSingle: String = "sponsorship.platinum.single",
+        sponsorshipProductIdPlatinumAnnual: String = "sponsorship.platinum.annual"
+    ) {
+        self.apiBaseUrl = apiBaseUrl
+        self.appStatusUrl = appStatusUrl
+        self.defaultFestivalKey = defaultFestivalKey
+        self.defaultDistrictKey = defaultDistrictKey
+        self.loginIdKey = loginIdKey
+        self.hasLaunchedBeforeKey = hasLaunchedBeforeKey
+        self.userGuideUrl = userGuideUrl
+        self.contactURL = contactURL
+        self.isLiquidGlassEnabled = isLiquidGlassEnabled
+        self.admobAppId = admobAppId
+        self.publicMapInterstitialAdUnitId = publicMapInterstitialAdUnitId
+        self.publicMapBannerAdUnitId = publicMapBannerAdUnitId
+        self.storeCreditProductId500 = storeCreditProductId500
+        self.storeCreditProductId1000 = storeCreditProductId1000
+        self.sponsorshipProductIdSilverSingle = sponsorshipProductIdSilverSingle
+        self.sponsorshipProductIdSilverAnnual = sponsorshipProductIdSilverAnnual
+        self.sponsorshipProductIdGoldSingle = sponsorshipProductIdGoldSingle
+        self.sponsorshipProductIdGoldAnnual = sponsorshipProductIdGoldAnnual
+        self.sponsorshipProductIdPlatinumSingle = sponsorshipProductIdPlatinumSingle
+        self.sponsorshipProductIdPlatinumAnnual = sponsorshipProductIdPlatinumAnnual
+    }
+
+    var sponsorshipProductIDs: SponsorshipProductIDs {
+        SponsorshipProductIDs(
+            silverSingle: sponsorshipProductIdSilverSingle,
+            silverAnnual: sponsorshipProductIdSilverAnnual,
+            goldSingle: sponsorshipProductIdGoldSingle,
+            goldAnnual: sponsorshipProductIdGoldAnnual,
+            platinumSingle: sponsorshipProductIdPlatinumSingle,
+            platinumAnnual: sponsorshipProductIdPlatinumAnnual
+        )
+    }
+
+    static let standardSponsorshipProductIDs = SponsorshipProductIDs(
+        silverSingle: "sponsorship.silver.single",
+        silverAnnual: "sponsorship.silver.annual",
+        goldSingle: "sponsorship.gold.single",
+        goldAnnual: "sponsorship.gold.annual",
+        platinumSingle: "sponsorship.platinum.single",
+        platinumAnnual: "sponsorship.platinum.annual"
+    )
 }
 
 extension ConstantValues: DependencyKey {
@@ -40,6 +110,23 @@ extension ConstantValues: DependencyKey {
     private static let publicMapBannerAdUnitIdKey = "MATOOL_PUBLIC_MAP_BANNER_AD_UNIT_ID"
     private static let storeCreditProductId500Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_500"
     private static let storeCreditProductId1000Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_1000"
+
+    static let testValue = Self(
+        apiBaseUrl: "",
+        appStatusUrl: "",
+        defaultFestivalKey: "region",
+        defaultDistrictKey: "district",
+        loginIdKey: "login",
+        hasLaunchedBeforeKey: "hasLaunchedBefore",
+        userGuideUrl: "",
+        contactURL: "",
+        isLiquidGlassEnabled: false,
+        admobAppId: nil,
+        publicMapInterstitialAdUnitId: nil,
+        publicMapBannerAdUnitId: nil,
+        storeCreditProductId500: "credit-500",
+        storeCreditProductId1000: "credit-1000"
+    )
 
     private static func value(fromXCConfig key: String) -> String {
         let configName: String = {
@@ -120,6 +207,12 @@ extension ConstantValues: DependencyKey {
         publicMapInterstitialAdUnitId: optionalValue(fromXCConfig: publicMapInterstitialAdUnitIdKey),
         publicMapBannerAdUnitId: optionalValue(fromXCConfig: publicMapBannerAdUnitIdKey),
         storeCreditProductId500: optionalValue(fromXCConfig: storeCreditProductId500Key),
-        storeCreditProductId1000: optionalValue(fromXCConfig: storeCreditProductId1000Key)
+        storeCreditProductId1000: optionalValue(fromXCConfig: storeCreditProductId1000Key),
+        sponsorshipProductIdSilverSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_SILVER_SINGLE") ?? "sponsorship.silver.single",
+        sponsorshipProductIdSilverAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_SILVER_ANNUAL") ?? "sponsorship.silver.annual",
+        sponsorshipProductIdGoldSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_GOLD_SINGLE") ?? "sponsorship.gold.single",
+        sponsorshipProductIdGoldAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_GOLD_ANNUAL") ?? "sponsorship.gold.annual",
+        sponsorshipProductIdPlatinumSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_PLATINUM_SINGLE") ?? "sponsorship.platinum.single",
+        sponsorshipProductIdPlatinumAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_PLATINUM_ANNUAL") ?? "sponsorship.platinum.annual"
     )
 }

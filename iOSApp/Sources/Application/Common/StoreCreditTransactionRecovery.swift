@@ -3,11 +3,13 @@ import Shared
 func recoverUnfinishedStoreCreditPurchases(
     for stores: [Store],
     storeKitClient: any StoreKitClientProtocol,
-    creditDataFetcher: any CreditDataFetcherProtocol
+    creditDataFetcher: any CreditDataFetcherProtocol,
+    legacyProductIDs: Set<String>
 ) async {
     let transactions = await storeKitClient.unfinishedTransactions()
     for transaction in transactions {
-        guard let appAccountToken = transaction.appAccountToken,
+        guard legacyProductIDs.contains(transaction.productId),
+              let appAccountToken = transaction.appAccountToken,
               let store = stores.first(where: { $0.purchaseAccountToken == appAccountToken }) else {
             continue
         }

@@ -225,30 +225,46 @@ actor CreditDataFetcherSpy: CreditDataFetcherProtocol {
 
 actor StoreKitClientSpy: StoreKitClientProtocol {
     private let productList: [StoreCreditProduct]
+    private let sponsorshipProductList: [StoreKitSponsorshipProduct]
     private let purchaseOutcome: StoreKitPurchaseOutcome
+    private let purchaseOutcomeProvider: (@Sendable (String, UUID) -> StoreKitPurchaseOutcome)?
     private let shouldSynchronize: Bool
-    private let transactions: [StoreKitTransactionInfo]
+    private var transactions: [StoreKitTransactionInfo]
+    private let allTransactionHistory: [StoreKitTransactionInfo]?
     private(set) var purchases: [(String, UUID)] = []
     private(set) var synchronizationCalls = 0
+    private(set) var transactionUpdateStreamRequests = 0
     private(set) var finishedTransactionIDs: [String] = []
 
     init(
         products: [StoreCreditProduct] = [],
+        sponsorshipProducts: [StoreKitSponsorshipProduct] = [],
         purchaseOutcome: StoreKitPurchaseOutcome = .cancelled,
+        purchaseOutcomeProvider: (@Sendable (String, UUID) -> StoreKitPurchaseOutcome)? = nil,
         shouldSynchronize: Bool = true,
-        transactions: [StoreKitTransactionInfo] = []
+        transactions: [StoreKitTransactionInfo] = [],
+        allTransactionHistory: [StoreKitTransactionInfo]? = nil
     ) {
         productList = products
+        sponsorshipProductList = sponsorshipProducts
         self.purchaseOutcome = purchaseOutcome
+        self.purchaseOutcomeProvider = purchaseOutcomeProvider
         self.shouldSynchronize = shouldSynchronize
         self.transactions = transactions
+        self.allTransactionHistory = allTransactionHistory
     }
 
     func products() async throws -> [StoreCreditProduct] { productList }
+    func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] { sponsorshipProductList }
 
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome {
         purchases.append((productId, appAccountToken))
-        return purchaseOutcome
+        let outcome = purchaseOutcomeProvider?(productId, appAccountToken) ?? purchaseOutcome
+        if case .purchased(let transaction) = outcome,
+           !transactions.contains(where: { $0.transactionId == transaction.transactionId }) {
+            transactions.append(transaction)
+        }
+        return outcome
     }
 
     func synchronizePurchases() async throws -> Bool {
@@ -257,8 +273,18 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
     }
 
     func unfinishedTransactions() async -> [StoreKitTransactionInfo] { transactions }
+    func allTransactions() async -> [StoreKitTransactionInfo] { allTransactionHistory ?? transactions }
+    func transactionUpdates() async -> AsyncStream<StoreKitTransactionInfo> {
+        transactionUpdateStreamRequests += 1
+        let transactionList = transactions
+        return AsyncStream { continuation in
+            transactionList.forEach { continuation.yield($0) }
+            continuation.finish()
+        }
+    }
 
     func finish(transactionId: String) async {
         finishedTransactionIDs.append(transactionId)
+        transactions.removeAll { $0.transactionId == transactionId }
     }
 }

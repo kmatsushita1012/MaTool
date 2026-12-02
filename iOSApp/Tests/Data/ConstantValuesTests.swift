@@ -24,6 +24,11 @@ struct ConstantValuesTests {
         #expect(actual.admobAppId == nil)
         #expect(actual.publicMapInterstitialAdUnitId == nil)
         #expect(actual.publicMapBannerAdUnitId == nil)
+        #expect(actual.sponsorshipProductIDs.all == [
+            "sponsorship.silver.single", "sponsorship.silver.annual",
+            "sponsorship.gold.single", "sponsorship.gold.annual",
+            "sponsorship.platinum.single", "sponsorship.platinum.annual"
+        ])
     }
 
     @Test("独立した依存スコープでは設定URLと広告IDが混同されない")
@@ -66,5 +71,6 @@ struct ConstantValuesTests {
         #expect(second.publicMapBannerAdUnitId == "banner-id")
         #expect(second.storeCreditProductId500 == "credit-500")
         #expect(second.storeCreditProductId1000 == "credit-1000")
+        #expect(second.sponsorshipProductIDs.all.count == 6)
     }
 }

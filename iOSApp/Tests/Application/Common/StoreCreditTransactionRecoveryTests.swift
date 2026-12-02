@@ -8,12 +8,16 @@ struct StoreCreditTransactionRecoveryTests {
     func claimsAndFinishesMatchingTransaction() async {
         let store = makeStore()
         let transaction = StoreKitTransactionInfo(
-            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken
+            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken,
+            productId: "credit-500"
         )
         let storeKit = StoreKitClientSpy(transactions: [transaction])
         let credit = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0))
 
-        await recoverUnfinishedStoreCreditPurchases(for: [store], storeKitClient: storeKit, creditDataFetcher: credit)
+        await recoverUnfinishedStoreCreditPurchases(
+            for: [store], storeKitClient: storeKit, creditDataFetcher: credit,
+            legacyProductIDs: ["credit-500", "credit-1000"]
+        )
 
         #expect(await credit.calls() == [.claim(store.id, "jws")])
         #expect(await storeKit.finishedTransactionIDs == ["tx"])
@@ -23,13 +27,16 @@ struct StoreCreditTransactionRecoveryTests {
     func ignoresTransactionsWithoutMatchingStore() async {
         let store = makeStore()
         let transactions = [
-            StoreKitTransactionInfo(transactionId: "no-token", signedTransactionInfo: "a", appAccountToken: nil),
-            StoreKitTransactionInfo(transactionId: "unknown", signedTransactionInfo: "b", appAccountToken: UUID())
+            StoreKitTransactionInfo(transactionId: "no-token", signedTransactionInfo: "a", appAccountToken: nil, productId: "credit-500"),
+            StoreKitTransactionInfo(transactionId: "unknown", signedTransactionInfo: "b", appAccountToken: UUID(), productId: "credit-500")
         ]
         let storeKit = StoreKitClientSpy(transactions: transactions)
         let credit = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0))
 
-        await recoverUnfinishedStoreCreditPurchases(for: [store], storeKitClient: storeKit, creditDataFetcher: credit)
+        await recoverUnfinishedStoreCreditPurchases(
+            for: [store], storeKitClient: storeKit, creditDataFetcher: credit,
+            legacyProductIDs: ["credit-500", "credit-1000"]
+        )
 
         #expect(await credit.calls().isEmpty)
         #expect(await storeKit.finishedTransactionIDs.isEmpty)
@@ -39,12 +46,16 @@ struct StoreCreditTransactionRecoveryTests {
     func keepsFailedClaimUnfinished() async {
         let store = makeStore()
         let transaction = StoreKitTransactionInfo(
-            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken
+            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken,
+            productId: "credit-500"
         )
         let storeKit = StoreKitClientSpy(transactions: [transaction])
         let credit = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0), failure: .be(.network("offline")))
 
-        await recoverUnfinishedStoreCreditPurchases(for: [store], storeKitClient: storeKit, creditDataFetcher: credit)
+        await recoverUnfinishedStoreCreditPurchases(
+            for: [store], storeKitClient: storeKit, creditDataFetcher: credit,
+            legacyProductIDs: ["credit-500", "credit-1000"]
+        )
 
         #expect(await credit.calls() == [.claim(store.id, "jws")])
         #expect(await storeKit.finishedTransactionIDs.isEmpty)

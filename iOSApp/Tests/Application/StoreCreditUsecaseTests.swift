@@ -79,7 +79,10 @@ struct StoreCreditUsecaseTests {
     @Test("復元キャンセルはfalseを返し成功時は未完了購入を復旧する")
     func restoresUnfinishedPurchasesOnlyAfterSynchronization() async throws {
         let store = makeStore()
-        let transaction = StoreKitTransactionInfo(transactionId: "restored", signedTransactionInfo: "restored-jws", appAccountToken: store.purchaseAccountToken)
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "restored", signedTransactionInfo: "restored-jws",
+            appAccountToken: store.purchaseAccountToken, productId: "credit-500"
+        )
         let cancelledStoreKit = StoreKitClientSpy(shouldSynchronize: false, transactions: [transaction])
         let cancelledFetcher = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0))
         let cancelledUsecase = withDependencies {
@@ -114,15 +117,16 @@ struct StoreCreditUsecaseTests {
         )
         let firstTransaction = StoreKitTransactionInfo(
             transactionId: "first-transaction", signedTransactionInfo: "first-jws",
-            appAccountToken: firstStore.purchaseAccountToken
+            appAccountToken: firstStore.purchaseAccountToken, productId: "credit-500"
         )
         let secondTransaction = StoreKitTransactionInfo(
             transactionId: "second-transaction", signedTransactionInfo: "second-jws",
-            appAccountToken: secondStore.purchaseAccountToken
+            appAccountToken: secondStore.purchaseAccountToken, productId: "credit-500"
         )
         let unrelatedTransaction = StoreKitTransactionInfo(
             transactionId: "unrelated-transaction", signedTransactionInfo: "unrelated-jws",
-            appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+            appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
+            productId: "credit-500"
         )
         let storeKit = StoreKitClientSpy(transactions: [
             firstTransaction, unrelatedTransaction, secondTransaction

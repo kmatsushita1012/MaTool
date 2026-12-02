@@ -9,6 +9,10 @@ enum SceneSessionCancellationID {
     case active
 }
 
+enum StoreKitTransactionUpdatesCancellationID {
+    case listener
+}
+
 @Reducer
 struct RootFeature {
     @Reducer
@@ -37,6 +41,9 @@ struct RootFeature {
         @Shared fileprivate var appState: AppState?
         @Shared var launchState: LaunchState
         @Shared var storeCreditCatalog: StoreCreditProductCatalog
+        @Shared var sponsorshipProductCatalog: SponsorshipProductCatalog
+        var latestSponsorshipRecoveryResult: SponsorshipTransactionRecoveryResult?
+        var sponsorshipRecoveryErrorMessage: String?
         var status: StatusCheckResult?
         var didLaunch = false
         var map: PublicMapFeature.State?
@@ -73,12 +80,14 @@ struct RootFeature {
             self._appState = Shared(value: nil)
             self._launchState = Shared(value: .loading)
             self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         init(appState: Shared<AppState?>) {
             self._appState = appState
             self._launchState = Shared(value: .loading)
             self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         func makeMapState(userRole: UserRole, currentRouteId: Route.ID? = nil) -> PublicMapFeature.State? {
@@ -109,6 +118,10 @@ struct RootFeature {
         case launch
         case launchFinished(LaunchState, StatusCheckResult?)
         case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
+        case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
+        case sponsorshipTransactionUpdated(StoreKitTransactionInfo)
+        case sponsorshipTransactionRecovered(AppResult<SponsorshipTransactionRecoveryResult>)
+        case recoverSponsorshipTransactions(UserRole)
         case statusDismissed
         case map(PublicMapFeature.Action)
         case onboarding(OnboardingFeature.Action)
@@ -130,6 +143,8 @@ struct RootFeature {
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
     @Dependency(\.imageCacheClient) private var imageCacheClient
     @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
+    @Dependency(\.sponsorshipUsecase) private var sponsorshipUsecase
+    @Dependency(\.storeKitClient) private var storeKitClient
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -159,7 +174,26 @@ struct RootFeature {
                         try await storeCreditUsecase.loadProducts()
                     }
                 }
-                return .merge(launchEffect, productEffect)
+                let sponsorshipProductEffect: Effect<Action>
+                if state.sponsorshipProductCatalog.hasAttemptedLoad {
+                    sponsorshipProductEffect = .none
+                } else {
+                    state.$sponsorshipProductCatalog.withLock {
+                        $0.hasAttemptedLoad = true
+                        $0.isLoading = true
+                    }
+                    sponsorshipProductEffect = .task(Action.sponsorshipProductsReceived) {
+                        try await sponsorshipUsecase.loadProducts()
+                    }
+                }
+                let transactionUpdatesEffect = Effect<Action>.run { send in
+                    let updates = await storeKitClient.transactionUpdates()
+                    for await transaction in updates {
+                        await send(.sponsorshipTransactionUpdated(transaction))
+                    }
+                }
+                .cancellable(id: StoreKitTransactionUpdatesCancellationID.listener, cancelInFlight: false)
+                return .merge(launchEffect, productEffect, sponsorshipProductEffect, transactionUpdatesEffect)
 
             case .storeCreditProductsReceived(.success(let products)):
                 state.$storeCreditCatalog.withLock {
@@ -176,9 +210,61 @@ struct RootFeature {
                 }
                 return .none
 
+            case .sponsorshipProductsReceived(.success(let products)):
+                state.$sponsorshipProductCatalog.withLock {
+                    $0.products = products
+                    $0.errorMessage = nil
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipProductsReceived(.failure(let error)):
+                state.$sponsorshipProductCatalog.withLock {
+                    $0.errorMessage = error.message
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipTransactionUpdated(let transaction):
+                guard let userRole = currentUserRole(state.launchState) else { return .none }
+                return .run { send in
+                    do {
+                        let result = try await sponsorshipUsecase.recover(transaction, userRole: userRole)
+                        await send(.sponsorshipTransactionRecovered(.success(result)))
+                    } catch let error as AppError {
+                        await send(.sponsorshipTransactionRecovered(.failure(error)))
+                    } catch {
+                        await send(.sponsorshipTransactionRecovered(.failure(.system(.unexpected("購入の確認に失敗しました。")))))
+                    }
+                }
+
+            case .recoverSponsorshipTransactions(let userRole):
+                return .run { send in
+                    let results = await sponsorshipUsecase.recoverUnfinishedPurchases(userRole: userRole)
+                    for result in results {
+                        await send(.sponsorshipTransactionRecovered(.success(result)))
+                    }
+                }
+
+            case .sponsorshipTransactionRecovered(.success(let result)):
+                state.latestSponsorshipRecoveryResult = result
+                state.sponsorshipRecoveryErrorMessage = nil
+                return .none
+
+            case .sponsorshipTransactionRecovered(.failure):
+                state.sponsorshipRecoveryErrorMessage = "購入の確認に失敗しました。後で再試行してください。"
+                return .none
+
             case .launchFinished(let launchState, let status):
                 state.$launchState.withLock { $0 = launchState }
                 state.status = status
+                let recoveryEffect: Effect<Action>
+                switch launchState {
+                case .district(let userRole, _), .festival(let userRole):
+                    recoveryEffect = .send(.recoverSponsorshipTransactions(userRole))
+                case .loading, .onboarding, .error:
+                    recoveryEffect = .none
+                }
                 switch launchState {
                 case .district(let userRole, let routeId):
                     state.map = state.makeMapState(userRole: userRole, currentRouteId: routeId)
@@ -189,13 +275,13 @@ struct RootFeature {
                     } else if lastMainScreenUseCase.load() == .admin {
                         guard setAdminDestination(state: &state, userRole: userRole) else {
                             lastMainScreenUseCase.save(.map)
-                            return .none
+                            return recoveryEffect
                         }
                     } else {
                         lastMainScreenUseCase.save(.map)
                         state.destination = nil
                     }
-                    return .none
+                    return recoveryEffect
                 case .festival(let userRole):
                     state.map = state.makeMapState(userRole: userRole)
                     state.onboarding = nil
@@ -205,13 +291,13 @@ struct RootFeature {
                     } else if lastMainScreenUseCase.load() == .admin {
                         guard setAdminDestination(state: &state, userRole: userRole) else {
                             lastMainScreenUseCase.save(.map)
-                            return .none
+                            return recoveryEffect
                         }
                     } else {
                         lastMainScreenUseCase.save(.map)
                         state.destination = nil
                     }
-                    return .none
+                    return recoveryEffect
                 case .onboarding:
                     state.map = nil
                     state.destination = nil
@@ -268,7 +354,7 @@ struct RootFeature {
             case .emergencySignOutReceived(.success(let launchState)):
                 state.isEmergencySignOutLoading = false
                 finishSignOut(state: &state, launchState: launchState)
-                return .none
+                return .send(.recoverSponsorshipTransactions(.guest))
 
             case .map(.delegate(.introductionTapped)):
                 guard !state.isDestinationLoading && !state.isIntroductionLoading else { return .none }
@@ -371,7 +457,7 @@ struct RootFeature {
                 switch settingsAction {
                 case .signOutReceived(.success(let launchState)):
                     finishSignOut(state: &state, launchState: launchState)
-                    return .none
+                    return .send(.recoverSponsorshipTransactions(.guest))
                 case .destination(.presented(.advertiserAuth(let advertiserAuthAction))):
                     let userRole: UserRole
                     switch advertiserAuthAction {
@@ -385,7 +471,7 @@ struct RootFeature {
                         state.alert = .error("広告主としてログインできませんでした")
                         return .none
                     }
-                    return .none
+                    return .send(.recoverSponsorshipTransactions(userRole))
                 case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))),
                      .destination(.presented(.login(.destination(.presented(.confirmSignIn(.received(.success(let userRole)))))))):
                     rootFeatureLogger.info("login success action reached RootFeature")
@@ -396,7 +482,7 @@ struct RootFeature {
                     }
                     rootFeatureLogger.info("admin destination activated")
                     lastMainScreenUseCase.save(.admin)
-                    return .none
+                    return .send(.recoverSponsorshipTransactions(userRole))
                 default:
                     return .none
                 }
@@ -404,7 +490,7 @@ struct RootFeature {
             case .destination(.presented(let destinationAction)):
                 guard let launchState = destinationAction.signOutLaunchState else { return .none }
                 finishSignOut(state: &state, launchState: launchState)
-                return .none
+                return .send(.recoverSponsorshipTransactions(.guest))
 
             case .destination(.dismiss):
                 if let userRole = currentUserRole(state.launchState), userRole != .guest {
@@ -428,7 +514,7 @@ struct RootFeature {
                 guard case .festival(let userRole) = state.launchState else { return .none }
                 state.map = state.makeMapState(userRole: userRole)
                 state.onboarding = nil
-                return .none
+                return .send(.recoverSponsorshipTransactions(userRole))
 
             case .onboarding(.delegate(.districtSelected(let routeId))):
                 guard case .district(let userRole, _) = state.launchState else { return .none }
