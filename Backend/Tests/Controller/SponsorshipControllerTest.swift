@@ -5,6 +5,17 @@ import Testing
 @testable import Backend
 
 struct SponsorshipControllerTest {
+    @Test("Controllerのlive依存を取得し、依存差し替えを受け付ける")
+    func dependencyRegistration() {
+        #expect(SponsorshipControllerKey.liveValue is SponsorshipController)
+        let overridden = withDependencies {
+            $0.sponsorshipController = SponsorshipController()
+        } operation: {
+            $0.sponsorshipController
+        }
+        #expect(overridden is SponsorshipController)
+    }
+
     @Test("公開APIと広告主本人APIがUsecase結果を返し、本人向け応答を非キャッシュにする")
     func controllerRoutesSponsorshipResponses() async throws {
         let credit = PublicSponsorshipCredit(id: "public-id", name: "Sponsor", plan: .gold)
