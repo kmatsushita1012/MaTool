@@ -425,15 +425,21 @@ struct PurchaseRepositoryTest {
                 transactionId: "incoming-tx-\(originalTransactionId)",
                 originalTransactionId: originalTransactionId, ownerId: ownerId
             )
+            guard let plan = purchase.plan,
+                  let festivalId = purchase.festivalId,
+                  let editionId = purchase.editionId else {
+                Issue.record("Sponsorship purchase fixture must include its plan, festival and edition")
+                return false
+            }
             let sponsorship = Sponsorship(
-                id: "opaque-\(existingSortKey)", editionId: purchase.editionId!, ownerId: ownerId,
-                name: "Sponsor", plan: purchase.plan!, grantedAt: purchase.purchasedAt,
+                id: "opaque-\(existingSortKey)", editionId: editionId, ownerId: ownerId,
+                name: "Sponsor", plan: plan, grantedAt: purchase.purchasedAt,
                 sourceTransactionIds: [purchase.transactionId]
             )
             let history = PurchaseHistoryItem(
                 transactionId: purchase.transactionId, productId: purchase.productId,
-                purchasedAt: purchase.purchasedAt, plan: purchase.plan,
-                festivalId: purchase.festivalId, editionId: purchase.editionId
+                purchasedAt: purchase.purchasedAt, plan: plan,
+                festivalId: festivalId, editionId: editionId
             )
             let store = DataStoreMock(
                 getHandler: { keys, _ in
