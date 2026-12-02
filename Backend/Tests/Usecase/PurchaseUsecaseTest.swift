@@ -1362,6 +1362,7 @@ struct PurchaseUsecaseTest {
         )
         let newEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
         let repository = PurchaseRepositorySpy(records: [originalRecord])
+        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [originalSponsorship])
         let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
             notificationUUID: "renewal-refund", type: .refund,
             signedDate: refundDate, purchase: renewal
@@ -1370,7 +1371,7 @@ struct PurchaseUsecaseTest {
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
             $0[PurchaseRepositoryKey.self] = repository
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [originalSponsorship])
+            $0[SponsorshipRepositoryKey.self] = sponsorshipRepository
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
                 ActiveEdition(festivalId: festivalId, editionId: newEdition.id)
             })
@@ -1389,6 +1390,7 @@ struct PurchaseUsecaseTest {
             #expect(reversedMarker.editionId == nil)
             #expect(reversedMarker.refundStatus == .active)
             #expect(reversedMarker.lastRefundEventSignedDate == reversalDate)
+            await sponsorshipRepository.put(try #require(await repository.sponsorshipSnapshot().first))
 
             await appStore.setNotification(.init(
                 notificationUUID: "delayed-did-renew", type: .didRenew,
