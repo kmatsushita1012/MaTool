@@ -1387,10 +1387,14 @@ struct PurchaseUsecaseTest {
             try await usecase.applyNotification(signedPayload: "renewal-refund-reversed")
 
             let reversedMarker = try #require(await repository.get(transactionId: renewal.transactionId))
-            #expect(reversedMarker.editionId == nil)
+            #expect(reversedMarker.editionId == newEdition.id)
             #expect(reversedMarker.refundStatus == .active)
             #expect(reversedMarker.lastRefundEventSignedDate == reversalDate)
-            await sponsorshipRepository.put(try #require(await repository.sponsorshipSnapshot().first))
+            let sponsorshipSnapshot = await repository.sponsorshipSnapshot()
+            let pendingSponsorship = try #require(
+                sponsorshipSnapshot.first(where: { $0.editionId == newEdition.id })
+            )
+            try await sponsorshipRepository.put(pendingSponsorship)
 
             await appStore.setNotification(.init(
                 notificationUUID: "delayed-did-renew", type: .didRenew,

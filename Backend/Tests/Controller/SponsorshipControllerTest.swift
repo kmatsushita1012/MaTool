@@ -11,7 +11,8 @@ struct SponsorshipControllerTest {
         let overridden = withDependencies {
             $0.sponsorshipController = SponsorshipController()
         } operation: {
-            $0.sponsorshipController
+            @Dependency(\.sponsorshipController) var controller
+            return controller
         }
         #expect(overridden is SponsorshipController)
     }
