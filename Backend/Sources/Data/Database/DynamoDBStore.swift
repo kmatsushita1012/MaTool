@@ -234,6 +234,16 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
                     updateExpression: updateExpression
                 )
                 return transactionItem
+            case let .conditionCheck(keys, condition, names, values):
+                var transactionItem = DynamoDBClientTypes.TransactWriteItem()
+                transactionItem.conditionCheck = .init(
+                    conditionExpression: condition,
+                    expressionAttributeNames: names.isEmpty ? nil : names,
+                    expressionAttributeValues: values.isEmpty ? nil : values,
+                    key: keys,
+                    tableName: tableName
+                )
+                return transactionItem
             }
         }
         _ = try await client.transactWriteItems(input: .init(transactItems: items))

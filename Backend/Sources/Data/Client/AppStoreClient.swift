@@ -22,15 +22,41 @@ protocol AppStoreClientProtocol: Sendable {
 
 struct VerifiedPurchase: Sendable, Equatable {
     let transactionId: String
-    let appAccountToken: UUID
+    let originalTransactionId: String
+    let appAccountToken: UUID?
     let productId: String
     let purchasedAt: Date
+    let expiresAt: Date?
     let environment: String
     let revocationDate: Date?
     let isConsumable: Bool
+
+    init(
+        transactionId: String,
+        originalTransactionId: String? = nil,
+        appAccountToken: UUID?,
+        productId: String,
+        purchasedAt: Date,
+        expiresAt: Date? = nil,
+        environment: String,
+        revocationDate: Date?,
+        isConsumable: Bool
+    ) {
+        self.transactionId = transactionId
+        self.originalTransactionId = originalTransactionId ?? transactionId
+        self.appAccountToken = appAccountToken
+        self.productId = productId
+        self.purchasedAt = purchasedAt
+        self.expiresAt = expiresAt
+        self.environment = environment
+        self.revocationDate = revocationDate
+        self.isConsumable = isConsumable
+    }
 }
 
 enum VerifiedPurchaseNotificationType: Sendable, Equatable {
+    case subscribed
+    case didRenew
     case refund
     case refundReversed
     case other
@@ -54,7 +80,7 @@ struct AppStoreClient: AppStoreClientProtocol {
         case .invalid: throw Error.badRequest("Apple の購入署名を検証できませんでした。")
         }
         let purchase = try verifiedPurchase(from: decoded)
-        guard purchase.isConsumable, decoded.quantity == 1, purchase.revocationDate == nil else {
+        guard isSupportedTransaction(decoded, productId: purchase.productId, config: advertisingEnvironment) else {
             throw Error.badRequest("購入取引の内容が不正です。")
         }
         return purchase
@@ -79,9 +105,9 @@ struct AppStoreClient: AppStoreClientProtocol {
         case .invalid: throw Error.internalServerError("Apple の現在の購入情報を検証できませんでした。")
         }
         let purchase = try verifiedPurchase(from: decoded)
-        guard purchase.transactionId == transactionId,
+        guard isSupportedTransaction(decoded, productId: purchase.productId, config: advertisingEnvironment),
+              purchase.transactionId == transactionId,
               purchase.environment == environment,
-              purchase.isConsumable,
               decoded.quantity == 1 else {
             throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
         }
@@ -102,6 +128,8 @@ struct AppStoreClient: AppStoreClientProtocol {
 
         let type: VerifiedPurchaseNotificationType
         switch notificationType {
+        case .subscribed: type = .subscribed
+        case .didRenew: type = .didRenew
         case .refund: type = .refund
         case .refundReversed: type = .refundReversed
         default: type = .other
@@ -123,9 +151,16 @@ struct AppStoreClient: AppStoreClientProtocol {
         case .valid(let transaction):
             let config = advertisingEnvironment
             guard let productId = transaction.productId,
-                  config.productCredits[productId] != nil,
-                  transaction.type == .consumable,
-                  transaction.quantity == 1 else {
+                  isSupportedTransaction(transaction, productId: productId, config: config) else {
+                return VerifiedPurchaseNotification(
+                    notificationUUID: notification.notificationUUID,
+                    type: .other,
+                    signedDate: signedDate,
+                    purchase: nil
+                )
+            }
+            if (type == .subscribed || type == .didRenew),
+               config.sponsorshipProducts[productId]?.kind != .annual {
                 return VerifiedPurchaseNotification(
                     notificationUUID: notification.notificationUUID,
                     type: .other,
@@ -134,19 +169,21 @@ struct AppStoreClient: AppStoreClientProtocol {
                 )
             }
             guard let transactionId = transaction.transactionId, !transactionId.isEmpty,
-                  let appAccountToken = transaction.appAccountToken,
+                  let originalTransactionId = transaction.originalTransactionId,
                   let purchasedAt = transaction.purchaseDate,
                   transaction.environment != nil else {
                 throw Error.badRequest("Apple 通知の取引情報が不完全です。")
             }
             purchase = VerifiedPurchase(
                 transactionId: transactionId,
-                appAccountToken: appAccountToken,
+                originalTransactionId: originalTransactionId,
+                appAccountToken: transaction.appAccountToken,
                 productId: productId,
                 purchasedAt: purchasedAt,
+                expiresAt: transaction.expiresDate,
                 environment: transaction.environment?.rawValue ?? "",
                 revocationDate: transaction.revocationDate,
-                isConsumable: transaction.type == .consumable && transaction.quantity == 1
+                isConsumable: transaction.type == .consumable
             )
         case .invalid:
             throw Error.badRequest("Apple 通知内の取引署名を検証できませんでした。")
@@ -176,20 +213,35 @@ struct AppStoreClient: AppStoreClientProtocol {
     private func verifiedPurchase(from transaction: JWSTransactionDecodedPayload) throws -> VerifiedPurchase {
         guard let transactionId = transaction.transactionId, !transactionId.isEmpty,
               let productId = transaction.productId, !productId.isEmpty,
-              let appAccountToken = transaction.appAccountToken,
+              let originalTransactionId = transaction.originalTransactionId,
               let purchasedAt = transaction.purchaseDate,
               let environment = transaction.environment else {
             throw Error.badRequest("購入取引の内容が不正です。")
         }
         return VerifiedPurchase(
             transactionId: transactionId,
-            appAccountToken: appAccountToken,
+            originalTransactionId: originalTransactionId,
+            appAccountToken: transaction.appAccountToken,
             productId: productId,
             purchasedAt: purchasedAt,
+            expiresAt: transaction.expiresDate,
             environment: environment.rawValue,
             revocationDate: transaction.revocationDate,
             isConsumable: transaction.type == .consumable
         )
+    }
+
+    private func isSupportedTransaction(
+        _ transaction: JWSTransactionDecodedPayload,
+        productId: String,
+        config: AdvertisingEnvironment
+    ) -> Bool {
+        guard transaction.quantity == 1 else { return false }
+        if let product = config.sponsorshipProducts[productId] {
+            return (product.kind == .singleYear && transaction.type == .nonRenewingSubscription)
+                || (product.kind == .annual && transaction.type == .autoRenewableSubscription)
+        }
+        return config.productCredits[productId] != nil && transaction.type == .consumable
     }
 }
 

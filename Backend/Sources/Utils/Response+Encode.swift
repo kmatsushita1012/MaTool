@@ -19,6 +19,17 @@ extension Application.Response {
             body: json
         )
     }
+
+    static func privateSuccess<T: Encodable>(_ body: T) throws -> Self {
+        guard let json = try? body.toString() else {
+            throw Error.encodingError("エンコードに失敗しました。")
+        }
+        return .init(
+            statusCode: 200,
+            headers: ["Content-Type": "application/json", "Cache-Control": "private, no-store"],
+            body: json
+        )
+    }
     
     static func success() throws -> Self {
         return .init(

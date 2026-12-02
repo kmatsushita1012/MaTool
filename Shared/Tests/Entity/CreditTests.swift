@@ -12,7 +12,7 @@ struct CreditTests {
             appAccountToken: nil,
             festivalId: "festival-1",
             editionId: "edition-2027",
-            productId: "sponsorship.silver",
+            productId: "sponsorship.silver.single",
             plan: .silver,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             expiresAt: Date(timeIntervalSince1970: 1_731_536_000),
@@ -44,7 +44,7 @@ struct CreditTests {
     func purchaseHistoryRoundTripsSponsorshipFields() throws {
         let item = PurchaseHistoryItem(
             transactionId: "transaction-1",
-            productId: "sponsorship.gold",
+            productId: "sponsorship.gold.single",
             creditedAmount: 0,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             festivalId: "festival-1",
@@ -87,7 +87,7 @@ struct CreditTests {
     func confirmedSponsorshipHistoryRoundTrips() throws {
         let item = PurchaseHistoryItem(
             transactionId: "transaction-2",
-            productId: "sponsorship.gold.yearly",
+            productId: "sponsorship.gold.annual",
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             plan: .gold,
             festivalId: "festival-2",
@@ -145,7 +145,7 @@ struct CreditTests {
         let record = PurchaseRecord(
             transactionId: "transaction-required",
             originalTransactionId: "original-required",
-            productId: "sponsorship.silver",
+            productId: "sponsorship.silver.single",
             plan: .silver,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             environment: "Sandbox"
@@ -190,7 +190,7 @@ struct CreditTests {
             originalTransactionId: "original-2",
             ownerId: nil,
             appAccountToken: nil,
-            productId: "sponsorship.gold",
+            productId: "sponsorship.gold.single",
             plan: .gold,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             environment: "Sandbox"
@@ -213,7 +213,7 @@ struct CreditTests {
             appAccountToken: token,
             festivalId: "festival-3",
             editionId: "edition-2027",
-            productId: "sponsorship.platinum.yearly",
+            productId: "sponsorship.platinum.annual",
             plan: .platinum,
             purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
             expiresAt: Date(timeIntervalSince1970: 1_731_536_000),

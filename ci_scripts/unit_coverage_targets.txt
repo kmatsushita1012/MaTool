@@ -10,6 +10,7 @@ Backend/Sources/Controller/FestivalController.swift
 Backend/Sources/Controller/ImageUploadController.swift
 Backend/Sources/Controller/LocationController.swift
 Backend/Sources/Controller/PurchaseController.swift
+Backend/Sources/Controller/SponsorshipController.swift
 Backend/Sources/Controller/RouteController.swift
 Backend/Sources/Controller/SceneController.swift
 Backend/Sources/Controller/StoreController.swift
@@ -39,6 +40,7 @@ Backend/Sources/Data/Repository/PerformanceRepository.swift
 Backend/Sources/Data/Repository/PeriodRepository.swift
 Backend/Sources/Data/Repository/PointRepository.swift
 Backend/Sources/Data/Repository/PurchaseRepository.swift
+Backend/Sources/Data/Repository/SponsorshipRepository.swift
 Backend/Sources/Data/Repository/Repository.swift
 Backend/Sources/Data/Repository/RouteRepository.swift
 Backend/Sources/Data/Repository/StoreRepository.swift
@@ -52,6 +54,7 @@ Backend/Sources/Router/FestivalRouter.swift
 Backend/Sources/Router/ImageRouter.swift
 Backend/Sources/Router/OtherRouter.swift
 Backend/Sources/Router/PurchaseRouter.swift
+Backend/Sources/Router/SponsorshipRouter.swift
 Backend/Sources/Router/StoreRouter.swift
 Backend/Sources/Usecase/AdvertisementUsecase.swift
 Backend/Sources/Usecase/AdvertiserAuthUsecase.swift
@@ -64,6 +67,7 @@ Backend/Sources/Usecase/ImpressionUsecase.swift
 Backend/Sources/Usecase/LocationPublicAccess.swift
 Backend/Sources/Usecase/LocationUsecase.swift
 Backend/Sources/Usecase/PurchaseUsecase.swift
+Backend/Sources/Usecase/SponsorshipUsecase.swift
 Backend/Sources/Usecase/RouteUsecase.swift
 Backend/Sources/Usecase/SceneUsecase.swift
 Backend/Sources/Usecase/StoreUsecase.swift
@@ -131,6 +135,7 @@ iOSApp/Sources/Application/UploadImageUseCase.swift
 iOSApp/Sources/Data/Client/AdManager.swift
 iOSApp/Sources/Data/Client/AppStatusClient.swift
 iOSApp/Sources/Data/Client/AuthProvider.swift
+iOSApp/Sources/Data/DebugAPIEnvironment.swift
 iOSApp/Sources/Data/Client/BroadcastLocationProvider.swift
 iOSApp/Sources/Data/Client/HTTPClient.swift
 iOSApp/Sources/Data/Client/ImageCacheClient.swift
@@ -186,6 +191,7 @@ iOSApp/Sources/Presentation/View/App/Onboarding/Onboarding.swift
 iOSApp/Sources/Presentation/View/App/Root/RootFeature.swift
 iOSApp/Sources/Presentation/View/App/Settings/DebugMenuFeature.swift
 iOSApp/Sources/Presentation/View/App/Settings/SettingsFeature.swift
+iOSApp/Sources/Presentation/View/App/Settings/DebugMenuFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ChangePassword/ChangePasswordFeature.swift
 iOSApp/Sources/Presentation/View/Auth/ConfirmSignIn/ConfirmSignInFeature.swift
 iOSApp/Sources/Presentation/View/Auth/Login/LoginFeature.swift
