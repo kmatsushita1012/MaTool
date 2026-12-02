@@ -291,7 +291,9 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         guard mode == .annual else { return }
         let samePlanAnnualProductId = Self.annualProductId(for: plan, ids: values.sponsorshipProductIDs)
         let activeContracts = await storeKitClient.allTransactions().filter {
-            $0.productId == samePlanAnnualProductId && ($0.expirationDate ?? .distantFuture) > Date()
+            $0.productId == samePlanAnnualProductId
+                && ($0.expirationDate ?? .distantFuture) > Date()
+                && $0.revocationDate == nil
         }
         for transaction in activeContracts {
             let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)

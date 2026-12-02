@@ -169,6 +169,30 @@ struct SponsorshipUsecaseTests {
         #expect(await fetcher.calls().contains(.lookup("annual-jws")))
     }
 
+    @Test("期限が未来でも返金・取消済みの年額契約は購入競合にしない")
+    func ignoresRevokedAnnualContractEvenWhenExpirationIsFuture() async throws {
+        let revoked = StoreKitTransactionInfo(
+            transactionId: "revoked-annual-tx", signedTransactionInfo: "revoked-annual-jws",
+            appAccountToken: ownerID, productId: "sponsorship.gold.annual",
+            expirationDate: .distantFuture, revocationDate: .distantPast
+        )
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending, allTransactionHistory: [revoked])
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        let outcome = try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.gold.annual", name: "Gold",
+            userRole: .advertiser(ownerID.uuidString)
+        )
+
+        #expect(outcome == .pending)
+        let purchaseCalls = await storeKit.purchases
+        #expect(purchaseCalls.count == 1)
+        #expect(purchaseCalls.first?.0 == "sponsorship.gold.annual")
+        let fetcherCalls = await fetcher.calls()
+        #expect(!fetcherCalls.contains(.lookup("revoked-annual-jws")))
+    }
+
     @Test("取消はdraftを削除し、pendingはdraftを保存して二重購入を回復へ誘導する")
     func distinguishesCancelledAndPendingAndPreventsDuplicatePurchase() async throws {
         let cancelledDefaults = UserDefaultsClientSpy()
