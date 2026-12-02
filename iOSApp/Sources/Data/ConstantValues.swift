@@ -51,12 +51,12 @@ struct ConstantValues:Sendable {
         publicMapBannerAdUnitId: String?,
         storeCreditProductId500: String?,
         storeCreditProductId1000: String?,
-        sponsorshipProductIdSilverSingle: String = "sponsorship.silver.single",
-        sponsorshipProductIdSilverAnnual: String = "sponsorship.silver.annual",
-        sponsorshipProductIdGoldSingle: String = "sponsorship.gold.single",
-        sponsorshipProductIdGoldAnnual: String = "sponsorship.gold.annual",
-        sponsorshipProductIdPlatinumSingle: String = "sponsorship.platinum.single",
-        sponsorshipProductIdPlatinumAnnual: String = "sponsorship.platinum.annual"
+        sponsorshipProductIdSilverSingle: String = SponsorshipProductID.silverSingle.rawValue,
+        sponsorshipProductIdSilverAnnual: String = SponsorshipProductID.silverAnnual.rawValue,
+        sponsorshipProductIdGoldSingle: String = SponsorshipProductID.goldSingle.rawValue,
+        sponsorshipProductIdGoldAnnual: String = SponsorshipProductID.goldAnnual.rawValue,
+        sponsorshipProductIdPlatinumSingle: String = SponsorshipProductID.platinumSingle.rawValue,
+        sponsorshipProductIdPlatinumAnnual: String = SponsorshipProductID.platinumAnnual.rawValue
     ) {
         self.apiBaseUrl = apiBaseUrl
         self.appStatusUrl = appStatusUrl
@@ -80,25 +80,20 @@ struct ConstantValues:Sendable {
         self.sponsorshipProductIdPlatinumAnnual = sponsorshipProductIdPlatinumAnnual
     }
 
-    var sponsorshipProductIDs: SponsorshipProductIDs {
-        SponsorshipProductIDs(
-            silverSingle: sponsorshipProductIdSilverSingle,
-            silverAnnual: sponsorshipProductIdSilverAnnual,
-            goldSingle: sponsorshipProductIdGoldSingle,
-            goldAnnual: sponsorshipProductIdGoldAnnual,
-            platinumSingle: sponsorshipProductIdPlatinumSingle,
-            platinumAnnual: sponsorshipProductIdPlatinumAnnual
-        )
+    var sponsorshipProductIDs: [SponsorshipProductID: String] {
+        [
+            .silverSingle: sponsorshipProductIdSilverSingle,
+            .silverAnnual: sponsorshipProductIdSilverAnnual,
+            .goldSingle: sponsorshipProductIdGoldSingle,
+            .goldAnnual: sponsorshipProductIdGoldAnnual,
+            .platinumSingle: sponsorshipProductIdPlatinumSingle,
+            .platinumAnnual: sponsorshipProductIdPlatinumAnnual
+        ]
     }
 
-    static let standardSponsorshipProductIDs = SponsorshipProductIDs(
-        silverSingle: "sponsorship.silver.single",
-        silverAnnual: "sponsorship.silver.annual",
-        goldSingle: "sponsorship.gold.single",
-        goldAnnual: "sponsorship.gold.annual",
-        platinumSingle: "sponsorship.platinum.single",
-        platinumAnnual: "sponsorship.platinum.annual"
-    )
+    var allSponsorshipProductIDs: [String] {
+        SponsorshipProductID.allCases.compactMap { sponsorshipProductIDs[$0] }
+    }
 }
 
 extension ConstantValues: DependencyKey {

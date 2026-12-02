@@ -26,23 +26,31 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
 
     static func make(
         storeProducts: [StoreKitSponsorshipProduct],
-        ids: SponsorshipProductIDs
+        ids: [SponsorshipProductID: String]
     ) throws -> SponsorshipProductCatalog {
-        guard Set(ids.all).count == 6 else {
+        let configuredIDs = SponsorshipProductID.allCases.compactMap { ids[$0] }
+        guard configuredIDs.count == SponsorshipProductID.allCases.count,
+              configuredIDs.allSatisfy({ !$0.isEmpty }) else {
+            throw AppError.validation(.badRequest("協賛商品の Product ID が設定されていません。"))
+        }
+        guard Set(configuredIDs).count == SponsorshipProductID.allCases.count else {
             throw AppError.validation(.badRequest("協賛商品の Product ID が重複しています。"))
         }
 
         let productsByID = Dictionary(storeProducts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let definitions: [(String, SponsorshipPlan, SponsorshipPurchaseMode)] = [
-            (ids.silverSingle, .silver, .single),
-            (ids.silverAnnual, .silver, .annual),
-            (ids.goldSingle, .gold, .single),
-            (ids.goldAnnual, .gold, .annual),
-            (ids.platinumSingle, .platinum, .single),
-            (ids.platinumAnnual, .platinum, .annual)
+        let definitions: [(SponsorshipProductID, SponsorshipPlan, SponsorshipPurchaseMode)] = [
+            (.silverSingle, .silver, .single),
+            (.silverAnnual, .silver, .annual),
+            (.goldSingle, .gold, .single),
+            (.goldAnnual, .gold, .annual),
+            (.platinumSingle, .platinum, .single),
+            (.platinumAnnual, .platinum, .annual)
         ]
 
-        let products = try definitions.map { id, plan, mode -> SponsorshipProduct in
+        let products = try definitions.map { productID, plan, mode -> SponsorshipProduct in
+            guard let id = ids[productID] else {
+                throw AppError.validation(.badRequest("協賛商品の Product ID が設定されていません。"))
+            }
             guard let storeProduct = productsByID[id] else {
                 throw AppError.system(.unexpected("協賛商品 \(id) がApp Storeに見つかりません。"))
             }

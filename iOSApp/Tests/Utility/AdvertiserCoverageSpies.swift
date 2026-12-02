@@ -233,7 +233,6 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
     private let allTransactionHistory: [StoreKitTransactionInfo]?
     private(set) var purchases: [(String, UUID)] = []
     private(set) var synchronizationCalls = 0
-    private(set) var transactionUpdateStreamRequests = 0
     private(set) var finishedTransactionIDs: [String] = []
 
     init(
@@ -274,13 +273,8 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
 
     func unfinishedTransactions() async -> [StoreKitTransactionInfo] { transactions }
     func allTransactions() async -> [StoreKitTransactionInfo] { allTransactionHistory ?? transactions }
-    func transactionUpdates() async -> AsyncStream<StoreKitTransactionInfo> {
-        transactionUpdateStreamRequests += 1
-        let transactionList = transactions
-        return AsyncStream { continuation in
-            transactionList.forEach { continuation.yield($0) }
-            continuation.finish()
-        }
+    func addUnfinishedTransaction(_ transaction: StoreKitTransactionInfo) {
+        transactions.append(transaction)
     }
 
     func finish(transactionId: String) async {

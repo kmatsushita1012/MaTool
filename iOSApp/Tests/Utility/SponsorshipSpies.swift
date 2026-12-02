@@ -112,8 +112,6 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
 }
 
 actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
-    private(set) var recoveries: [(StoreKitTransactionInfo, UserRole)] = []
-    private(set) var unfinishedRecoveryRoles: [UserRole] = []
     private(set) var productLoadCount = 0
 
     func loadProducts() async throws -> [SponsorshipProduct] {
@@ -134,14 +132,6 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     }
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
         throw SpyInvocationError.unexpected("restorePurchases")
-    }
-    func recoverUnfinishedPurchases(userRole: UserRole) async -> [SponsorshipTransactionRecoveryResult] {
-        unfinishedRecoveryRoles.append(userRole)
-        return []
-    }
-    func recover(_ transaction: StoreKitTransactionInfo, userRole: UserRole) async throws -> SponsorshipTransactionRecoveryResult {
-        recoveries.append((transaction, userRole))
-        return .ignored
     }
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft] { [] }
 }

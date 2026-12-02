@@ -5,58 +5,6 @@ import Testing
 @testable import iOSApp
 
 struct RootFeatureTests {
-    @Test("起動時にStoreKit取引更新監視を一度だけ開始する")
-    @MainActor
-    func launchStartsSingleTransactionUpdateListener() async {
-        let storeKit = StoreKitClientSpy()
-        let sponsorship = SponsorshipUsecaseSpy()
-        let store = TestStore(initialState: RootFeature.State()) {
-            RootFeature()
-        } withDependencies: {
-            $0.installTestSpies()
-            $0[StoreKitClientKey.self] = storeKit
-            $0[SponsorshipUsecaseKey.self] = sponsorship
-            $0[LaunchSceneUseCaseKey.self] = LaunchSceneUseCaseSpy(response: (.loading, nil))
-        }
-        store.exhaustivity = .off
-
-        await store.send(.launch)
-        await store.receive(.launchFinished(.loading, nil))
-        await store.send(.launch)
-        await store.finish()
-
-        #expect(await storeKit.transactionUpdateStreamRequests == 1)
-    }
-
-    @Test("StoreKit更新取引を共通Usecaseへ現在の認証主体で渡す")
-    @MainActor
-    func forwardsTransactionUpdateToCurrentAccount() async {
-        let transaction = StoreKitTransactionInfo(
-            transactionId: "tx", signedTransactionInfo: "signed", appAccountToken: UUID(),
-            productId: "sponsorship.gold.single"
-        )
-        let advertiser = UserRole.advertiser("owner")
-        var initial = RootFeature.State()
-        initial.$launchState.withLock { $0 = .festival(advertiser) }
-        let sponsorship = SponsorshipUsecaseSpy()
-        let store = TestStore(initialState: initial) {
-            RootFeature()
-        } withDependencies: {
-            $0.installTestSpies()
-            $0[SponsorshipUsecaseKey.self] = sponsorship
-        }
-        store.exhaustivity = .off
-
-        await store.send(.sponsorshipTransactionUpdated(transaction))
-        await store.receive(.sponsorshipTransactionRecovered(.success(.ignored))) {
-            $0.latestSponsorshipRecoveryResult = .ignored
-        }
-        await store.finish()
-
-        #expect(await sponsorship.recoveries.count == 1)
-        #expect(await sponsorship.recoveries.first?.1 == advertiser)
-    }
-
     @Test("既に商品一覧を試行したセッションでは商品取得を重複実行しない")
     @MainActor
     func launchSkipsPreviouslyAttemptedProductLoad() async {
@@ -183,7 +131,6 @@ struct RootFeatureTests {
         #expect(guestStore.state.destination?.settings?.destination?.advertiserAuth?.email == "owner@example.com")
         await store.finish()
         await guestStore.finish()
-        #expect(await sponsorship.unfinishedRecoveryRoles == [advertiser])
     }
 
     @Test("町を選択中に広告主認証が成功したら町画面を維持する")

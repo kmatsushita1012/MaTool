@@ -257,9 +257,36 @@ struct SponsorshipUsecaseTests {
             userRole: .guest
         )
 
-        #expect(outcome == .recoveryRequired(transactionId: unfinished.transactionId))
+        #expect(outcome == .requiresInput(transactionId: unfinished.transactionId, productId: unfinished.productId))
         #expect(await storeKit.purchases.isEmpty)
-        #expect(await fetcher.calls().isEmpty)
+        #expect(await fetcher.calls() == [.lookup(unfinished.signedTransactionInfo)])
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("承認待ちのSilver購入は次の購入操作で同じdraftを回復する")
+    func recoversApprovedPendingPurchaseOnNextPurchase() async throws {
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let fetcher = readyFetcher(resultPlan: .silver)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+        ) == .pending)
+        let pendingDraft = try #require(try loadDrafts(from: defaults).first)
+        await storeKit.addUnfinishedTransaction(transaction(
+            productId: pendingDraft.productId, token: pendingDraft.appAccountToken
+        ))
+
+        let outcome = try await usecase.purchase(
+            festivalId: "another-festival", productId: pendingDraft.productId, name: "Changed", userRole: .guest
+        )
+
+        #expect(outcome == .completed(purchaseResult(plan: .silver)))
+        #expect(await storeKit.purchases.count == 1)
+        #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
+        #expect(await fetcher.calls().contains(.claim("festival", "purchase-jws", "Silver")))
         #expect(try loadDrafts(from: defaults).isEmpty)
     }
 
@@ -280,7 +307,7 @@ struct SponsorshipUsecaseTests {
         #expect(await storeKit.purchases.isEmpty)
     }
 
-    @Test("claim通信失敗時は未完了取引とdraftを残し、再ログイン回復でclaim後に削除する")
+    @Test("claim通信失敗時はdraftを残し、次の購入操作で回復して削除する")
     func preservesAndRecoversDraftAfterClaimFailure() async throws {
         let defaults = UserDefaultsClientSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcomeProvider: { productId, token in
@@ -302,13 +329,15 @@ struct SponsorshipUsecaseTests {
 
         let recoveredFetcher = readyFetcher(resultPlan: .silver)
         let resumedUsecase = makeUsecase(storeKit: storeKit, fetcher: recoveredFetcher, defaults: defaults)
-        let results = await resumedUsecase.recoverUnfinishedPurchases(userRole: .guest)
-        #expect(results == [.claimed(purchaseResult(plan: .silver))])
+        let result = try await resumedUsecase.purchase(
+            festivalId: "another-festival", productId: "sponsorship.silver.single", name: "Changed", userRole: .guest
+        )
+        #expect(result == .completed(purchaseResult(plan: .silver)))
         #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
         #expect(try loadDrafts(from: defaults).isEmpty)
     }
 
-    @Test("返金済み取引は資格を付与せず、未完了キューから除いてdraftも削除する")
+    @Test("返金済み取引は明示復元時に資格を付与せず、draftも削除する")
     func finishesRevokedTransactionsWithoutClaiming() async throws {
         let token = ownerID
         let revoked = StoreKitTransactionInfo(
@@ -325,9 +354,10 @@ struct SponsorshipUsecaseTests {
         let fetcher = SponsorshipDataFetcherSpy()
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
 
-        #expect(await usecase.recoverUnfinishedPurchases(userRole: .advertiser(token.uuidString)) == [
+        #expect(try await usecase.restorePurchases(userRole: .advertiser(token.uuidString)) == .restored([
             .revoked(transactionId: "refunded")
-        ])
+        ]))
+        #expect(await storeKit.synchronizationCalls == 1)
         #expect(await fetcher.calls().isEmpty)
         #expect(await storeKit.finishedTransactionIDs == ["refunded"])
         #expect(try loadDrafts(from: defaults).isEmpty)

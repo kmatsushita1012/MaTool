@@ -16,14 +16,9 @@ func recoverSponsorshipTransaction(
     userRole: UserRole,
     storeKitClient: any StoreKitClientProtocol,
     dataFetcher: any SponsorshipDataFetcherProtocol,
-    productIDs: SponsorshipProductIDs
+    productIDs: [SponsorshipProductID: String]
 ) async throws -> SponsorshipTransactionRecoveryResult {
-    guard isOwned(
-        transaction: transaction,
-        draft: draft,
-        userRole: userRole,
-        productIDs: productIDs
-    ) else {
+    guard isOwned(transaction: transaction, draft: draft, userRole: userRole, productIDs: productIDs) else {
         return .ignored
     }
     if transaction.revocationDate != nil {
@@ -64,7 +59,7 @@ private func isOwned(
     transaction: StoreKitTransactionInfo,
     draft: SponsorshipPurchaseDraft?,
     userRole: UserRole,
-    productIDs: SponsorshipProductIDs
+    productIDs: [SponsorshipProductID: String]
 ) -> Bool {
     if let draft {
         guard draft.productId == transaction.productId,
@@ -74,8 +69,7 @@ private func isOwned(
         }
         switch (draft.ownerId, userRole) {
         case (nil, .guest):
-            return transaction.productId == productIDs.silverSingle
-                || transaction.productId == productIDs.silverAnnual
+            return isSilverProduct(transaction.productId, ids: productIDs)
         case let (.some(ownerId), .advertiser(currentOwnerId)):
             return ownerId == currentOwnerId
                 && UUID(uuidString: ownerId) == transaction.appAccountToken
@@ -90,15 +84,18 @@ private func isOwned(
             && isAdvertiserProduct(transaction.productId, ids: productIDs)
     }
     if case .guest = userRole {
-        return transaction.productId == productIDs.silverSingle
-            || transaction.productId == productIDs.silverAnnual
+        return isSilverProduct(transaction.productId, ids: productIDs)
     }
     return false
 }
 
-private func isAdvertiserProduct(_ productId: String, ids: SponsorshipProductIDs) -> Bool {
-    productId == ids.goldSingle
-        || productId == ids.goldAnnual
-        || productId == ids.platinumSingle
-        || productId == ids.platinumAnnual
+private func isSilverProduct(_ productId: String, ids: [SponsorshipProductID: String]) -> Bool {
+    productId == ids[.silverSingle] || productId == ids[.silverAnnual]
+}
+
+private func isAdvertiserProduct(_ productId: String, ids: [SponsorshipProductID: String]) -> Bool {
+    productId == ids[.goldSingle]
+        || productId == ids[.goldAnnual]
+        || productId == ids[.platinumSingle]
+        || productId == ids[.platinumAnnual]
 }

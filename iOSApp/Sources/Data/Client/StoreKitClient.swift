@@ -84,16 +84,12 @@ protocol StoreKitClientProtocol: Sendable {
     func synchronizePurchases() async throws -> Bool
     func unfinishedTransactions() async -> [StoreKitTransactionInfo]
     func allTransactions() async -> [StoreKitTransactionInfo]
-    func transactionUpdates() async -> AsyncStream<StoreKitTransactionInfo>
     func finish(transactionId: String) async
 }
 
 extension StoreKitClientProtocol {
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] { [] }
     func allTransactions() async -> [StoreKitTransactionInfo] { [] }
-    func transactionUpdates() async -> AsyncStream<StoreKitTransactionInfo> {
-        AsyncStream { $0.finish() }
-    }
 }
 
 actor StoreKitClient: StoreKitClientProtocol {
@@ -125,18 +121,18 @@ actor StoreKitClient: StoreKitClientProtocol {
     }
 
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] {
-        let products = try await Product.products(for: values.sponsorshipProductIDs.all)
+        let products = try await Product.products(for: values.allSponsorshipProductIDs)
         productsById.merge(Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })) { _, new in new }
         return products.map { product in
             StoreKitSponsorshipProduct(
                 id: product.id,
                 displayName: product.displayName,
                 displayPrice: product.displayPrice,
-                kind: Self.kind(for: product.type),
+                kind: kind(for: product.type),
                 subscriptionPeriod: product.subscription.map {
                     SubscriptionPeriod(
                         value: $0.subscriptionPeriod.value,
-                        unit: Self.subscriptionPeriodUnit(for: $0.subscriptionPeriod.unit)
+                        unit: subscriptionPeriodUnit(for: $0.subscriptionPeriod.unit)
                     )
                 },
                 subscriptionGroupID: product.subscription?.subscriptionGroupID
@@ -155,7 +151,7 @@ actor StoreKitClient: StoreKitClientProtocol {
                 throw AppError.system(.unexpected("StoreKit 取引を検証できませんでした。"))
             }
             transactionsById[String(transaction.id)] = transaction
-            return .purchased(Self.info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
+            return .purchased(info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
         case .pending:
             return .pending
         case .userCancelled:
@@ -191,7 +187,7 @@ actor StoreKitClient: StoreKitClientProtocol {
         for await verification in Transaction.unfinished {
             guard case .verified(let transaction) = verification else { continue }
             transactionsById[String(transaction.id)] = transaction
-            result.append(Self.info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
+            result.append(info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
         }
         return result
     }
@@ -201,24 +197,9 @@ actor StoreKitClient: StoreKitClientProtocol {
         for await verification in Transaction.all {
             guard case .verified(let transaction) = verification else { continue }
             transactionsById[String(transaction.id)] = transaction
-            result.append(Self.info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
+            result.append(info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
         }
         return result
-    }
-
-    func transactionUpdates() async -> AsyncStream<StoreKitTransactionInfo> {
-        AsyncStream { continuation in
-            let task = Task { [weak self] in
-                for await verification in Transaction.updates {
-                    guard case .verified(let transaction) = verification else { continue }
-                    guard let self else { break }
-                    await self.remember(transaction)
-                    continuation.yield(Self.info(for: transaction, signedTransactionInfo: verification.jwsRepresentation))
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
     }
 
     func finish(transactionId: String) async {
@@ -226,7 +207,7 @@ actor StoreKitClient: StoreKitClientProtocol {
         await transaction.finish()
     }
 
-    static func info(for transaction: Transaction, signedTransactionInfo: String) -> StoreKitTransactionInfo {
+    private func info(for transaction: Transaction, signedTransactionInfo: String) -> StoreKitTransactionInfo {
         StoreKitTransactionInfo(
             transactionId: String(transaction.id),
             signedTransactionInfo: signedTransactionInfo,
@@ -238,11 +219,7 @@ actor StoreKitClient: StoreKitClientProtocol {
         )
     }
 
-    private func remember(_ transaction: Transaction) {
-        transactionsById[String(transaction.id)] = transaction
-    }
-
-    static func kind(for type: Product.ProductType) -> StoreKitSponsorshipProduct.Kind {
+    private func kind(for type: Product.ProductType) -> StoreKitSponsorshipProduct.Kind {
         switch type {
         case .nonRenewable: .nonRenewingSubscription
         case .autoRenewable: .autoRenewableSubscription
@@ -250,7 +227,7 @@ actor StoreKitClient: StoreKitClientProtocol {
         }
     }
 
-    static func subscriptionPeriodUnit(for unit: Product.SubscriptionPeriod.Unit) -> SubscriptionPeriod.Unit {
+    private func subscriptionPeriodUnit(for unit: Product.SubscriptionPeriod.Unit) -> SubscriptionPeriod.Unit {
         switch unit {
         case .day: .day
         case .week: .week

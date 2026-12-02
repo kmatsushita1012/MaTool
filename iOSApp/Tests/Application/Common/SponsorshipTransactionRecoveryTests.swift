@@ -25,7 +25,7 @@ struct SponsorshipTransactionRecoveryTests {
             try await recoverSponsorshipTransaction(
                 transaction, draft: draft, userRole: .guest,
                 storeKitClient: storeKit, dataFetcher: fetcher,
-                productIDs: ConstantValues.standardSponsorshipProductIDs
+                productIDs: ConstantValues.testValue.sponsorshipProductIDs
             )
         }
 
@@ -187,7 +187,7 @@ struct SponsorshipTransactionRecoveryTests {
             try await recoverSponsorshipTransaction(
                 transaction, draft: draft, userRole: role,
                 storeKitClient: storeKit, dataFetcher: fetcher,
-                productIDs: ConstantValues.standardSponsorshipProductIDs
+                productIDs: ConstantValues.testValue.sponsorshipProductIDs
             )
         }
     }

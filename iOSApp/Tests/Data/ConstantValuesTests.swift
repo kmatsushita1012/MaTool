@@ -24,7 +24,7 @@ struct ConstantValuesTests {
         #expect(actual.admobAppId == nil)
         #expect(actual.publicMapInterstitialAdUnitId == nil)
         #expect(actual.publicMapBannerAdUnitId == nil)
-        #expect(actual.sponsorshipProductIDs.all == [
+        #expect(actual.allSponsorshipProductIDs == [
             "sponsorship.silver.single", "sponsorship.silver.annual",
             "sponsorship.gold.single", "sponsorship.gold.annual",
             "sponsorship.platinum.single", "sponsorship.platinum.annual"
@@ -71,6 +71,6 @@ struct ConstantValuesTests {
         #expect(second.publicMapBannerAdUnitId == "banner-id")
         #expect(second.storeCreditProductId500 == "credit-500")
         #expect(second.storeCreditProductId1000 == "credit-1000")
-        #expect(second.sponsorshipProductIDs.all.count == 6)
+        #expect(second.allSponsorshipProductIDs.count == 6)
     }
 }
