@@ -1520,7 +1520,8 @@ struct PurchaseUsecaseTest {
         }
 
         #expect(await repository.sponsorshipNotificationCalls.count == 2)
-        #expect(await repository.get(transactionId: sourceB.transactionId)?.refundStatus == .refunded)
+        let sourceBAfter = try await repository.get(transactionId: sourceB.transactionId)
+        #expect(sourceBAfter?.refundStatus == .refunded)
         #expect(await repository.sponsorshipNotificationSponsorshipUpdates.last?.revokedAt == refundDate)
     }
 
