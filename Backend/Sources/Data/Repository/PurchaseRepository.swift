@@ -415,14 +415,14 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         ]
         var values: [String: DynamoDBAttribute] = [
             ":originalTransactionId": try encoder.encodeValue(expected.originalTransactionId),
-            ":refundStatus": try encoder.encodeValue(expected.refundStatus),
-            ":nullType": try encoder.encodeValue("NULL")
+            ":refundStatus": try encoder.encodeValue(expected.refundStatus)
         ]
         var condition = "attribute_exists(#pk) AND #content.#originalTransactionId = :originalTransactionId AND #content.#refundStatus = :refundStatus"
         if let signedDate = expected.lastRefundEventSignedDate {
             values[":lastRefundDate"] = try encoder.encodeValue(signedDate)
             condition += " AND #content.#lastRefundDate = :lastRefundDate"
         } else {
+            values[":nullType"] = try encoder.encodeValue("NULL")
             condition += " AND attribute_type(#content.#lastRefundDate, :nullType)"
         }
         return .conditionCheck(

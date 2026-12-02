@@ -601,6 +601,7 @@ struct PurchaseRepositoryTest {
         }
         #expect(condition.contains("#content.#lastRefundDate = :lastRefundDate"))
         #expect(values[":lastRefundDate"] != nil)
+        #expect(values[":nullType"] == nil)
     }
 
     @Test("購入付与は台帳・店舗履歴・Credit を一つの transaction にまとめる")
