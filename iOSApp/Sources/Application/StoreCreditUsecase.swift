@@ -33,6 +33,7 @@ protocol StoreCreditUsecaseProtocol: Sendable {
 struct StoreCreditUsecase: StoreCreditUsecaseProtocol {
     @Dependency(CreditDataFetcherKey.self) private var dataFetcher
     @Dependency(\.storeKitClient) private var storeKitClient
+    @Dependency(\.values) private var values
 
     func loadProducts() async throws -> [StoreCreditProduct] {
         try await storeKitClient.products()
@@ -67,7 +68,8 @@ struct StoreCreditUsecase: StoreCreditUsecaseProtocol {
         await recoverUnfinishedStoreCreditPurchases(
             for: [store],
             storeKitClient: storeKitClient,
-            creditDataFetcher: dataFetcher
+            creditDataFetcher: dataFetcher,
+            legacyProductIDs: legacyProductIDs
         )
         return true
     }
@@ -76,8 +78,13 @@ struct StoreCreditUsecase: StoreCreditUsecaseProtocol {
         await recoverUnfinishedStoreCreditPurchases(
             for: stores,
             storeKitClient: storeKitClient,
-            creditDataFetcher: dataFetcher
+            creditDataFetcher: dataFetcher,
+            legacyProductIDs: legacyProductIDs
         )
+    }
+
+    private var legacyProductIDs: Set<String> {
+        Set([values.storeCreditProductId500, values.storeCreditProductId1000].compactMap { $0 })
     }
 }
 

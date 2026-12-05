@@ -1,0 +1,471 @@
+import Dependencies
+import Foundation
+import Shared
+import Testing
+@testable import iOSApp
+
+struct SponsorshipUsecaseTests {
+    @Test("Silverゲスト購入は購入UUIDを使い、確定成功後だけfinishする")
+    func guestSilverPurchaseClaimsAndFinishes() async throws {
+        let storeKit = StoreKitClientSpy(purchaseOutcomeProvider: { productId, token in
+            .purchased(transaction(productId: productId, token: token))
+        })
+        let fetcher = readyFetcher(resultPlan: .silver)
+        let defaults = UserDefaultsClientSpy()
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        let result = try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "  Silver sponsor  ", userRole: .guest
+        )
+
+        guard case .completed(let purchase) = result else {
+            Issue.record("購入確定結果が返りませんでした")
+            return
+        }
+        #expect(purchase.sponsorship?.plan == .silver)
+        #expect(purchase.sponsorship?.name == "Silver sponsor")
+        let purchaseCall = try #require(await storeKit.purchases.first)
+        #expect(purchaseCall.0 == "sponsorship.silver.single")
+        let transaction = try #require(await storeKit.finishedTransactionIDs.first)
+        #expect(transaction == "purchase-tx")
+        #expect(await fetcher.calls().contains(.claim("festival", "purchase-jws", "Silver sponsor")))
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("広告主Gold購入のappAccountTokenはCognito sub UUIDと一致する")
+    func advertiserGoldPurchaseUsesOwnerUUID() async throws {
+        let storeKit = StoreKitClientSpy(purchaseOutcomeProvider: { productId, token in
+            .purchased(transaction(productId: productId, token: token))
+        })
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+        let role = UserRole.advertiser(ownerID.uuidString)
+
+        let result = try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.gold.single", name: "Gold", userRole: role
+        )
+
+        #expect(result == .completed(purchaseResult(plan: .gold)))
+        #expect(await storeKit.purchases.first?.1 == ownerID)
+        #expect(await fetcher.calls().contains(.claim("festival", "purchase-jws", "Gold")))
+        #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
+    }
+
+    @Test("Silverを広告主として、Goldをguestとして購入できない")
+    func rejectsRolePlanMismatch() async {
+        let storeKit = StoreKitClientSpy()
+        let fetcher = readyFetcher(resultPlan: .silver)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        await #expect(throws: AppError.auth(.forbidden("Silver購入はゲストとして開始してください。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        await #expect(throws: AppError.auth(.unauthorized("広告主としてログインしてください。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.gold.single", name: "Gold", userRole: .guest
+            )
+        }
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await fetcher.calls().isEmpty)
+    }
+
+    @Test("不正な広告主UUID・商品ID・空の掲載名をStoreKit呼び出し前に拒否する")
+    func validatesIdentityProductAndName() async {
+        let storeKit = StoreKitClientSpy()
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        await #expect(throws: AppError.validation(.badRequest("広告主IDを購入Tokenに変換できません。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.gold.single", name: "Gold",
+                userRole: .advertiser("not-a-uuid")
+            )
+        }
+        await #expect(throws: AppError.validation(.badRequest("協賛商品が見つかりません。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "unknown", name: "Gold", userRole: .guest
+            )
+        }
+        await #expect(throws: AppError.validation(.badRequest("協賛名を入力してください。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.silver.single", name: "  ", userRole: .guest
+            )
+        }
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await fetcher.calls().isEmpty)
+    }
+
+    @Test("年度未設定・Platinum満枠・既存年度資格では購入を開始しない")
+    func enforcesEditionAvailabilityAndExistingEntitlement() async {
+        let storeKit = StoreKitClientSpy()
+        let missingEdition = SponsorshipDataFetcherSpy(
+            availability: SponsorshipAvailabilityResponse(editionId: "", platinumCount: 0)
+        )
+        let missingEditionUsecase = makeUsecase(storeKit: storeKit, fetcher: missingEdition)
+        await #expect(throws: AppError.be(.notFound("対象年度が設定されていません。"))) {
+            try await missingEditionUsecase.purchase(
+                festivalId: "festival", productId: "sponsorship.gold.single", name: "Gold",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+
+        let capped = SponsorshipDataFetcherSpy(
+            availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 20)
+        )
+        let cappedUsecase = makeUsecase(storeKit: storeKit, fetcher: capped)
+        await #expect(throws: AppError.be(.conflict("Platinumの募集を停止しています。"))) {
+            try await cappedUsecase.purchase(
+                festivalId: "festival", productId: "sponsorship.platinum.single", name: "Platinum",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+
+        let existing = AdvertiserSponsorship(
+            festivalId: "festival",
+            sponsorship: Sponsorship(
+                id: "existing", editionId: "edition", ownerId: ownerID.uuidString,
+                name: "Already", plan: .gold, grantedAt: .distantPast
+            )
+        )
+        let existingFetcher = SponsorshipDataFetcherSpy(
+            availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0),
+            advertiserSponsorships: [existing]
+        )
+        let existingUsecase = makeUsecase(storeKit: storeKit, fetcher: existingFetcher)
+        await #expect(throws: AppError.be(.conflict("この祭典では既に協賛資格があります。"))) {
+            try await existingUsecase.purchase(
+                festivalId: "festival", productId: "sponsorship.gold.single", name: "Gold",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        #expect(await storeKit.purchases.isEmpty)
+    }
+
+    @Test("同じ年額プランの他祭典契約中は追加契約を止め、当年度購入を案内できる")
+    func blocksAnnualContractAtAnotherFestival() async {
+        let active = StoreKitTransactionInfo(
+            transactionId: "annual-tx", signedTransactionInfo: "annual-jws", appAccountToken: ownerID,
+            productId: "sponsorship.gold.annual", expirationDate: .distantFuture
+        )
+        let storeKit = StoreKitClientSpy(allTransactionHistory: [active])
+        let fetcher = SponsorshipDataFetcherSpy(
+            availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0),
+            lookupResult: PurchaseLookupResponse(
+                festivalId: "another-festival", editionId: "edition", name: "Current", isClaimed: true
+            )
+        )
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        await #expect(throws: AppError.be(.conflict("同一プランの年額契約は別の祭典で有効です。当年度購入を選択してください。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.gold.annual", name: "Gold",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await fetcher.calls().contains(.lookup("annual-jws")))
+    }
+
+    @Test("期限が未来でも返金・取消済みの年額契約は購入競合にしない")
+    func ignoresRevokedAnnualContractEvenWhenExpirationIsFuture() async throws {
+        let revoked = StoreKitTransactionInfo(
+            transactionId: "revoked-annual-tx", signedTransactionInfo: "revoked-annual-jws",
+            appAccountToken: ownerID, productId: "sponsorship.gold.annual",
+            expirationDate: .distantFuture, revocationDate: .distantPast
+        )
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending, allTransactionHistory: [revoked])
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        let outcome = try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.gold.annual", name: "Gold",
+            userRole: .advertiser(ownerID.uuidString)
+        )
+
+        #expect(outcome == .pending)
+        let purchaseCalls = await storeKit.purchases
+        #expect(purchaseCalls.count == 1)
+        #expect(purchaseCalls.first?.0 == "sponsorship.gold.annual")
+        let fetcherCalls = await fetcher.calls()
+        #expect(!fetcherCalls.contains(.lookup("revoked-annual-jws")))
+    }
+
+    @Test("取消はdraftを削除し、pendingはdraftを保存して二重購入を回復へ誘導する")
+    func distinguishesCancelledAndPendingAndPreventsDuplicatePurchase() async throws {
+        let cancelledDefaults = UserDefaultsClientSpy()
+        let cancelledStoreKit = StoreKitClientSpy(purchaseOutcome: .cancelled)
+        let cancelledUsecase = makeUsecase(
+            storeKit: cancelledStoreKit, fetcher: readyFetcher(resultPlan: .silver), defaults: cancelledDefaults
+        )
+        #expect(try await cancelledUsecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+        ) == .cancelled)
+        #expect(try loadDrafts(from: cancelledDefaults).isEmpty)
+
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .silver), defaults: defaults)
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+        ) == .pending)
+        let saved = try loadDrafts(from: defaults)
+        #expect(saved.count == 1)
+        #expect(saved[0].festivalId == "festival")
+        #expect(saved[0].ownerId == nil)
+        #expect(saved[0].transactionId == nil)
+
+        #expect(try await usecase.purchase(
+            festivalId: "another-festival", productId: "sponsorship.silver.single", name: "Different", userRole: .guest
+        ) == .recoveryRequired(transactionId: nil))
+        #expect(await storeKit.purchases.count == 1)
+        #expect(try loadDrafts(from: defaults) == saved)
+    }
+
+    @Test("同じ広告主Token・商品に未完了draftがあれば別祭典からの再購入も回復へ誘導する")
+    func preventsDuplicateAdvertiserPurchaseAcrossFestivals() async throws {
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .gold), defaults: defaults)
+        let role = UserRole.advertiser(ownerID.uuidString)
+
+        #expect(try await usecase.purchase(
+            festivalId: "festival-a", productId: "sponsorship.gold.single", name: "Gold", userRole: role
+        ) == .pending)
+        #expect(try await usecase.purchase(
+            festivalId: "festival-b", productId: "sponsorship.gold.single", name: "Other", userRole: role
+        ) == .recoveryRequired(transactionId: nil))
+
+        #expect(await storeKit.purchases.count == 1)
+        #expect(try loadDrafts(from: defaults).map(\.festivalId) == ["festival-a"])
+    }
+
+    @Test("端末draftがなくても同一Token・商品に未完了取引があれば再購入せず回復する")
+    func preventsDuplicatePurchaseForUnfinishedStoreKitTransaction() async throws {
+        let unfinished = transaction(productId: "sponsorship.silver.single", token: UUID())
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(transactions: [unfinished])
+        let fetcher = readyFetcher(resultPlan: .silver)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        let outcome = try await usecase.purchase(
+            festivalId: "another-festival",
+            productId: unfinished.productId,
+            name: "Silver",
+            userRole: .guest
+        )
+
+        #expect(outcome == .requiresInput(transactionId: unfinished.transactionId, productId: unfinished.productId))
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await fetcher.calls() == [.lookup(unfinished.signedTransactionInfo)])
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("承認待ちのSilver購入は次の購入操作で同じdraftを回復する")
+    func recoversApprovedPendingPurchaseOnNextPurchase() async throws {
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let fetcher = readyFetcher(resultPlan: .silver)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+        ) == .pending)
+        let pendingDraft = try #require(try loadDrafts(from: defaults).first)
+        await storeKit.addUnfinishedTransaction(transaction(
+            productId: pendingDraft.productId, token: pendingDraft.appAccountToken
+        ))
+
+        let outcome = try await usecase.purchase(
+            festivalId: "another-festival", productId: pendingDraft.productId, name: "Changed", userRole: .guest
+        )
+
+        #expect(outcome == .completed(purchaseResult(plan: .silver)))
+        #expect(await storeKit.purchases.count == 1)
+        #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
+        #expect(await fetcher.calls().contains(.claim("festival", "purchase-jws", "Silver")))
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("Silverの既存資格は新しい購入を開始する前に拒否する")
+    func blocksSilverPurchaseWhenEntitlementAlreadyExists() async {
+        let storeKit = StoreKitClientSpy()
+        let fetcher = SponsorshipDataFetcherSpy(
+            availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0),
+            entitlement: SponsorshipEntitlementResponse(editionId: "edition", plan: .silver)
+        )
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        await #expect(throws: AppError.be(.conflict("この祭典では既に協賛資格があります。"))) {
+            try await usecase.purchase(
+                festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+            )
+        }
+        #expect(await storeKit.purchases.isEmpty)
+    }
+
+    @Test("claim通信失敗時はdraftを残し、次の購入操作で回復して削除する")
+    func preservesAndRecoversDraftAfterClaimFailure() async throws {
+        let defaults = UserDefaultsClientSpy()
+        let storeKit = StoreKitClientSpy(purchaseOutcomeProvider: { productId, token in
+            .purchased(transaction(productId: productId, token: token))
+        })
+        let offline = AppError.be(.network("offline"))
+        let failedFetcher = readyFetcher(resultPlan: .silver, claimFailure: offline)
+        let firstUsecase = makeUsecase(storeKit: storeKit, fetcher: failedFetcher, defaults: defaults)
+
+        await #expect(throws: offline) {
+            try await firstUsecase.purchase(
+                festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+            )
+        }
+        let pendingDrafts = try loadDrafts(from: defaults)
+        #expect(pendingDrafts.count == 1)
+        #expect(pendingDrafts[0].transactionId == "purchase-tx")
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+
+        let recoveredFetcher = readyFetcher(resultPlan: .silver)
+        let resumedUsecase = makeUsecase(storeKit: storeKit, fetcher: recoveredFetcher, defaults: defaults)
+        let result = try await resumedUsecase.purchase(
+            festivalId: "another-festival", productId: "sponsorship.silver.single", name: "Changed", userRole: .guest
+        )
+        #expect(result == .completed(purchaseResult(plan: .silver)))
+        #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("返金済み取引は明示復元時に資格を付与せず、draftも削除する")
+    func finishesRevokedTransactionsWithoutClaiming() async throws {
+        let token = ownerID
+        let revoked = StoreKitTransactionInfo(
+            transactionId: "refunded", signedTransactionInfo: "refunded-jws", appAccountToken: token,
+            productId: "sponsorship.gold.single", revocationDate: .distantPast
+        )
+        let defaults = UserDefaultsClientSpy()
+        let draft = SponsorshipPurchaseDraft(
+            festivalId: "festival", productId: revoked.productId, name: "Gold",
+            ownerId: token.uuidString, appAccountToken: token, transactionId: revoked.transactionId
+        )
+        try saveDrafts([draft], to: defaults)
+        let storeKit = StoreKitClientSpy(transactions: [revoked])
+        let fetcher = SponsorshipDataFetcherSpy()
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.restorePurchases(userRole: .advertiser(token.uuidString)) == .restored([
+            .revoked(transactionId: "refunded")
+        ]))
+        #expect(await storeKit.synchronizationCalls == 1)
+        #expect(await fetcher.calls().isEmpty)
+        #expect(await storeKit.finishedTransactionIDs == ["refunded"])
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("復元は明示時に同期し、既知取引の元資格だけを返す")
+    func explicitRestoreSynchronizesAndDoesNotRegrant() async throws {
+        let defaults = UserDefaultsClientSpy()
+        let pendingStoreKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let setupUsecase = makeUsecase(
+            storeKit: pendingStoreKit, fetcher: readyFetcher(resultPlan: .silver), defaults: defaults
+        )
+        _ = try await setupUsecase.purchase(
+            festivalId: "festival", productId: "sponsorship.silver.single", name: "Silver", userRole: .guest
+        )
+        let draft = try #require(try loadDrafts(from: defaults).first)
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "already-claimed", signedTransactionInfo: "known-jws",
+            appAccountToken: draft.appAccountToken, productId: draft.productId
+        )
+        let lookup = PurchaseLookupResponse(
+            festivalId: "old-festival", editionId: "old-edition", name: "Original", isClaimed: true
+        )
+        let storeKit = StoreKitClientSpy(shouldSynchronize: true, transactions: [transaction])
+        let fetcher = SponsorshipDataFetcherSpy(lookupResult: lookup)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.restorePurchases(userRole: .guest) == .restored([.alreadyClaimed(lookup)]))
+        #expect(await storeKit.synchronizationCalls == 1)
+        #expect(await fetcher.calls() == [.lookup("known-jws")])
+        #expect(await storeKit.finishedTransactionIDs == ["already-claimed"])
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("明示的復元のキャンセルとlookup失敗は別結果にし、失敗取引をfinishしない")
+    func distinguishesRestoreCancellationAndLookupFailure() async throws {
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "restore-tx", signedTransactionInfo: "restore-jws", appAccountToken: ownerID,
+            productId: "sponsorship.gold.single"
+        )
+        let cancelledStoreKit = StoreKitClientSpy(shouldSynchronize: false, allTransactionHistory: [transaction])
+        let cancelledFetcher = SponsorshipDataFetcherSpy()
+        let cancelledUsecase = makeUsecase(storeKit: cancelledStoreKit, fetcher: cancelledFetcher)
+        #expect(try await cancelledUsecase.restorePurchases(userRole: .advertiser(ownerID.uuidString)) == .cancelled)
+        #expect(await cancelledStoreKit.synchronizationCalls == 1)
+        #expect(await cancelledFetcher.calls().isEmpty)
+
+        let offline = AppError.be(.network("offline"))
+        let storeKit = StoreKitClientSpy(allTransactionHistory: [transaction])
+        let fetcher = SponsorshipDataFetcherSpy(lookupFailure: offline)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+        #expect(try await usecase.restorePurchases(userRole: .advertiser(ownerID.uuidString)) == .restored([
+            .failed(transactionId: "restore-tx", error: offline)
+        ]))
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+        #expect(await fetcher.calls() == [.lookup("restore-jws")])
+    }
+}
+
+private let ownerID = UUID(uuidString: "00000000-0000-0000-0000-000000000051")!
+
+private func transaction(productId: String, token: UUID) -> StoreKitTransactionInfo {
+    StoreKitTransactionInfo(
+        transactionId: "purchase-tx", signedTransactionInfo: "purchase-jws", appAccountToken: token,
+        originalTransactionId: "original-tx", productId: productId
+    )
+}
+
+private func purchaseResult(plan: SponsorshipPlan) -> PurchaseResult {
+    PurchaseResult(transactionId: "purchase-tx", sponsorship: Sponsorship(
+        id: "sponsorship", editionId: "edition", ownerId: plan == .silver ? nil : ownerID.uuidString,
+        name: plan == .silver ? "Silver sponsor" : "Gold", plan: plan, grantedAt: .distantPast
+    ))
+}
+
+private func readyFetcher(
+    resultPlan: SponsorshipPlan,
+    claimFailure: AppError? = nil
+) -> SponsorshipDataFetcherSpy {
+    SponsorshipDataFetcherSpy(
+        availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0),
+        claimResult: purchaseResult(plan: resultPlan),
+        lookupResult: PurchaseLookupResponse(festivalId: nil, editionId: nil, name: nil, isClaimed: false),
+        entitlement: SponsorshipEntitlementResponse(editionId: "edition", plan: nil),
+        claimFailure: claimFailure
+    )
+}
+
+private func makeUsecase(
+    storeKit: StoreKitClientSpy,
+    fetcher: SponsorshipDataFetcherSpy,
+    defaults: UserDefaultsClientSpy = UserDefaultsClientSpy()
+) -> SponsorshipUsecase {
+    withDependencies {
+        $0[StoreKitClientKey.self] = storeKit
+        $0[SponsorshipDataFetcherKey.self] = fetcher
+        $0.userDefaultsClient = defaults.client
+        $0.values = .testFixture
+    } operation: {
+        SponsorshipUsecase()
+    }
+}
+
+private func loadDrafts(from defaults: UserDefaultsClientSpy) throws -> [SponsorshipPurchaseDraft] {
+    guard let data = defaults.data(for: "sponsorshipPurchaseDrafts") else { return [] }
+    return try JSONDecoder().decode([SponsorshipPurchaseDraft].self, from: data)
+}
+
+private func saveDrafts(_ drafts: [SponsorshipPurchaseDraft], to defaults: UserDefaultsClientSpy) throws {
+    defaults.client.setData(try JSONEncoder().encode(drafts), "sponsorshipPurchaseDrafts")
+}
