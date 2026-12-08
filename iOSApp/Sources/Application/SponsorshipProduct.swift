@@ -7,7 +7,7 @@ enum SponsorshipPurchaseMode: String, Codable, Equatable, Sendable {
 }
 
 struct SponsorshipProduct: Identifiable, Equatable, Sendable {
-    let id: String
+    let id: SponsorshipProductID
     let plan: SponsorshipPlan
     let mode: SponsorshipPurchaseMode
     let displayName: String
@@ -25,18 +25,8 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
     }
 
     static func make(
-        storeProducts: [StoreKitSponsorshipProduct],
-        ids: [SponsorshipProductID: String]
+        storeProducts: [StoreKitSponsorshipProduct]
     ) throws -> SponsorshipProductCatalog {
-        let configuredIDs = SponsorshipProductID.allCases.compactMap { ids[$0] }
-        guard configuredIDs.count == SponsorshipProductID.allCases.count,
-              configuredIDs.allSatisfy({ !$0.isEmpty }) else {
-            throw AppError.validation(.badRequest("協賛商品の Product ID が設定されていません。"))
-        }
-        guard Set(configuredIDs).count == SponsorshipProductID.allCases.count else {
-            throw AppError.validation(.badRequest("協賛商品の Product ID が重複しています。"))
-        }
-
         let productsByID = Dictionary(storeProducts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let definitions: [(SponsorshipProductID, SponsorshipPlan, SponsorshipPurchaseMode)] = [
             (.silverSingle, .silver, .single),
@@ -48,17 +38,15 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
         ]
 
         let products = try definitions.map { productID, plan, mode -> SponsorshipProduct in
-            guard let id = ids[productID] else {
-                throw AppError.validation(.badRequest("協賛商品の Product ID が設定されていません。"))
-            }
-            guard let storeProduct = productsByID[id] else {
-                throw AppError.system(.unexpected("協賛商品 \(id) がApp Storeに見つかりません。"))
+            let storeProductID = productID.rawValue
+            guard let storeProduct = productsByID[storeProductID] else {
+                throw AppError.system(.unexpected("協賛商品 \(storeProductID) がApp Storeに見つかりません。"))
             }
             let expectedKind: StoreKitSponsorshipProduct.Kind = mode == .single
                 ? .nonRenewingSubscription
                 : .autoRenewableSubscription
             guard storeProduct.kind == expectedKind else {
-                throw AppError.validation(.badRequest("協賛商品 \(id) の商品種別が設定と一致しません。"))
+                throw AppError.validation(.badRequest("協賛商品 \(storeProductID) の商品種別が設定と一致しません。"))
             }
             if mode == .annual {
                 guard storeProduct.subscriptionPeriod == SubscriptionPeriod(value: 1, unit: .year) else {
@@ -69,7 +57,7 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
                 }
             }
             return SponsorshipProduct(
-                id: id,
+                id: productID,
                 plan: plan,
                 mode: mode,
                 displayName: storeProduct.displayName,
@@ -78,7 +66,7 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
         }
         let annualGroupIDs = products
             .filter { $0.mode == .annual }
-            .compactMap { product in productsByID[product.id]?.subscriptionGroupID }
+            .compactMap { product in productsByID[product.id.rawValue]?.subscriptionGroupID }
         guard Set(annualGroupIDs).count == 3 else {
             throw AppError.validation(.badRequest("協賛プランごとに別の購読グループを設定してください。"))
         }

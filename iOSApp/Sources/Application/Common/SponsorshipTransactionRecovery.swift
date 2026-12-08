@@ -4,7 +4,7 @@ import Shared
 enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
     case claimed(PurchaseResult)
     case alreadyClaimed(PurchaseLookupResponse)
-    case requiresInput(transactionId: String, productId: String)
+    case requiresInput(transactionId: String, productId: SponsorshipProductID)
     case revoked(transactionId: String)
     case failed(transactionId: String, error: AppError)
     case ignored
@@ -15,10 +15,15 @@ func recoverSponsorshipTransaction(
     draft: SponsorshipPurchaseDraft?,
     userRole: UserRole,
     storeKitClient: any StoreKitClientProtocol,
-    dataFetcher: any SponsorshipDataFetcherProtocol,
-    productIDs: [SponsorshipProductID: String]
+    dataFetcher: any SponsorshipDataFetcherProtocol
 ) async throws -> SponsorshipTransactionRecoveryResult {
-    guard isOwned(transaction: transaction, draft: draft, userRole: userRole, productIDs: productIDs) else {
+    guard let sponsorshipProductID = SponsorshipProductID(rawValue: transaction.productId),
+          isOwned(
+              transaction: transaction,
+              sponsorshipProductID: sponsorshipProductID,
+              draft: draft,
+              userRole: userRole
+          ) else {
         return .ignored
     }
     if transaction.revocationDate != nil {
@@ -43,7 +48,7 @@ func recoverSponsorshipTransaction(
         festivalId = draft.festivalId
         name = draft.name
     } else {
-        return .requiresInput(transactionId: transaction.transactionId, productId: transaction.productId)
+        return .requiresInput(transactionId: transaction.transactionId, productId: sponsorshipProductID)
     }
 
     let result = try await dataFetcher.claim(
@@ -57,23 +62,23 @@ func recoverSponsorshipTransaction(
 
 private func isOwned(
     transaction: StoreKitTransactionInfo,
+    sponsorshipProductID: SponsorshipProductID,
     draft: SponsorshipPurchaseDraft?,
-    userRole: UserRole,
-    productIDs: [SponsorshipProductID: String]
+    userRole: UserRole
 ) -> Bool {
     if let draft {
-        guard draft.productId == transaction.productId,
+        guard draft.productId == sponsorshipProductID,
               draft.appAccountToken == transaction.appAccountToken,
               draft.transactionId == nil || draft.transactionId == transaction.transactionId else {
             return false
         }
         switch (draft.ownerId, userRole) {
         case (nil, .guest):
-            return isSilverProduct(transaction.productId, ids: productIDs)
+            return isSilverProduct(sponsorshipProductID)
         case let (.some(ownerId), .advertiser(currentOwnerId)):
             return ownerId == currentOwnerId
                 && UUID(uuidString: ownerId) == transaction.appAccountToken
-                && isAdvertiserProduct(transaction.productId, ids: productIDs)
+                && isAdvertiserProduct(sponsorshipProductID)
         default:
             return false
         }
@@ -81,21 +86,21 @@ private func isOwned(
 
     if case .advertiser(let ownerId) = userRole {
         return UUID(uuidString: ownerId) == transaction.appAccountToken
-            && isAdvertiserProduct(transaction.productId, ids: productIDs)
+            && isAdvertiserProduct(sponsorshipProductID)
     }
     if case .guest = userRole {
-        return isSilverProduct(transaction.productId, ids: productIDs)
+        return isSilverProduct(sponsorshipProductID)
     }
     return false
 }
 
-private func isSilverProduct(_ productId: String, ids: [SponsorshipProductID: String]) -> Bool {
-    productId == ids[.silverSingle] || productId == ids[.silverAnnual]
+private func isSilverProduct(_ productID: SponsorshipProductID) -> Bool {
+    productID == .silverSingle || productID == .silverAnnual
 }
 
-private func isAdvertiserProduct(_ productId: String, ids: [SponsorshipProductID: String]) -> Bool {
-    productId == ids[.goldSingle]
-        || productId == ids[.goldAnnual]
-        || productId == ids[.platinumSingle]
-        || productId == ids[.platinumAnnual]
+private func isAdvertiserProduct(_ productID: SponsorshipProductID) -> Bool {
+    productID == .goldSingle
+        || productID == .goldAnnual
+        || productID == .platinumSingle
+        || productID == .platinumAnnual
 }

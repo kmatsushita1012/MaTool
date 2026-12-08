@@ -29,12 +29,6 @@ struct ConstantValues:Sendable {
     let publicMapBannerAdUnitId: String?
     let storeCreditProductId500: String?
     let storeCreditProductId1000: String?
-    let sponsorshipProductIdSilverSingle: String
-    let sponsorshipProductIdSilverAnnual: String
-    let sponsorshipProductIdGoldSingle: String
-    let sponsorshipProductIdGoldAnnual: String
-    let sponsorshipProductIdPlatinumSingle: String
-    let sponsorshipProductIdPlatinumAnnual: String
 
     init(
         apiBaseUrl: String,
@@ -50,13 +44,7 @@ struct ConstantValues:Sendable {
         publicMapInterstitialAdUnitId: String?,
         publicMapBannerAdUnitId: String?,
         storeCreditProductId500: String?,
-        storeCreditProductId1000: String?,
-        sponsorshipProductIdSilverSingle: String = SponsorshipProductID.silverSingle.rawValue,
-        sponsorshipProductIdSilverAnnual: String = SponsorshipProductID.silverAnnual.rawValue,
-        sponsorshipProductIdGoldSingle: String = SponsorshipProductID.goldSingle.rawValue,
-        sponsorshipProductIdGoldAnnual: String = SponsorshipProductID.goldAnnual.rawValue,
-        sponsorshipProductIdPlatinumSingle: String = SponsorshipProductID.platinumSingle.rawValue,
-        sponsorshipProductIdPlatinumAnnual: String = SponsorshipProductID.platinumAnnual.rawValue
+        storeCreditProductId1000: String?
     ) {
         self.apiBaseUrl = apiBaseUrl
         self.appStatusUrl = appStatusUrl
@@ -72,28 +60,8 @@ struct ConstantValues:Sendable {
         self.publicMapBannerAdUnitId = publicMapBannerAdUnitId
         self.storeCreditProductId500 = storeCreditProductId500
         self.storeCreditProductId1000 = storeCreditProductId1000
-        self.sponsorshipProductIdSilverSingle = sponsorshipProductIdSilverSingle
-        self.sponsorshipProductIdSilverAnnual = sponsorshipProductIdSilverAnnual
-        self.sponsorshipProductIdGoldSingle = sponsorshipProductIdGoldSingle
-        self.sponsorshipProductIdGoldAnnual = sponsorshipProductIdGoldAnnual
-        self.sponsorshipProductIdPlatinumSingle = sponsorshipProductIdPlatinumSingle
-        self.sponsorshipProductIdPlatinumAnnual = sponsorshipProductIdPlatinumAnnual
     }
 
-    var sponsorshipProductIDs: [SponsorshipProductID: String] {
-        [
-            .silverSingle: sponsorshipProductIdSilverSingle,
-            .silverAnnual: sponsorshipProductIdSilverAnnual,
-            .goldSingle: sponsorshipProductIdGoldSingle,
-            .goldAnnual: sponsorshipProductIdGoldAnnual,
-            .platinumSingle: sponsorshipProductIdPlatinumSingle,
-            .platinumAnnual: sponsorshipProductIdPlatinumAnnual
-        ]
-    }
-
-    var allSponsorshipProductIDs: [String] {
-        SponsorshipProductID.allCases.compactMap { sponsorshipProductIDs[$0] }
-    }
 }
 
 extension ConstantValues: DependencyKey {
@@ -203,11 +171,5 @@ extension ConstantValues: DependencyKey {
         publicMapBannerAdUnitId: optionalValue(fromXCConfig: publicMapBannerAdUnitIdKey),
         storeCreditProductId500: optionalValue(fromXCConfig: storeCreditProductId500Key),
         storeCreditProductId1000: optionalValue(fromXCConfig: storeCreditProductId1000Key),
-        sponsorshipProductIdSilverSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_SILVER_SINGLE") ?? "sponsorship.silver.single",
-        sponsorshipProductIdSilverAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_SILVER_ANNUAL") ?? "sponsorship.silver.annual",
-        sponsorshipProductIdGoldSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_GOLD_SINGLE") ?? "sponsorship.gold.single",
-        sponsorshipProductIdGoldAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_GOLD_ANNUAL") ?? "sponsorship.gold.annual",
-        sponsorshipProductIdPlatinumSingle: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_PLATINUM_SINGLE") ?? "sponsorship.platinum.single",
-        sponsorshipProductIdPlatinumAnnual: optionalValue(fromXCConfig: "MATOOL_SPONSORSHIP_PRODUCT_ID_PLATINUM_ANNUAL") ?? "sponsorship.platinum.annual"
     )
 }

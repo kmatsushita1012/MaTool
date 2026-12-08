@@ -10,7 +10,7 @@ struct SponsorshipTransactionRecoveryTests {
         let token = UUID()
         let transaction = transaction(productId: "sponsorship.silver.single", token: token)
         let draft = SponsorshipPurchaseDraft(
-            festivalId: "draft-festival", productId: transaction.productId, name: "Sponsor",
+            festivalId: "draft-festival", productId: .silverSingle, name: "Sponsor",
             ownerId: nil, appAccountToken: token, transactionId: transaction.transactionId
         )
         let result = purchaseResult(plan: .silver)
@@ -24,8 +24,7 @@ struct SponsorshipTransactionRecoveryTests {
         } operation: {
             try await recoverSponsorshipTransaction(
                 transaction, draft: draft, userRole: .guest,
-                storeKitClient: storeKit, dataFetcher: fetcher,
-                productIDs: ConstantValues.testValue.sponsorshipProductIDs
+                storeKitClient: storeKit, dataFetcher: fetcher
             )
         }
 
@@ -81,7 +80,7 @@ struct SponsorshipTransactionRecoveryTests {
     func doesNotRelinkKnownSeriesWhenNameIsMissing() async {
         let transaction = transaction(productId: "sponsorship.gold.annual", token: ownerToken)
         let draft = SponsorshipPurchaseDraft(
-            festivalId: "different-festival", productId: transaction.productId, name: "Wrong sponsor",
+            festivalId: "different-festival", productId: .goldAnnual, name: "Wrong sponsor",
             ownerId: ownerToken.uuidString, appAccountToken: ownerToken, transactionId: transaction.transactionId
         )
         let storeKit = StoreKitClientSpy()
@@ -111,7 +110,7 @@ struct SponsorshipTransactionRecoveryTests {
         )
 
         #expect(recovery == .requiresInput(
-            transactionId: transaction.transactionId, productId: transaction.productId
+            transactionId: transaction.transactionId, productId: .silverAnnual
         ))
         #expect(await fetcher.calls() == [.lookup(transaction.signedTransactionInfo)])
         #expect(await storeKit.finishedTransactionIDs.isEmpty)
@@ -120,7 +119,7 @@ struct SponsorshipTransactionRecoveryTests {
     @Test("別広告主のToken・Silver商品の広告主復元・Gold商品のguest復元を拒否する")
     func rejectsDifferentPurchaseSubjects() async throws {
         let advertiserDraft = SponsorshipPurchaseDraft(
-            festivalId: "festival", productId: "sponsorship.gold.single", name: "Sponsor",
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
             ownerId: ownerToken.uuidString, appAccountToken: ownerToken, transactionId: "tx"
         )
         let cases: [(StoreKitTransactionInfo, SponsorshipPurchaseDraft?, UserRole)] = [
@@ -186,8 +185,7 @@ struct SponsorshipTransactionRecoveryTests {
         } operation: {
             try await recoverSponsorshipTransaction(
                 transaction, draft: draft, userRole: role,
-                storeKitClient: storeKit, dataFetcher: fetcher,
-                productIDs: ConstantValues.testValue.sponsorshipProductIDs
+                storeKitClient: storeKit, dataFetcher: fetcher
             )
         }
     }

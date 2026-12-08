@@ -1,6 +1,6 @@
 import Foundation
 
-enum SponsorshipProductID: String, CaseIterable, Equatable, Hashable, Sendable {
+enum SponsorshipProductID: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
     case silverSingle = "sponsorship.silver.single"
     case silverAnnual = "sponsorship.silver.annual"
     case goldSingle = "sponsorship.gold.single"

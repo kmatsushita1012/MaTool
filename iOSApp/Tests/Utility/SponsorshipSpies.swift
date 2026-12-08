@@ -19,6 +19,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
     private let advertiserPurchases: [PurchaseHistoryItem]
     private let claimResult: PurchaseResult?
     private let lookupResult: PurchaseLookupResponse?
+    private let lookupResultsBySignedTransactionInfo: [String: PurchaseLookupResponse]
     private let entitlement: SponsorshipEntitlementResponse?
     private let failure: AppError?
     private let availabilityFailure: AppError?
@@ -35,6 +36,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
         advertiserPurchases: [PurchaseHistoryItem] = [],
         claimResult: PurchaseResult? = nil,
         lookupResult: PurchaseLookupResponse? = nil,
+        lookupResultsBySignedTransactionInfo: [String: PurchaseLookupResponse] = [:],
         entitlement: SponsorshipEntitlementResponse? = nil,
         failure: AppError? = nil,
         availabilityFailure: AppError? = nil,
@@ -49,6 +51,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
         self.advertiserPurchases = advertiserPurchases
         self.claimResult = claimResult
         self.lookupResult = lookupResult
+        self.lookupResultsBySignedTransactionInfo = lookupResultsBySignedTransactionInfo
         self.entitlement = entitlement
         self.failure = failure
         self.availabilityFailure = availabilityFailure
@@ -96,7 +99,9 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
     func lookup(signedTransactionInfo: String) async throws -> PurchaseLookupResponse {
         recorded.append(.lookup(signedTransactionInfo))
         if let failure = lookupFailure ?? failure { throw failure }
-        guard let lookupResult else { throw SpyInvocationError.unexpected("lookup") }
+        guard let lookupResult = lookupResultsBySignedTransactionInfo[signedTransactionInfo] ?? self.lookupResult else {
+            throw SpyInvocationError.unexpected("lookup")
+        }
         return lookupResult
     }
 
@@ -127,7 +132,7 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem] {
         throw SpyInvocationError.unexpected("loadAdvertiserPurchases")
     }
-    func purchase(festivalId: Festival.ID, productId: String, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome {
+    func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome {
         throw SpyInvocationError.unexpected("purchase")
     }
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {

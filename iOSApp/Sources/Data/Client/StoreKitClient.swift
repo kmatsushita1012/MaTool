@@ -121,7 +121,7 @@ actor StoreKitClient: StoreKitClientProtocol {
     }
 
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] {
-        let products = try await Product.products(for: values.allSponsorshipProductIDs)
+        let products = try await Product.products(for: SponsorshipProductID.allCases.map(\.rawValue))
         productsById.merge(Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })) { _, new in new }
         return products.map { product in
             StoreKitSponsorshipProduct(
