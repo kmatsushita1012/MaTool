@@ -28,7 +28,7 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
@@ -63,7 +63,7 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
@@ -87,7 +87,7 @@ struct AdvertisementUsecaseTest {
                 $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
                 $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
                 $0[EditionRepositoryKey.self] = editionRepository(festival)
-                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([platinum(ownerId: store.ownerId)])
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
             } operation: {
                 try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
             }
@@ -114,7 +114,7 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
                 platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c")
             ])
             $0[AdvertisementRandomIndexKey.self] = { randomIndex.select($0) }
@@ -138,7 +138,7 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
                 Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
                 Sponsorship(id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum, grantedAt: .now, revokedAt: .now)
             ])
@@ -158,7 +158,7 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)

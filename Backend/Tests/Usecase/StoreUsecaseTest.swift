@@ -357,7 +357,7 @@ struct StoreUsecaseTest {
             $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { _ in
                 Edition(id: "edition-1", festivalId: paused.festivalId, year: 2026)
             })
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([Sponsorship(
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [Sponsorship(
                 id: "sponsor-1", editionId: "edition-1", ownerId: paused.ownerId,
                 name: "Sponsor", plan: .gold, grantedAt: .now
             )])
@@ -401,7 +401,7 @@ struct StoreUsecaseTest {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [goldStore, platinumStore, unqualifiedStore, revokedStore])
             $0[ActiveEditionRepositoryKey.self] = active
             $0[EditionRepositoryKey.self] = edition
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy([
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
                 Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
                 Sponsorship(id: "platinum", editionId: "edition-1", ownerId: "platinum-owner", name: "Platinum", plan: .platinum, grantedAt: .now),
                 Sponsorship(id: "silver", editionId: "edition-1", ownerId: "unqualified-owner", name: "Silver", plan: .silver, grantedAt: .now),
