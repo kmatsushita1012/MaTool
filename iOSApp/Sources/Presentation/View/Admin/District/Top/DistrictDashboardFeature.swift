@@ -35,6 +35,11 @@ struct DistrictDashboardFeature {
         var appStateDistrict: District? {
             appState?.district(id: districtId)
         }
+        var hasActiveEditionWithoutPeriods: Bool {
+            guard let festivalState = appState?.festivalState,
+                  festivalState.edition != nil else { return false }
+            return festivalState.periods.isEmpty
+        }
         @Fallback(select: { (state: DistrictDashboardFeature.State) in state.appStateDistrict })
         @ObservationStateIgnored
         var district: District

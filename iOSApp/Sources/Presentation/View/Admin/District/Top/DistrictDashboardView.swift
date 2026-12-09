@@ -16,6 +16,7 @@ struct DistrictDashboardScreen: View {
         DistrictDashboardContentView(
             districtName: store.district.name,
             routes: store.routes,
+            hasActiveEditionWithoutPeriods: store.hasActiveEditionWithoutPeriods,
             isNavigationLoading: store.isNavigationLoading,
             isSubmissionExportLoading: store.isSubmissionExportLoading,
             isTableExportLoading: store.isTableExportLoading,
@@ -69,6 +70,7 @@ typealias DistrictDashboardView = DistrictDashboardScreen
 struct DistrictDashboardContentView: View {
     let districtName: String
     let routes: [RouteSlot]
+    let hasActiveEditionWithoutPeriods: Bool
     let isNavigationLoading: Bool
     let isSubmissionExportLoading: Bool
     let isTableExportLoading: Bool
@@ -100,11 +102,19 @@ struct DistrictDashboardContentView: View {
                 .disabled(isNavigationLoading)
             }
             Section(header: Text("行動")) {
-                ForEach(routes) { pair in
-                    RouteSlotView(pair) {
-                        onRouteTapped(pair)
+                if hasActiveEditionWithoutPeriods {
+                    ContentUnavailableView {
+                        Label("日程がありません", systemImage: "calendar.badge.exclamationmark")
+                    } description: {
+                        Text("この年度には日程が登録されていません。祭典本部に確認してください。")
                     }
-                    .disabled(isNavigationLoading)
+                } else {
+                    ForEach(routes) { pair in
+                        RouteSlotView(pair) {
+                            onRouteTapped(pair)
+                        }
+                        .disabled(isNavigationLoading)
+                    }
                 }
             }
             Section(header: Text("ルート出力")) {
@@ -148,6 +158,7 @@ struct DistrictDashboardContentView: View {
     DistrictDashboardContentView(
         districtName: "",
         routes: [],
+        hasActiveEditionWithoutPeriods: false,
         isNavigationLoading: false,
         isSubmissionExportLoading: false,
         isTableExportLoading: false,
