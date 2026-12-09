@@ -24,6 +24,22 @@ public struct PublicSponsorshipCredit: DTO, Identifiable {
     }
 }
 
+/// Purchase confirmation payload that returns the qualification without its
+/// transaction source IDs or advertiser account ID.
+public struct SponsorshipPurchaseReceipt: DTO, Identifiable {
+    public let id: Sponsorship.ID
+    public let editionId: Edition.ID
+    public let name: String
+    public let plan: SponsorshipPlan
+
+    public init(sponsorship: Sponsorship) {
+        id = sponsorship.id
+        editionId = sponsorship.editionId
+        name = sponsorship.name
+        plan = sponsorship.plan
+    }
+}
+
 public struct SponsorshipCreditsResponse: DTO {
     public let festivalId: Festival.ID
     public let editionId: Edition.ID

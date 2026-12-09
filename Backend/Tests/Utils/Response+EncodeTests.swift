@@ -15,6 +15,16 @@ struct ResponseEncodeTests {
         #expect(decoded.count == 2)
     }
 
+    @Test("本人向け成功レスポンスは共有キャッシュへ保存しない")
+    func privateSuccessResponseDisablesSharedCaching() throws {
+        let response = try Application.Response.privateSuccess(Payload(name: "Owner", count: 1))
+
+        #expect(response.statusCode == 200)
+        #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(try Payload.from(response.body).name == "Owner")
+    }
+
     @Test("空の成功レスポンスは有効な空JSONオブジェクトを持つ")
     func successWithoutPayloadIsEmptyJSONObject() throws {
         let response = try Application.Response.success()

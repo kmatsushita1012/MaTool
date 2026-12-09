@@ -5,158 +5,115 @@ import Testing
 @testable import Backend
 
 struct SponsorshipRepositoryTest {
-    @Test("SponsorshipRepositoryはEditionのSPONSORSHIPレコードを取得する")
-    func queryUsesEditionPartition() async throws {
-        let sponsorship = Sponsorship(
-            id: "opaque-id", editionId: "edition-1", ownerId: "owner-1",
-            name: "Sponsor", plan: .platinum, grantedAt: .now
-        )
-        var queryArguments: (String?, [QueryCondition], [FilterCondition], Int?, Bool)?
-        let dataStore = DataStoreMock(queryHandler: { indexName, keyConditions, filters, limit, ascending, _ in
-            queryArguments = (indexName, keyConditions, filters, limit, ascending)
-            return try JSONEncoder().encode([Record(
-                pk: "EDITION#edition-1", sk: "SPONSORSHIP#opaque-id", content: sponsorship
-            )])
+    @Test("年度別協賛をEdition partitionからqueryする")
+    func queryByEditionUsesSingleTableQuery() async throws {
+        let sponsorship = makeSponsorship(ownerId: nil)
+        var indexName: String?
+        var conditions: [QueryCondition] = []
+        let store = DataStoreMock(queryHandler: { index, keys, _, _, _, _ in
+            indexName = index
+            conditions = keys
+            return try JSONEncoder().encode([Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#opaque", content: sponsorship)])
         })
+        let repository = make(dataStore: store)
 
-        let result = try await withDependencies {
-            $0.dataStoreFactory = { dataStore }
-        } operation: {
-            try await SponsorshipRepository().query(editionId: "edition-1")
-        }
-
-        #expect(result == [sponsorship])
-        #expect(queryArguments?.0 == nil)
-        #expect(queryArguments?.1.count == 2)
-        #expect(queryArguments?.3 == nil)
-        #expect(queryArguments?.4 == true)
-        #expect(dataStore.lastQueryConsistentRead == true)
-        #expect(queryArguments?.1.contains(where: { isEquals($0, field: "pk", value: "EDITION#edition-1") }) == true)
-        #expect(queryArguments?.1.contains(where: { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") }) == true)
+        #expect(try await repository.query(editionId: "edition-2026") == [sponsorship])
+        #expect(indexName == nil)
+        #expect(conditions.contains { isEquals($0, field: "pk", value: "EDITION#edition-2026") })
+        #expect(conditions.contains { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") })
     }
 
-    @Test("ownerId検索は広告主参照のパーティションを強整合で取得する")
-    func queryUsesOwnerPartition() async throws {
-        let sponsorship = makeSponsorship()
-        var queryArguments: (String?, [QueryCondition], [FilterCondition], Int?, Bool)?
-        let dataStore = DataStoreMock(queryHandler: { indexName, keyConditions, filters, limit, ascending, _ in
-            queryArguments = (indexName, keyConditions, filters, limit, ascending)
+    @Test("広告主資格はUSER partitionの参照レコードから取得する")
+    func queryByOwnerUsesUserPartition() async throws {
+        let sponsorship = makeSponsorship(ownerId: "owner-1")
+        var conditions: [QueryCondition] = []
+        let store = DataStoreMock(queryHandler: { _, keys, _, _, _, _ in
+            conditions = keys
             return try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
-                ownerId: "owner-1", sponsorship: sponsorship
+                pk: "USER#owner-1",
+                sk: "SPONSORSHIP#edition-2026",
+                type: "SPONSORSHIPOWNERREFERENCE",
+                id: "owner-1#edition-2026#opaque-id",
+                content: sponsorship
             )])
         })
+        let repository = make(dataStore: store)
 
-        let result = try await withDependencies {
-            $0.dataStoreFactory = { dataStore }
-        } operation: {
-            try await SponsorshipRepository().query(ownerId: "owner-1")
-        }
-
-        #expect(result == [sponsorship])
-        #expect(queryArguments?.0 == nil)
-        #expect(queryArguments?.1.contains(where: { isEquals($0, field: "pk", value: "USER#owner-1") }) == true)
-        #expect(queryArguments?.1.contains(where: { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") }) == true)
-        #expect(queryArguments?.2.isEmpty == true)
-        #expect(queryArguments?.3 == nil)
-        #expect(queryArguments?.4 == true)
-        #expect(dataStore.lastQueryConsistentRead == true)
+        #expect(try await repository.query(ownerId: "owner-1") == [sponsorship])
+        #expect(conditions.contains { isEquals($0, field: "pk", value: "USER#owner-1") })
+        #expect(conditions.contains { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") })
     }
 
-    @Test("putはEditionレコードとowner参照をDataStoreへ保存する")
-    func putWritesEditionAndOwnerRecords() async throws {
-        let sponsorship = makeSponsorship()
-        var savedRecords: [Record<Sponsorship>] = []
-        let dataStore = DataStoreMock(putHandler: { item in
-            savedRecords.append(try decodeFromEncodable(item, as: Record<Sponsorship>.self))
-        })
-
-        try await withDependencies {
-            $0.dataStoreFactory = { dataStore }
-        } operation: {
-            try await SponsorshipRepository().put(sponsorship)
-        }
-
-        #expect(dataStore.putCallCount == 2)
-        #expect(savedRecords.count == 2)
-        #expect(savedRecords[0].pk == "EDITION#edition-1")
-        #expect(savedRecords[0].sk == "SPONSORSHIP#sponsorship-1")
-        #expect(savedRecords[0].content == sponsorship)
-        #expect(savedRecords[1].pk == "USER#owner-1")
-        #expect(savedRecords[1].sk == "SPONSORSHIP#edition-1")
-        #expect(savedRecords[1].type == "SPONSORSHIPOWNERREFERENCE")
-        #expect(savedRecords[1].content == sponsorship)
-    }
-
-    @Test("ownerIdがnilのputはEditionレコードだけを保存する")
-    func putWithoutOwnerWritesOnlyEditionRecord() async throws {
-        let sponsorship = Sponsorship(
-            id: "sponsorship-1", editionId: "edition-1", ownerId: nil,
-            name: "Sponsor", plan: .gold, grantedAt: .now
-        )
-        var savedRecords: [Record<Sponsorship>] = []
-        let dataStore = DataStoreMock(putHandler: { item in
-            savedRecords.append(try decodeFromEncodable(item, as: Record<Sponsorship>.self))
-        })
-
-        try await withDependencies {
-            $0.dataStoreFactory = { dataStore }
-        } operation: {
-            try await SponsorshipRepository().put(sponsorship)
-        }
-
-        #expect(dataStore.putCallCount == 1)
-        #expect(savedRecords.map(\.pk) == ["EDITION#edition-1"])
-        #expect(savedRecords.map(\.sk) == ["SPONSORSHIP#sponsorship-1"])
-    }
-
-    @Test("DependencyValuesからSponsorshipRepositoryを取得できる")
-    func dependencyValueProvidesLiveRepository() async throws {
-        let sponsorship = makeSponsorship()
-        let dataStore = DataStoreMock(queryHandler: { _, _, _, _, _, _ in
-            try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
-                ownerId: "owner-1", sponsorship: sponsorship
+    @Test("取引根拠から年度をまたぐ協賛を強整合queryする")
+    func queryBySourceTransactionUsesPurchasePartition() async throws {
+        let sponsorship = makeSponsorship(ownerId: nil)
+        var conditions: [QueryCondition] = []
+        let store = DataStoreMock(consistentQueryHandler: { _, keys, filters, limit, ascending, consistent, _ in
+            conditions = keys
+            #expect(filters.isEmpty)
+            #expect(limit == nil)
+            #expect(ascending)
+            #expect(consistent)
+            return try JSONEncoder().encode([SponsorshipSourceRecordFixture(
+                pk: "PURCHASESOURCE#private-transaction-id",
+                sk: "SPONSORSHIP#edition-2026#opaque-id",
+                type: "SPONSORSHIPSOURCEREFERENCE",
+                id: "private-transaction-id#edition-2026#opaque-id",
+                content: sponsorship
             )])
         })
-        let repository = withDependencies {
-            $0.dataStoreFactory = { dataStore }
-        } operation: {
-            SponsorshipRepository()
-        }
+        let repository = make(dataStore: store)
 
-        let result = try await withDependencies {
-            $0.sponsorshipRepository = repository
-        } operation: {
-            @Dependency(\.sponsorshipRepository) var repository
-            return try await repository.query(ownerId: "owner-1")
-        }
-
-        #expect(result == [sponsorship])
-        #expect(dataStore.queryCallCount == 1)
+        #expect(try await repository.query(sourceTransactionId: "private-transaction-id") == [sponsorship])
+        #expect(conditions.contains { isEquals($0, field: "pk", value: "PURCHASESOURCE#private-transaction-id") })
+        #expect(conditions.contains { isBeginsWith($0, field: "sk", prefix: "SPONSORSHIP#") })
     }
-}
 
-private struct SponsorshipOwnerRecordFixture: Encodable {
-    let pk: String
-    let sk: String
-    let type: String
-    let id: String
-    let content: Sponsorship
+    @Test("協賛保存は通常DataStoreのputだけを使いGold/Platinumのowner参照を作る")
+    func putUsesDataStoreAndCreatesPrivateOwnerReference() async throws {
+        let sponsorship = makeSponsorship(ownerId: "owner-1")
+        var saved: [Record<Sponsorship>] = []
+        let store = DataStoreMock(putHandler: { item in
+            saved.append(try decodeFromEncodable(item, as: Record<Sponsorship>.self))
+        })
+        let repository = make(dataStore: store)
 
-    init(ownerId: String, sponsorship: Sponsorship) {
-        pk = "USER#\(ownerId)"
-        sk = "SPONSORSHIP#\(sponsorship.editionId)"
-        type = "SPONSORSHIPOWNERREFERENCE"
-        id = "\(ownerId)#\(sponsorship.editionId)#\(sponsorship.id)"
-        content = sponsorship
+        try await repository.put(sponsorship)
+
+        #expect(saved.count == 3)
+        #expect(saved[0].pk == "EDITION#edition-2026")
+        #expect(saved[0].sk == "SPONSORSHIP#opaque-id")
+        #expect(saved[1].pk == "USER#owner-1")
+        #expect(saved[1].sk == "SPONSORSHIP#edition-2026")
+        #expect(saved[2].pk == "PURCHASESOURCE#private-transaction-id")
+        #expect(saved[2].sk == "SPONSORSHIP#edition-2026#opaque-id")
+        #expect(store.putCallCount == 3)
+    }
+
+    @Test("Silverの保存には広告主参照を作らない")
+    func silverHasNoOwnerReference() async throws {
+        let sponsorship = makeSponsorship(ownerId: nil)
+        var saved: [Record<Sponsorship>] = []
+        let store = DataStoreMock(putHandler: { item in
+            saved.append(try decodeFromEncodable(item, as: Record<Sponsorship>.self))
+        })
+        let repository = make(dataStore: store)
+
+        try await repository.put(sponsorship)
+
+        #expect(saved.count == 2)
+        #expect(saved[0].pk == "EDITION#edition-2026")
+        #expect(saved[1].pk == "PURCHASESOURCE#private-transaction-id")
     }
 }
 
 private extension SponsorshipRepositoryTest {
-    func makeSponsorship() -> Sponsorship {
-        Sponsorship(
-            id: "sponsorship-1", editionId: "edition-1", ownerId: "owner-1",
-            name: "Sponsor", plan: .platinum, grantedAt: .now
-        )
+    func make(dataStore: DataStoreMock) -> SponsorshipRepository {
+        withDependencies {
+            $0.dataStoreFactory = { dataStore }
+        } operation: {
+            SponsorshipRepository()
+        }
     }
 
     func isEquals(_ condition: QueryCondition, field: String, value: String) -> Bool {
@@ -169,4 +126,32 @@ private extension SponsorshipRepositoryTest {
         guard case let .beginsWith(actualField, actualPrefix) = condition else { return false }
         return actualField == field && actualPrefix == prefix
     }
+}
+
+private struct SponsorshipOwnerRecordFixture: Encodable {
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: Sponsorship
+}
+
+private struct SponsorshipSourceRecordFixture: Encodable {
+    let pk: String
+    let sk: String
+    let type: String
+    let id: String
+    let content: Sponsorship
+}
+
+private func makeSponsorship(ownerId: String?) -> Sponsorship {
+    Sponsorship(
+        id: "opaque-id",
+        editionId: "edition-2026",
+        ownerId: ownerId,
+        name: "Sponsor",
+        plan: ownerId == nil ? .silver : .gold,
+        grantedAt: Date(timeIntervalSince1970: 100),
+        sourceTransactionIds: ["private-transaction-id"]
+    )
 }

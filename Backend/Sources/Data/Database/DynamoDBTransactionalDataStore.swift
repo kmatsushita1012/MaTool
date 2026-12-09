@@ -16,6 +16,12 @@ enum DynamoDBTransactionOperation: Sendable {
         expressionAttributeNames: [String: String],
         expressionAttributeValues: [String: DynamoDBAttribute]
     )
+    case conditionCheck(
+        keys: [String: DynamoDBAttribute],
+        conditionExpression: String,
+        expressionAttributeNames: [String: String],
+        expressionAttributeValues: [String: DynamoDBAttribute]
+    )
 }
 
 protocol DynamoDBTransactionalDataStore: DataStore {

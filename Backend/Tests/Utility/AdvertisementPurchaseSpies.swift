@@ -4,6 +4,7 @@ import Shared
 
 actor StoreRepositorySpy: StoreRepositoryProtocol {
     private var storedStores: [Store]
+    private(set) var getOwnedCallCount = 0
 
     init(store: Store? = nil, stores: [Store] = []) {
         storedStores = (store.map { [$0] } ?? []) + stores
@@ -18,7 +19,8 @@ actor StoreRepositorySpy: StoreRepositoryProtocol {
     }
 
     func getOwned(id: Store.ID, ownerId: String) async throws -> Store? {
-        storedStores.first { $0.id == id && $0.ownerId == ownerId }
+        getOwnedCallCount += 1
+        return storedStores.first { $0.id == id && $0.ownerId == ownerId }
     }
 
     func storesOwned(by ownerId: String) async throws -> [Store] {
@@ -44,7 +46,6 @@ actor StoreRepositorySpy: StoreRepositoryProtocol {
         storedStores.first
     }
 }
-
 actor CreditRepositorySpy: CreditRepositoryProtocol {
     private var account: CreditAccount?
 
@@ -63,21 +64,78 @@ actor CreditRepositorySpy: CreditRepositoryProtocol {
 
 actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     private var records: [String: PurchaseRecord] = [:]
+    private var seriesSnapshots: [[PurchaseRecord]] = []
     private(set) var grantCalls: [PurchaseRecord] = []
     private(set) var refundMarkerCalls: [PurchaseRecord] = []
     private(set) var notificationCalls: [PurchaseRecord] = []
     private var grantResult = true
+    private var sponsorshipPurchaseResult = true
+    private(set) var sponsorshipPurchaseCalls: [PurchaseRecord] = []
+    private(set) var savedSponsorships: [Sponsorship] = []
+    private(set) var sponsorshipNotificationCalls: [PurchaseRecord] = []
+    private(set) var sponsorshipNotificationSponsorshipUpdates: [Sponsorship] = []
+    private var advertiserHistoryItems: [PurchaseHistoryItem] = []
+    private(set) var advertiserHistoryOwners: [String] = []
 
-    init(records: [PurchaseRecord] = [], grantResult: Bool = true) {
+    init(
+        records: [PurchaseRecord] = [],
+        grantResult: Bool = true,
+        advertiserHistoryItems: [PurchaseHistoryItem] = [],
+        seriesSnapshots: [[PurchaseRecord]] = []
+    ) {
         self.records = Dictionary(uniqueKeysWithValues: records.map { ($0.transactionId, $0) })
         self.grantResult = grantResult
+        self.advertiserHistoryItems = advertiserHistoryItems
+        self.seriesSnapshots = seriesSnapshots
     }
 
     func get(transactionId: String) async throws -> PurchaseRecord? {
         records[transactionId]
     }
 
+    func series(originalTransactionId: String) async throws -> [PurchaseRecord] {
+        if !seriesSnapshots.isEmpty { return seriesSnapshots.removeFirst() }
+        return records.values.filter { $0.originalTransactionId == originalTransactionId }
+    }
+
+    func advertiserHistory(ownerId: String) async throws -> [PurchaseHistoryItem] {
+        advertiserHistoryOwners.append(ownerId)
+        return advertiserHistoryItems
+    }
+
     func history(storeId: Store.ID) async throws -> [PurchaseHistoryItem] { [] }
+
+    func saveSponsorshipPurchase(
+        _ record: PurchaseRecord,
+        replacing oldRecord: PurchaseRecord?,
+        sponsorship: Sponsorship,
+        replacingSponsorship: Sponsorship?,
+        history: PurchaseHistoryItem,
+        bindsTransactionSeries: Bool
+    ) async throws -> Bool {
+        sponsorshipPurchaseCalls.append(record)
+        guard sponsorshipPurchaseResult, records[record.transactionId] == oldRecord else { return false }
+        records[record.transactionId] = record
+        savedSponsorships.append(sponsorship)
+        if record.ownerId != nil { advertiserHistoryItems.append(history) }
+        return true
+    }
+
+    func saveSponsorshipNotification(
+        _ record: PurchaseRecord,
+        replacing oldRecord: PurchaseRecord?,
+        expectedPurchaseSources: [PurchaseRecord],
+        expectedSponsorships: [Sponsorship],
+        sponsorships: [Sponsorship]
+    ) async throws -> Bool {
+        sponsorshipNotificationCalls.append(record)
+        guard records[record.transactionId] == oldRecord,
+              expectedPurchaseSources.allSatisfy({ records[$0.transactionId] == $0 }) else { return false }
+        records[record.transactionId] = record
+        sponsorshipNotificationSponsorshipUpdates.append(contentsOf: sponsorships)
+        savedSponsorships = sponsorships + savedSponsorships
+        return true
+    }
 
     func grant(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int, newLastPurchasedAt: Date) async throws -> Bool {
         grantCalls.append(record)
@@ -100,12 +158,44 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     func set(_ record: PurchaseRecord) {
         records[record.transactionId] = record
     }
+
+    func setSponsorshipPurchaseResult(_ value: Bool) {
+        sponsorshipPurchaseResult = value
+    }
+
+    func sponsorshipSnapshot() -> [Sponsorship] { savedSponsorships }
+}
+
+actor SponsorshipRepositorySpy: SponsorshipRepositoryProtocol {
+    private var values: [Sponsorship]
+    private(set) var putCalls: [Sponsorship] = []
+
+    init(sponsorships: [Sponsorship] = []) { values = sponsorships }
+
+    func query(editionId: Edition.ID) async throws -> [Sponsorship] {
+        values.filter { $0.editionId == editionId }
+    }
+
+    func query(ownerId: String) async throws -> [Sponsorship] {
+        values.filter { $0.ownerId == ownerId }
+    }
+
+    func query(sourceTransactionId: String) async throws -> [Sponsorship] {
+        values.filter { $0.sourceTransactionIds.contains(sourceTransactionId) }
+    }
+
+    func put(_ sponsorship: Sponsorship) async throws {
+        putCalls.append(sponsorship)
+        values.removeAll { $0.id == sponsorship.id && $0.editionId == sponsorship.editionId }
+        values.append(sponsorship)
+    }
 }
 
 actor AppStoreClientSpy: AppStoreClientProtocol {
     private let purchase: VerifiedPurchase
     private var current: VerifiedPurchase
     private var notification: VerifiedPurchaseNotification
+    private var purchaseVerificationFailure = false
     private(set) var currentPurchaseCallCount = 0
     private(set) var notificationVerificationCallCount = 0
 
@@ -115,7 +205,12 @@ actor AppStoreClientSpy: AppStoreClientProtocol {
         self.notification = notification
     }
 
-    func verifyPurchase(signedTransactionInfo: String) async throws -> VerifiedPurchase { purchase }
+    func verifyPurchase(signedTransactionInfo: String) async throws -> VerifiedPurchase {
+        if purchaseVerificationFailure {
+            throw Error.badRequest("Apple の購入署名を検証できませんでした。")
+        }
+        return purchase
+    }
 
     func currentPurchase(transactionId: String, environment: String) async throws -> VerifiedPurchase {
         currentPurchaseCallCount += 1
@@ -129,6 +224,10 @@ actor AppStoreClientSpy: AppStoreClientProtocol {
 
     func setNotification(_ notification: VerifiedPurchaseNotification) {
         self.notification = notification
+    }
+
+    func setPurchaseVerificationFailure() {
+        purchaseVerificationFailure = true
     }
 }
 
