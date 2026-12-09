@@ -7,7 +7,7 @@
 掛川祭の屋台（山車）の現在位置や行動経路、町・祭典の情報を確認できる iOS アプリ。
 
 [![Swift](https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white)](Shared/Package.swift)
-[![iOS](https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white)](iOSApp/)
+[![iOS](https://img.shields.io/badge/iOS-18%2B-000000?logo=apple&logoColor=white)](iOSApp/)
 [![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-007AFF)](iOSApp/)
 [![TCA](https://img.shields.io/badge/Architecture-TCA-6F42C1)](docs/README.md)
 [![AWS](https://img.shields.io/badge/Backend-AWS%20Lambda-FF9900?logo=amazonaws&logoColor=white)](Backend/)
