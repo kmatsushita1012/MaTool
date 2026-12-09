@@ -15,6 +15,7 @@ struct AdvertiserDashboardUsecase: AdvertiserDashboardUsecaseProtocol {
     @Dependency(FestivalDataFetcherKey.self) private var festivalDataFetcher
     @Dependency(\.storeKitClient) private var storeKitClient
     @Dependency(CreditDataFetcherKey.self) private var creditDataFetcher
+    @Dependency(\.values) private var values
 
     func callAsFunction() async -> AdvertiserDashboardPreparation {
         async let storesTask: AppResult<[Store]> = task {
@@ -29,7 +30,11 @@ struct AdvertiserDashboardUsecase: AdvertiserDashboardUsecaseProtocol {
             await recoverUnfinishedStoreCreditPurchases(
                 for: stores,
                 storeKitClient: storeKitClient,
-                creditDataFetcher: creditDataFetcher
+                creditDataFetcher: creditDataFetcher,
+                legacyProductIDs: Set([
+                    values.storeCreditProductId500,
+                    values.storeCreditProductId1000
+                ].compactMap { $0 })
             )
         }
 
