@@ -10,17 +10,14 @@ import SwiftUI
 
 struct RouteHistoryView: View {
     let history: [EditionRouteGroup]
-    let excludingRouteId: Route.ID?
     var isLoading = false
     let selected: (RouteEntry) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let candidateGroups = selectableHistory
-
         return Group {
-            if shouldShowEmptyState(for: candidateGroups) {
+            if shouldShowEmptyState {
                 ContentUnavailableView {
                     Label("コピー元のルートがありません", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
                 } description: {
@@ -28,7 +25,7 @@ struct RouteHistoryView: View {
                 }
             } else {
                 Form {
-                    ForEach(candidateGroups, id: \.edition.id) { group in
+                    ForEach(history, id: \.edition.id) { group in
                         Section("\(String(group.edition.year))年") {
                             ForEach(group.entries) { entry in
                                 Button(entry.period.shortText) {
@@ -51,15 +48,5 @@ struct RouteHistoryView: View {
         }
     }
 
-    var selectableHistory: [EditionRouteGroup] {
-        history.compactMap { group in
-            let entries = group.entries.filter { $0.id != excludingRouteId }
-            guard !entries.isEmpty else { return nil }
-            return EditionRouteGroup(edition: group.edition, entries: entries)
-        }
-    }
-
-    func shouldShowEmptyState(for candidateGroups: [EditionRouteGroup]) -> Bool {
-        candidateGroups.isEmpty && !isLoading
-    }
+    var shouldShowEmptyState: Bool { history.isEmpty && !isLoading }
 }
