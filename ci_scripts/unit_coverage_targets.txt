@@ -43,7 +43,6 @@ Backend/Sources/Data/Repository/PurchaseRepository.swift
 Backend/Sources/Data/Repository/SponsorshipRepository.swift
 Backend/Sources/Data/Repository/Repository.swift
 Backend/Sources/Data/Repository/RouteRepository.swift
-Backend/Sources/Data/Repository/SponsorshipRepository.swift
 Backend/Sources/Data/Repository/StoreRepository.swift
 Backend/Sources/Infrastructure/APIGateway.swift
 Backend/Sources/Infrastructure/Application.swift

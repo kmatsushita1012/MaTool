@@ -95,18 +95,23 @@ struct AdvertisementUsecaseTest {
         }
     }
 
-    @Test("広告主を均等に選んだ後、その広告主の店舗だけを均等に選ぶ")
-    func selectsAdvertiserThenItsStore() async throws {
+    @Test("配信可能広告主を均等に選び、対象配置の配信可能店舗だけを均等に選ぶ")
+    func selectsOnlyAdvertisersAndStoresWithDeliverableAds() async throws {
         let festival = advertisementFestival()
+        var pausedStore = adStore(id: "b-paused", ownerId: "owner-b")
+        pausedStore.ownerPaused = true
+        var wrongPlacementStore = adStore(id: "b-interstitial-only", ownerId: "owner-b")
+        wrongPlacementStore.bannerImagePath = nil
+        wrongPlacementStore.interstitialImagePath = "https://cdn.example/b-interstitial-only.jpg"
+        var zeroDeliveryStore = adStore(id: "c-paused", ownerId: "owner-c")
+        zeroDeliveryStore.ownerPaused = true
         let stores = [
             adStore(id: "a-1", ownerId: "owner-a"),
             adStore(id: "b-1", ownerId: "owner-b"),
             adStore(id: "b-2", ownerId: "owner-b"),
-            adStore(id: "c-1", ownerId: "owner-c"),
-            adStore(id: "c-2", ownerId: "owner-c"),
-            adStore(id: "c-3", ownerId: "owner-c"),
-            adStore(id: "c-4", ownerId: "owner-c"),
-            adStore(id: "c-5", ownerId: "owner-c")
+            pausedStore,
+            wrongPlacementStore,
+            zeroDeliveryStore
         ]
         let randomIndex = AdvertisementRandomIndexSpy()
         let candidate = try await withDependencies {
@@ -126,7 +131,7 @@ struct AdvertisementUsecaseTest {
         }
 
         #expect(candidate?.storeId == "b-2")
-        #expect(randomIndex.counts == [3, 2])
+        #expect(randomIndex.counts == [2, 2])
     }
 
     @Test("Goldと返金取消済みPlatinumは広告抽選の対象にならない")

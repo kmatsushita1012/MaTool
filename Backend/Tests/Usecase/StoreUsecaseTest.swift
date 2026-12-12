@@ -342,31 +342,31 @@ struct StoreUsecaseTest {
         #expect(await repository.snapshot() == original)
     }
 
-    @Test("協賛資格のある公開店舗は一時停止中でも存在を返し、画像だけを非公開とする")
-    func publicStoresRedactImagesWhilePaused() async throws {
-        let paused = Store(
+    @Test("有効Platinumの一時停止店舗は公開対象のまま広告画像だけを非公開とする")
+    func publicPlatinumStoresRedactImagesWhilePaused() async throws {
+        let pausedPlatinumStore = Store(
             id: "store-1", festivalId: "festival-1", ownerId: "owner-1",
             purchaseAccountToken: UUID(), name: "Cafe", businessHours: "",
             bannerImagePath: "banner.jpg", ownerPaused: true
         )
         let result = try await withDependencies {
-            $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: paused)
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: pausedPlatinumStore)
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { _ in
-                ActiveEdition(festivalId: paused.festivalId, editionId: "edition-1")
+                ActiveEdition(festivalId: pausedPlatinumStore.festivalId, editionId: "edition-1")
             })
             $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { _ in
-                Edition(id: "edition-1", festivalId: paused.festivalId, year: 2026)
+                Edition(id: "edition-1", festivalId: pausedPlatinumStore.festivalId, year: 2026)
             })
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [Sponsorship(
-                id: "sponsor-1", editionId: "edition-1", ownerId: paused.ownerId,
-                name: "Sponsor", plan: .gold, grantedAt: .now
+                id: "sponsor-1", editionId: "edition-1", ownerId: pausedPlatinumStore.ownerId,
+                name: "Sponsor", plan: .platinum, grantedAt: .now
             )])
         } operation: {
-            try await StoreUsecase().publicStores(in: paused.festivalId)
+            try await StoreUsecase().publicStores(in: pausedPlatinumStore.festivalId)
         }
 
         #expect(result.count == 1)
-        #expect(result.first?.id == paused.id)
+        #expect(result.first?.id == pausedPlatinumStore.id)
         #expect(result.first?.bannerImagePath == nil)
     }
 
@@ -391,6 +391,11 @@ struct StoreUsecaseTest {
             id: "revoked-store", festivalId: "festival-1", ownerId: "revoked-owner",
             purchaseAccountToken: UUID(), name: "Revoked", businessHours: ""
         )
+        let otherFestivalStore = Store(
+            id: "other-festival-store", festivalId: "festival-2", ownerId: "platinum-owner",
+            purchaseAccountToken: UUID(), name: "Other Festival", businessHours: "",
+            bannerImagePath: "https://cdn.example/other-festival-banner.jpg"
+        )
         let active = ActiveEditionRepositorySpy(getHandler: { _ in
             ActiveEdition(festivalId: "festival-1", editionId: "edition-1")
         })
@@ -398,7 +403,9 @@ struct StoreUsecaseTest {
             Edition(id: "edition-1", festivalId: "festival-1", year: 2026)
         })
         let result = try await withDependencies {
-            $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [goldStore, platinumStore, unqualifiedStore, revokedStore])
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [
+                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore
+            ])
             $0[ActiveEditionRepositoryKey.self] = active
             $0[EditionRepositoryKey.self] = edition
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
@@ -413,6 +420,7 @@ struct StoreUsecaseTest {
         }
 
         #expect(Set(result.map(\.id)) == ["gold-store", "platinum-store"])
+        #expect(!result.contains { $0.id == otherFestivalStore.id })
         #expect(result.first(where: { $0.id == "gold-store" })?.bannerImagePath == nil)
         #expect(result.first(where: { $0.id == "gold-store" })?.interstitialImagePath == nil)
         #expect(result.first(where: { $0.id == "platinum-store" })?.bannerImagePath == platinumStore.bannerImagePath)
