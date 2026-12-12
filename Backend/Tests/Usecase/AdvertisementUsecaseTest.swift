@@ -25,8 +25,11 @@ struct AdvertisementUsecaseTest {
 
         let candidate = try await withDependencies {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
-            $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 1))
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+            $0[EditionRepositoryKey.self] = editionRepository(festival)
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
             ])
@@ -51,18 +54,24 @@ struct AdvertisementUsecaseTest {
         }
     }
 
-    @Test("残高が配信費用未満なら広告候補には含めない")
-    func insufficientBalancePreventsAdDelivery() async throws {
+    @Test("Credit残高に関わらず有効Platinum広告主の広告候補を取得する")
+    func creditBalanceDoesNotRestrictAdDelivery() async throws {
         let store = advertisementStore()
         let festival = advertisementFestival()
         let candidate = try await withDependencies {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
-            $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 0))
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+            $0[EditionRepositoryKey.self] = editionRepository(festival)
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
+            $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
+                "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
+            ])
         } operation: {
             try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
         }
-        #expect(candidate == nil)
+        #expect(candidate?.storeId == store.id)
     }
 
     @Test("停止中の店舗や配信画像のない店舗は残高があっても広告候補にしない")
@@ -75,8 +84,10 @@ struct AdvertisementUsecaseTest {
         for store in [paused, noImage] {
             let candidate = try await withDependencies {
                 $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
-                $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 100))
                 $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+                $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+                $0[EditionRepositoryKey.self] = editionRepository(festival)
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
             } operation: {
                 try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
             }
@@ -84,14 +95,76 @@ struct AdvertisementUsecaseTest {
         }
     }
 
-    @Test("全画面広告の候補には画像・2Credit・署名されたinterstitial tokenが必要")
+    @Test("配信可能広告主を均等に選び、対象配置の配信可能店舗だけを均等に選ぶ")
+    func selectsOnlyAdvertisersAndStoresWithDeliverableAds() async throws {
+        let festival = advertisementFestival()
+        var pausedStore = adStore(id: "b-paused", ownerId: "owner-b")
+        pausedStore.ownerPaused = true
+        var wrongPlacementStore = adStore(id: "b-interstitial-only", ownerId: "owner-b")
+        wrongPlacementStore.bannerImagePath = nil
+        wrongPlacementStore.interstitialImagePath = "https://cdn.example/b-interstitial-only.jpg"
+        var zeroDeliveryStore = adStore(id: "c-paused", ownerId: "owner-c")
+        zeroDeliveryStore.ownerPaused = true
+        let stores = [
+            adStore(id: "a-1", ownerId: "owner-a"),
+            adStore(id: "b-1", ownerId: "owner-b"),
+            adStore(id: "b-2", ownerId: "owner-b"),
+            pausedStore,
+            wrongPlacementStore,
+            zeroDeliveryStore
+        ]
+        let randomIndex = AdvertisementRandomIndexSpy()
+        let candidate = try await withDependencies {
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: stores)
+            $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+            $0[EditionRepositoryKey.self] = editionRepository(festival)
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c")
+            ])
+            $0[AdvertisementRandomIndexKey.self] = { randomIndex.select($0) }
+            $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
+                "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
+            ])
+        } operation: {
+            try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
+        }
+
+        #expect(candidate?.storeId == "b-2")
+        #expect(randomIndex.counts == [2, 2])
+    }
+
+    @Test("Goldと返金取消済みPlatinumは広告抽選の対象にならない")
+    func nonPlatinumAndRevokedOwnersAreExcluded() async throws {
+        let festival = advertisementFestival()
+        let stores = [adStore(id: "gold", ownerId: "gold-owner"), adStore(id: "revoked", ownerId: "revoked-owner")]
+        let candidate = try await withDependencies {
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: stores)
+            $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+            $0[EditionRepositoryKey.self] = editionRepository(festival)
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
+                Sponsorship(id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum, grantedAt: .now, revokedAt: .now)
+            ])
+        } operation: {
+            try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
+        }
+
+        #expect(candidate == nil)
+    }
+
+    @Test("全画面広告候補は画像と署名されたinterstitial tokenを持つ")
     func interstitialUsesCorrectImageAndCreditCost() async throws {
         let store = advertisementStore(interstitialImagePath: "https://cdn.example/full.jpg")
         let festival = advertisementFestival()
         let candidate = try await withDependencies {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
-            $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 2))
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
+            $0[EditionRepositoryKey.self] = editionRepository(festival)
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
             ])
@@ -105,6 +178,7 @@ struct AdvertisementUsecaseTest {
         let payload = try ImpressionToken(secret: String(repeating: "s", count: 32)).verify(ad.impressionToken)
         #expect(payload.impressionId == ad.impressionId)
         #expect(payload.storeId == store.id)
+        #expect(payload.editionId == "edition-1")
         #expect(payload.placement == .interstitial)
     }
 
@@ -177,6 +251,32 @@ struct AdvertisementUsecaseTest {
             businessHours: "",
             bannerImagePath: "https://cdn.example/banner.jpg",
             interstitialImagePath: interstitialImagePath
+        )
+    }
+
+    private func activeEditionRepository(_ festival: Festival) -> ActiveEditionRepositorySpy {
+        ActiveEditionRepositorySpy(getHandler: { _ in
+            ActiveEdition(festivalId: festival.id, editionId: "edition-1")
+        })
+    }
+
+    private func editionRepository(_ festival: Festival) -> EditionRepositorySpy {
+        EditionRepositorySpy(getHandler: { _ in
+            Edition(id: "edition-1", festivalId: festival.id, year: 2026)
+        })
+    }
+
+    private func platinum(ownerId: String) -> Sponsorship {
+        Sponsorship(
+            id: "sponsor-\(ownerId)", editionId: "edition-1", ownerId: ownerId,
+            name: ownerId, plan: .platinum, grantedAt: .now
+        )
+    }
+
+    private func adStore(id: String, ownerId: String) -> Store {
+        Store(
+            id: id, festivalId: "festival-1", ownerId: ownerId, purchaseAccountToken: UUID(),
+            name: id, businessHours: "", bannerImagePath: "https://cdn.example/\(id).jpg"
         )
     }
 
