@@ -311,7 +311,7 @@ struct RouteEditFeature{
             // MARK: - Received
             case .historyPrepared(.success(let entries)):
                 state.loadingAction = nil
-                state.destination = .history(entries)
+                state.destination = .history(selectableHistory(entries, excludingRouteId: state.route.id))
                 return .none
             case .copyPrepared(.success(let pack)):
                 state.loadingAction = nil
@@ -504,6 +504,19 @@ extension RouteEditFeature.State {
         let origin = district.base ?? current.festivalState.festival.base
         self.region = makeRegion(points: draft.points, origin: origin, spanDelta: spanDelta)
         self.tab = .info
+    }
+}
+
+private extension RouteEditFeature {
+    func selectableHistory(
+        _ history: [EditionRouteGroup],
+        excludingRouteId routeId: Route.ID
+    ) -> [EditionRouteGroup] {
+        history.compactMap { group in
+            let entries = group.entries.filter { $0.id != routeId }
+            guard !entries.isEmpty else { return nil }
+            return EditionRouteGroup(edition: group.edition, entries: entries)
+        }
     }
 }
 

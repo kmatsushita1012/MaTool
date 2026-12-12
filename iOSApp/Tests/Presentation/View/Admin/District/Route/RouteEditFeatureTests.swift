@@ -819,10 +819,23 @@ struct RouteEditFeatureTests {
     @Test("履歴コピーの要求で選択地区とEdition IDを渡し戻り値を履歴画面に反映する")
     @MainActor
     func copyTappedFetchesRouteHistory() async throws {
-        let entry = RouteEntry(period: AppStateFixture.period(), route: AppStateFixture.route())
-        let history = [EditionRouteGroup(edition: AppStateFixture.edition(), entries: [entry])]
-        let spy = RouteEditHistoryUseCaseSpy(history: history)
         let initialState = try makeState(mode: .update)
+        let currentEntry = RouteEntry(period: AppStateFixture.period(), route: initialState.route)
+        let sourceEntry = RouteEntry(
+            period: AppStateFixture.period(),
+            route: AppStateFixture.route(id: "source")
+        )
+        let history = [
+            EditionRouteGroup(
+                edition: AppStateFixture.edition(),
+                entries: [currentEntry, sourceEntry]
+            ),
+            EditionRouteGroup(
+                edition: Edition(id: "empty", festivalId: "festival", year: 2025),
+                entries: [currentEntry]
+            )
+        ]
+        let spy = RouteEditHistoryUseCaseSpy(history: history)
         let store = TestStore(initialState: initialState) {
             RouteEditFeature()
         } withDependencies: {
@@ -833,7 +846,9 @@ struct RouteEditFeatureTests {
 
         await store.send(.copyTapped)
         await store.receive(.historyPrepared(.success(history)))
-        #expect(store.state.destination == .history(history))
+        #expect(store.state.destination == .history([
+            EditionRouteGroup(edition: AppStateFixture.edition(), entries: [sourceEntry])
+        ]))
         #expect(await spy.calls == ["district:edition"])
         await store.finish()
     }
