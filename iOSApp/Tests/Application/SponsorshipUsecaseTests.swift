@@ -119,6 +119,11 @@ struct SponsorshipUsecaseTests {
                 festivalId: "festival", productId: .silverSingle, name: "  ", userRole: .guest
             )
         }
+        await #expect(throws: AppError.validation(.badRequest("協賛名を入力してください。"))) {
+            try await usecase.recoverPurchase(
+                transactionId: "purchase-tx", festivalId: "festival", name: "  ", userRole: .guest
+            )
+        }
         #expect(await storeKit.purchases.isEmpty)
         #expect(await fetcher.calls().isEmpty)
     }
@@ -289,8 +294,8 @@ struct SponsorshipUsecaseTests {
         #expect(try loadDrafts(from: defaults).isEmpty)
     }
 
-    @Test("承認待ちのSilver購入は次の購入操作で同じdraftを回復する")
-    func recoversApprovedPendingPurchaseOnNextPurchase() async throws {
+    @Test("承認待ちSilverは再購入せず、取引IDと入力確認後に同じdraftを回復する")
+    func recoversApprovedPendingPurchaseAfterExplicitInput() async throws {
         let defaults = UserDefaultsClientSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let fetcher = readyFetcher(resultPlan: .silver)
@@ -308,7 +313,19 @@ struct SponsorshipUsecaseTests {
             festivalId: "another-festival", productId: pendingDraft.productId, name: "Changed", userRole: .guest
         )
 
-        #expect(outcome == .completed(purchaseResult(plan: .silver)))
+        #expect(outcome == .requiresInput(transactionId: "purchase-tx", productId: .silverSingle))
+        #expect(try loadDrafts(from: defaults) == [pendingDraft])
+        #expect(await storeKit.purchases.count == 1)
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+
+        let recovered = try await usecase.recoverPurchase(
+            transactionId: "purchase-tx",
+            festivalId: pendingDraft.festivalId,
+            name: pendingDraft.name,
+            userRole: .guest
+        )
+
+        #expect(recovered == .completed(purchaseResult(plan: .silver)))
         #expect(await storeKit.purchases.count == 1)
         #expect(await storeKit.finishedTransactionIDs == ["purchase-tx"])
         #expect(await fetcher.calls().contains(.claim("festival", "purchase-jws", "Silver")))
@@ -390,8 +407,8 @@ struct SponsorshipUsecaseTests {
         #expect(await storeKit.finishedTransactionIDs == [historical.transactionId])
     }
 
-    @Test("購入再試行は過去の確定取引を飛ばして未完了取引へdraftを結び付ける")
-    func purchaseRetryFindsMatchingUnfinishedTransaction() async throws {
+    @Test("購入再試行は商品・Tokenだけで未紐付け取引をdraftへ結び付けない")
+    func purchaseRetryRequiresExplicitTargetForUnlinkedTransaction() async throws {
         let token = ownerID
         let productID = SponsorshipProductID.goldSingle.rawValue
         let historical = StoreKitTransactionInfo(
@@ -428,15 +445,15 @@ struct SponsorshipUsecaseTests {
         #expect(try await usecase.purchase(
             festivalId: "new-festival", productId: .goldSingle,
             name: "New sponsor", userRole: .advertiser(token.uuidString)
-        ) == .completed(purchaseResult(plan: .gold)))
-        #expect(await fetcher.calls().contains(.claim("new-festival", "pending-jws", "New sponsor")))
+        ) == .requiresInput(transactionId: "pending-tx", productId: .goldSingle))
+        #expect(await fetcher.calls() == [.lookup("historical-jws"), .lookup("pending-jws")])
         #expect(await storeKit.purchases.isEmpty)
-        #expect(await storeKit.finishedTransactionIDs == ["historical-tx", "pending-tx"])
-        #expect(try loadDrafts(from: defaults).isEmpty)
+        #expect(await storeKit.finishedTransactionIDs == ["historical-tx"])
+        #expect(try loadDrafts(from: defaults) == [pendingDraft])
     }
 
-    @Test("過去の確定取引と同じ商品・Tokenのpending draftを復元で誤関連付けしない")
-    func restoresHistoricalTransactionWithoutStealingPendingDraft() async throws {
+    @Test("復元は同じ商品・Tokenのpending draftを未紐付け取引へ自動関連付けしない")
+    func restoreRequiresExplicitTargetForUnlinkedTransaction() async throws {
         let token = ownerID
         let productID = SponsorshipProductID.goldSingle.rawValue
         let historical = StoreKitTransactionInfo(
@@ -475,11 +492,146 @@ struct SponsorshipUsecaseTests {
 
         #expect(try await usecase.restorePurchases(userRole: .advertiser(token.uuidString)) == .restored([
             .alreadyClaimed(claimedLookup),
-            .claimed(purchaseResult(plan: .gold))
+            .requiresInput(transactionId: "pending-tx", productId: .goldSingle)
         ]))
-        #expect(await fetcher.calls().contains(.claim("new-festival", "pending-jws", "New sponsor")))
+        #expect(await fetcher.calls() == [.lookup("historical-jws"), .lookup("pending-jws")])
+        #expect(await storeKit.finishedTransactionIDs == ["historical-tx"])
+        #expect(try loadDrafts(from: defaults) == [pendingDraft])
+
+        let recovered = try await usecase.recoverPurchase(
+            transactionId: "pending-tx",
+            festivalId: "explicit-festival",
+            name: "Confirmed sponsor",
+            userRole: .advertiser(token.uuidString)
+        )
+        #expect(recovered == .completed(purchaseResult(plan: .gold)))
+        #expect(await fetcher.calls().contains(.claim("explicit-festival", "pending-jws", "Confirmed sponsor")))
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await storeKit.finishedTransactionIDs == ["historical-tx", "pending-tx"])
+        #expect(try loadDrafts(from: defaults) == [pendingDraft])
+    }
+
+    @Test("過去履歴と取引ID確定済みの新規draftを復元で取り違えない")
+    func restoreKeepsExplicitlyLinkedPendingDraftSeparateFromHistory() async throws {
+        let token = ownerID
+        let historical = StoreKitTransactionInfo(
+            transactionId: "historical-tx", signedTransactionInfo: "historical-jws",
+            appAccountToken: token, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let pending = StoreKitTransactionInfo(
+            transactionId: "pending-tx", signedTransactionInfo: "pending-jws",
+            appAccountToken: token, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let pendingDraft = SponsorshipPurchaseDraft(
+            festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
+            ownerId: token.uuidString, appAccountToken: token, transactionId: pending.transactionId
+        )
+        let defaults = UserDefaultsClientSpy()
+        try saveDrafts([pendingDraft], to: defaults)
+        let storeKit = StoreKitClientSpy(
+            transactions: [pending],
+            allTransactionHistory: [historical, pending]
+        )
+        let claimedLookup = PurchaseLookupResponse(
+            festivalId: "old-festival", editionId: "old-edition", name: "Old sponsor", isClaimed: true
+        )
+        let unclaimedLookup = PurchaseLookupResponse(
+            festivalId: nil, editionId: nil, name: nil, isClaimed: false
+        )
+        let fetcher = SponsorshipDataFetcherSpy(
+            claimResult: purchaseResult(plan: .gold),
+            lookupResult: unclaimedLookup,
+            lookupResultsBySignedTransactionInfo: [
+                "historical-jws": claimedLookup,
+                "pending-jws": unclaimedLookup
+            ]
+        )
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.restorePurchases(userRole: .advertiser(token.uuidString)) == .restored([
+            .alreadyClaimed(claimedLookup), .claimed(purchaseResult(plan: .gold))
+        ]))
+        #expect(await fetcher.calls() == [
+            .lookup("historical-jws"),
+            .lookup("pending-jws"),
+            .claim("new-festival", "pending-jws", "New sponsor")
+        ])
         #expect(await storeKit.finishedTransactionIDs == ["historical-tx", "pending-tx"])
         #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("指定した取引ID・祭典・掲載名だけを回復し、別祭典のdraftを保持する")
+    func recoversExplicitTransactionWithoutReassigningOtherDraft() async throws {
+        let token = ownerID
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "unclaimed-tx", signedTransactionInfo: "unclaimed-jws",
+            appAccountToken: token, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let unrelatedDraft = SponsorshipPurchaseDraft(
+            festivalId: "saved-festival", productId: .goldSingle, name: "Saved sponsor",
+            ownerId: token.uuidString, appAccountToken: token, transactionId: nil
+        )
+        let defaults = UserDefaultsClientSpy()
+        try saveDrafts([unrelatedDraft], to: defaults)
+        let storeKit = StoreKitClientSpy(transactions: [transaction])
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        let outcome = try await usecase.recoverPurchase(
+            transactionId: "unclaimed-tx",
+            festivalId: "confirmed-festival",
+            name: "Confirmed sponsor",
+            userRole: .advertiser(token.uuidString)
+        )
+
+        #expect(outcome == .completed(purchaseResult(plan: .gold)))
+        #expect(await fetcher.calls() == [
+            .lookup("unclaimed-jws"),
+            .claim("confirmed-festival", "unclaimed-jws", "Confirmed sponsor")
+        ])
+        #expect(await storeKit.purchases.isEmpty)
+        #expect(await storeKit.finishedTransactionIDs == ["unclaimed-tx"])
+        #expect(try loadDrafts(from: defaults) == [unrelatedDraft])
+    }
+
+    @Test("明示回復はStoreKit履歴にある取引だけを扱い、別広告主のTokenを拒否する")
+    func explicitRecoveryRequiresStoreKitHistoryTransaction() async throws {
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "finished-tx", signedTransactionInfo: "finished-jws",
+            appAccountToken: ownerID, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let finishedStoreKit = StoreKitClientSpy(allTransactionHistory: [transaction])
+        let finishedFetcher = readyFetcher(resultPlan: .gold)
+        let finishedUsecase = makeUsecase(storeKit: finishedStoreKit, fetcher: finishedFetcher)
+        #expect(try await finishedUsecase.recoverPurchase(
+            transactionId: "finished-tx", festivalId: "festival", name: "Gold",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .completed(purchaseResult(plan: .gold)))
+        #expect(await finishedFetcher.calls() == [
+            .lookup("finished-jws"), .claim("festival", "finished-jws", "Gold")
+        ])
+        #expect(await finishedStoreKit.finishedTransactionIDs == ["finished-tx"])
+
+        let missingStoreKit = StoreKitClientSpy()
+        let missingFetcher = readyFetcher(resultPlan: .gold)
+        let missingUsecase = makeUsecase(storeKit: missingStoreKit, fetcher: missingFetcher)
+        #expect(try await missingUsecase.recoverPurchase(
+            transactionId: "missing-tx", festivalId: "festival", name: "Gold",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .recoveryRequired(transactionId: "missing-tx"))
+        #expect(await missingFetcher.calls().isEmpty)
+
+        let storeKit = StoreKitClientSpy(allTransactionHistory: [transaction])
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+        await #expect(throws: AppError.auth(.forbidden("この取引は現在の広告主のものではありません。"))) {
+            try await usecase.recoverPurchase(
+                transactionId: "finished-tx", festivalId: "festival", name: "Gold",
+                userRole: .advertiser("00000000-0000-0000-0000-000000000052")
+            )
+        }
+        #expect(await fetcher.calls().isEmpty)
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
     }
 
     @Test("同一商品・Tokenの複数祭典draftは復元取引へ推測で関連付けない")

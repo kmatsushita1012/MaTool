@@ -40,6 +40,7 @@ protocol SponsorshipUsecaseProtocol: Sendable {
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship]
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem]
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome
+    func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft]
 }
@@ -130,11 +131,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
                 let result = try await recover(transaction, draft: nil, userRole: userRole)
                 switch result {
                 case .requiresInput:
-                    var linkedDraft = existingDraft
-                    linkedDraft.transactionId = transaction.transactionId
-                    replaceDraft(linkedDraft, in: &drafts)
-                    try savePurchaseDrafts(drafts)
-                    return purchaseOutcome(for: try await recover(transaction, draft: linkedDraft, userRole: userRole))
+                    return purchaseOutcome(for: result)
                 case .claimed, .alreadyClaimed, .revoked, .ignored:
                     continue
                 case .failed:
@@ -191,20 +188,100 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         }
     }
 
+    func recoverPurchase(
+        transactionId: String,
+        festivalId: Festival.ID,
+        name: String,
+        userRole: UserRole
+    ) async throws -> SponsorshipPurchaseOutcome {
+        let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedName.isEmpty else {
+            throw AppError.validation(.badRequest("協賛名を入力してください。"))
+        }
+        guard let transaction = await storeKitClient.allTransactions().first(where: {
+            $0.transactionId == transactionId
+        }) else {
+            return .recoveryRequired(transactionId: transactionId)
+        }
+        guard let productId = SponsorshipProductID(rawValue: transaction.productId),
+              let token = transaction.appAccountToken else {
+            return .ignored
+        }
+
+        let (plan, _) = Self.productDetails(for: productId)
+        let ownerId: String?
+        switch (plan, userRole) {
+        case (.silver, .guest):
+            ownerId = nil
+        case (.silver, _):
+            throw AppError.auth(.forbidden("Silver購入はゲストとして開始してください。"))
+        case (.gold, .advertiser(let advertiserId)), (.platinum, .advertiser(let advertiserId)):
+            guard UUID(uuidString: advertiserId) == token else {
+                throw AppError.auth(.forbidden("この取引は現在の広告主のものではありません。"))
+            }
+            ownerId = advertiserId
+        default:
+            throw AppError.auth(.unauthorized("広告主としてログインしてください。"))
+        }
+
+        var drafts = await loadPurchaseDrafts()
+        let transactionDrafts = drafts.filter { $0.transactionId == transactionId }
+        guard transactionDrafts.count <= 1 else {
+            return .recoveryRequired(transactionId: transactionId)
+        }
+
+        if let draft = transactionDrafts.first {
+            guard draft.festivalId == festivalId,
+                  draft.productId == productId,
+                  draft.name == normalizedName,
+                  draft.ownerId == ownerId,
+                  draft.appAccountToken == token else {
+                return .recoveryRequired(transactionId: transactionId)
+            }
+            return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole))
+        }
+
+        let matchingDrafts = drafts.filter {
+            $0.transactionId == nil
+                && $0.festivalId == festivalId
+                && $0.productId == productId
+                && $0.name == normalizedName
+                && $0.ownerId == ownerId
+                && $0.appAccountToken == token
+        }
+        guard matchingDrafts.count <= 1 else {
+            return .recoveryRequired(transactionId: transactionId)
+        }
+
+        let draft: SponsorshipPurchaseDraft
+        if let pendingDraft = matchingDrafts.first,
+           let index = drafts.firstIndex(of: pendingDraft) {
+            var linkedDraft = pendingDraft
+            linkedDraft.transactionId = transactionId
+            drafts[index] = linkedDraft
+            draft = linkedDraft
+        } else {
+            draft = SponsorshipPurchaseDraft(
+                festivalId: festivalId,
+                productId: productId,
+                name: normalizedName,
+                ownerId: ownerId,
+                appAccountToken: token,
+                transactionId: transactionId
+            )
+            drafts.append(draft)
+        }
+        try savePurchaseDrafts(drafts)
+        return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole))
+    }
+
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
         guard try await storeKitClient.synchronizePurchases() else { return .cancelled }
         let transactions = await storeKitClient.allTransactions()
-        let unfinishedTransactionIDs = Set(
-            await storeKitClient.unfinishedTransactions().map(\.transactionId)
-        )
         var results: [SponsorshipTransactionRecoveryResult] = []
         for transaction in transactions {
             do {
-                results.append(try await recover(
-                    transaction,
-                    userRole: userRole,
-                    mayAssociatePendingDraft: unfinishedTransactionIDs.contains(transaction.transactionId)
-                ))
+                results.append(try await recover(transaction, userRole: userRole))
             } catch let error as AppError {
                 results.append(.failed(transactionId: transaction.transactionId, error: error))
             } catch {
@@ -245,45 +322,13 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
     private func recover(
         _ transaction: StoreKitTransactionInfo,
-        userRole: UserRole,
-        mayAssociatePendingDraft: Bool = false
+        userRole: UserRole
     ) async throws -> SponsorshipTransactionRecoveryResult {
         let drafts = await loadPurchaseDrafts()
         if let transactionDraft = drafts.first(where: { $0.transactionId == transaction.transactionId }) {
             return try await recover(transaction, draft: transactionDraft, userRole: userRole)
         }
-
-        // A historical transaction can share a product and account token with a newer pending draft.
-        // Only associate the draft after lookup confirms the unfinished transaction is still unclaimed.
-        let unassociatedResult = try await recover(transaction, draft: nil, userRole: userRole)
-        guard case .requiresInput = unassociatedResult, mayAssociatePendingDraft else {
-            return unassociatedResult
-        }
-        let matchingPendingDrafts = drafts.filter { draft in
-            guard draft.transactionId == nil,
-                  draft.productId.rawValue == transaction.productId,
-                  draft.appAccountToken == transaction.appAccountToken else { return false }
-            switch (draft.ownerId, userRole) {
-            case (nil, .guest):
-                return true
-            case let (.some(ownerId), .advertiser(currentOwnerId)):
-                return ownerId == currentOwnerId
-            default:
-                return false
-            }
-        }
-        // StoreKit only gives us product and account token here. If those identify drafts
-        // in more than one festival, associating this transaction would guess its owner.
-        guard matchingPendingDrafts.count == 1, let pendingDraft = matchingPendingDrafts.first else {
-            return unassociatedResult
-        }
-
-        var linkedDraft = pendingDraft
-        linkedDraft.transactionId = transaction.transactionId
-        var updatedDrafts = drafts
-        replaceDraft(linkedDraft, in: &updatedDrafts)
-        try savePurchaseDrafts(updatedDrafts)
-        return try await recover(transaction, draft: linkedDraft, userRole: userRole)
+        return try await recover(transaction, draft: nil, userRole: userRole)
     }
 
     private func purchaseOutcome(

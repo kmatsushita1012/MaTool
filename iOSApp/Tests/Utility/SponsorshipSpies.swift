@@ -135,6 +135,9 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome {
         throw SpyInvocationError.unexpected("purchase")
     }
+    func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome {
+        throw SpyInvocationError.unexpected("recoverPurchase")
+    }
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
         throw SpyInvocationError.unexpected("restorePurchases")
     }
