@@ -10,25 +10,34 @@ import SwiftUI
 
 struct RouteHistoryView: View {
     let history: [EditionRouteGroup]
-    let excludingRouteId: Route.ID?
     var isLoading = false
     let selected: (RouteEntry) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
-            ForEach(history, id: \.edition.id) { history in
-                Section("\(String(history.edition.year))年") {
-                    ForEach(history.entries.filter { $0.id != excludingRouteId }) { entry in
-                        Button(entry.period.shortText) {
-                            selected(entry)
+        return Group {
+            if shouldShowEmptyState {
+                ContentUnavailableView {
+                    Label("コピー元のルートがありません", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                } description: {
+                    Text("コピーできる過去のルートがありません。")
+                }
+            } else {
+                Form {
+                    ForEach(history, id: \.edition.id) { group in
+                        Section("\(String(group.edition.year))年") {
+                            ForEach(group.entries) { entry in
+                                Button(entry.period.shortText) {
+                                    selected(entry)
+                                }
+                                .disabled(isLoading)
+                            }
                         }
-                        .disabled(isLoading)
                     }
+                    .foregroundStyle(.primary)
                 }
             }
-            .foregroundStyle(.primary)
         }
         .navigationTitle("コピー元のルートを選択")
         .navigationBarTitleDisplayMode(.inline)
@@ -38,4 +47,6 @@ struct RouteHistoryView: View {
             }
         }
     }
+
+    var shouldShowEmptyState: Bool { history.isEmpty && !isLoading }
 }

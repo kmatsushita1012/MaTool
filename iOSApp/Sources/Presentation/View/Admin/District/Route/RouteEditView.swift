@@ -70,7 +70,6 @@ struct RouteEditView: View {
             NavigationStack {
                 RouteHistoryView(
                     history: entries,
-                    excludingRouteId: store.route.id,
                     isLoading: store.isSourceLoading
                 ) {
                     store.send(.sourceSelected($0))

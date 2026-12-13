@@ -63,6 +63,41 @@ struct DistrictDashboardFeatureTests {
         #expect(!state.isLoading)
     }
 
+    @Test("有効Editionの日程が空の場合だけ日程なしと判定する")
+    func activeEditionWithoutPeriodsIsUnavailable() {
+        let appState = Shared<AppState?>(value: AppStateFixture.state(periods: []))
+        let state = DistrictDashboardFeature.State(
+            AppStateFixture.district(), appState: appState
+        )
+        #expect(state.hasActiveEditionWithoutPeriods)
+
+        appState.withLock { $0?.festivalState.periods = [AppStateFixture.period()] }
+        #expect(!state.hasActiveEditionWithoutPeriods)
+
+        appState.withLock {
+            $0?.festivalState.edition = Edition(id: "next-edition", festivalId: "festival", year: 2027)
+            $0?.festivalState.periods = []
+        }
+        #expect(state.hasActiveEditionWithoutPeriods)
+
+        appState.withLock { $0?.festivalState.edition = nil }
+        #expect(!state.hasActiveEditionWithoutPeriods)
+
+        let missingAppState = DistrictDashboardFeature.State(
+            AppStateFixture.district(), appState: Shared(value: nil)
+        )
+        #expect(!missingAppState.hasActiveEditionWithoutPeriods)
+    }
+
+    @Test("PeriodがあればRoute未作成でも日程なしと判定しない")
+    func periodWithoutRouteKeepsScheduleAvailable() {
+        let state = makeState()
+
+        #expect(!state.hasActiveEditionWithoutPeriods)
+        #expect(state.routes.count == 1)
+        #expect(state.routes[0].route == nil)
+    }
+
     @Test("エラー確認で警告だけを解除し、管理画面を閉じても地区データを保持する")
     @MainActor
     func alertAcknowledgementAndDismissKeepDistrictState() async {
