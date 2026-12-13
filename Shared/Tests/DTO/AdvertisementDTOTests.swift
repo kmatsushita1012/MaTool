@@ -25,7 +25,7 @@ struct AdvertisementDTOTests {
         #expect(object["purchaseAccountToken"] == nil)
     }
 
-    @Test("AdCandidate は配信対象のEditionを保持し、旧呼び出し元もdecodeできる")
+    @Test("AdCandidate は配信対象のEditionを必須で保持する")
     func adCandidateRoundTripsEdition() throws {
         let candidate = AdCandidate(
             storeId: "store-1",
@@ -40,20 +40,12 @@ struct AdvertisementDTOTests {
 
         let data = try JSONEncoder().encode(candidate)
         #expect(try JSONDecoder().decode(AdCandidate.self, from: data) == candidate)
-        #expect(AdCandidate(
-            storeId: "store-1",
-            festivalId: "festival-1",
-            placement: .banner,
-            imagePath: "image",
-            updatedAt: .now,
-            impressionId: "impression-1",
-            impressionToken: "token"
-        ).editionId == nil)
-
         var legacyObject = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         legacyObject.removeValue(forKey: "editionId")
         let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
-        #expect(try JSONDecoder().decode(AdCandidate.self, from: legacyData).editionId == nil)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(AdCandidate.self, from: legacyData)
+        }
     }
 
     @Test("広告とImpressionの報告DTOをCodableで往復できる")

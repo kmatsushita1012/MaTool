@@ -12,6 +12,7 @@ struct ImpressionTokenTests {
             impressionId: "impression-1",
             storeId: "store-1",
             festivalId: "festival-1",
+            editionId: "edition-1",
             placement: .banner,
             expiresAt: now.addingTimeInterval(120)
         )
@@ -23,8 +24,10 @@ struct ImpressionTokenTests {
         // unused padding bits, so changing it is not necessarily a tamper.
         let parts = signed.split(separator: ".")
         let signature = String(parts[1])
-        let tampered = String(parts[0]) + "."
-            + (signature.first == "a" ? "b" : "a") + String(signature.dropFirst())
+        var tampered = String(parts[0])
+        tampered.append(".")
+        tampered.append(signature.first == "a" ? "b" : "a")
+        tampered.append(contentsOf: signature.dropFirst())
         #expect(throws: Error.self) { try token.verify(tampered, now: now) }
         #expect(throws: Error.self) { try token.verify(signed, now: payload.expiresAt) }
         #expect(throws: Error.self) { try token.verify(signed + ".extra", now: now) }
@@ -38,6 +41,7 @@ struct ImpressionTokenTests {
             impressionId: "impression-1",
             storeId: "store-1",
             festivalId: "festival-1",
+            editionId: "edition-1",
             placement: .banner,
             expiresAt: .now.addingTimeInterval(120)
         )

@@ -71,6 +71,7 @@ Backend/Sources/Usecase/SponsorshipUsecase.swift
 Backend/Sources/Usecase/RouteUsecase.swift
 Backend/Sources/Usecase/SceneUsecase.swift
 Backend/Sources/Usecase/StoreUsecase.swift
+Backend/Sources/Usecase/Utils/AdvertisementRandomIndex.swift
 Backend/Sources/Usecase/Utils/ImageObjectKey.swift
 Backend/Sources/Usecase/Utils/ImagePathFinalizer.swift
 Backend/Sources/Usecase/Utils/ImpressionToken.swift

@@ -342,22 +342,88 @@ struct StoreUsecaseTest {
         #expect(await repository.snapshot() == original)
     }
 
-    @Test("公開店舗は一時停止中でも存在を返し、画像だけを非公開とする")
-    func publicStoresRedactImagesWhilePaused() async throws {
-        let paused = Store(
+    @Test("有効Platinumの一時停止店舗は公開対象のまま広告画像だけを非公開とする")
+    func publicPlatinumStoresRedactImagesWhilePaused() async throws {
+        let pausedPlatinumStore = Store(
             id: "store-1", festivalId: "festival-1", ownerId: "owner-1",
             purchaseAccountToken: UUID(), name: "Cafe", businessHours: "",
             bannerImagePath: "banner.jpg", ownerPaused: true
         )
         let result = try await withDependencies {
-            $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: paused)
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: pausedPlatinumStore)
+            $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { _ in
+                ActiveEdition(festivalId: pausedPlatinumStore.festivalId, editionId: "edition-1")
+            })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { _ in
+                Edition(id: "edition-1", festivalId: pausedPlatinumStore.festivalId, year: 2026)
+            })
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [Sponsorship(
+                id: "sponsor-1", editionId: "edition-1", ownerId: pausedPlatinumStore.ownerId,
+                name: "Sponsor", plan: .platinum, grantedAt: .now
+            )])
         } operation: {
-            try await StoreUsecase().publicStores(in: paused.festivalId)
+            try await StoreUsecase().publicStores(in: pausedPlatinumStore.festivalId)
         }
 
         #expect(result.count == 1)
-        #expect(result.first?.id == paused.id)
+        #expect(result.first?.id == pausedPlatinumStore.id)
         #expect(result.first?.bannerImagePath == nil)
+    }
+
+    @Test("公開は当年度のGold・Platinum資格と同一祭典の所有店舗に限る")
+    func publicStoresRequireCurrentSponsorshipAndFestivalOwnership() async throws {
+        let goldStore = Store(
+            id: "gold-store", festivalId: "festival-1", ownerId: "gold-owner",
+            purchaseAccountToken: UUID(), name: "Gold", businessHours: "",
+            bannerImagePath: "https://cdn.example/gold-banner.jpg",
+            interstitialImagePath: "https://cdn.example/gold-interstitial.jpg"
+        )
+        let platinumStore = Store(
+            id: "platinum-store", festivalId: "festival-1", ownerId: "platinum-owner",
+            purchaseAccountToken: UUID(), name: "Platinum", businessHours: "",
+            bannerImagePath: "https://cdn.example/platinum-banner.jpg"
+        )
+        let unqualifiedStore = Store(
+            id: "unqualified-store", festivalId: "festival-1", ownerId: "unqualified-owner",
+            purchaseAccountToken: UUID(), name: "Unqualified", businessHours: ""
+        )
+        let revokedStore = Store(
+            id: "revoked-store", festivalId: "festival-1", ownerId: "revoked-owner",
+            purchaseAccountToken: UUID(), name: "Revoked", businessHours: ""
+        )
+        let otherFestivalStore = Store(
+            id: "other-festival-store", festivalId: "festival-2", ownerId: "platinum-owner",
+            purchaseAccountToken: UUID(), name: "Other Festival", businessHours: "",
+            bannerImagePath: "https://cdn.example/other-festival-banner.jpg"
+        )
+        let active = ActiveEditionRepositorySpy(getHandler: { _ in
+            ActiveEdition(festivalId: "festival-1", editionId: "edition-1")
+        })
+        let edition = EditionRepositorySpy(getHandler: { _ in
+            Edition(id: "edition-1", festivalId: "festival-1", year: 2026)
+        })
+        let result = try await withDependencies {
+            $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [
+                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore
+            ])
+            $0[ActiveEditionRepositoryKey.self] = active
+            $0[EditionRepositoryKey.self] = edition
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
+                Sponsorship(id: "platinum", editionId: "edition-1", ownerId: "platinum-owner", name: "Platinum", plan: .platinum, grantedAt: .now),
+                Sponsorship(id: "silver", editionId: "edition-1", ownerId: "unqualified-owner", name: "Silver", plan: .silver, grantedAt: .now),
+                Sponsorship(id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum, grantedAt: .now, revokedAt: .now),
+                Sponsorship(id: "old", editionId: "edition-old", ownerId: "unqualified-owner", name: "Old", plan: .gold, grantedAt: .now)
+            ])
+        } operation: {
+            try await StoreUsecase().publicStores(in: "festival-1")
+        }
+
+        #expect(Set(result.map(\.id)) == ["gold-store", "platinum-store"])
+        #expect(!result.contains { $0.id == otherFestivalStore.id })
+        #expect(result.first(where: { $0.id == "gold-store" })?.bannerImagePath == nil)
+        #expect(result.first(where: { $0.id == "gold-store" })?.interstitialImagePath == nil)
+        #expect(result.first(where: { $0.id == "platinum-store" })?.bannerImagePath == platinumStore.bannerImagePath)
     }
 
     private func decodeStoreResponse(_ body: String) throws -> Store {

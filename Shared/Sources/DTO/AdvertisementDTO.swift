@@ -29,7 +29,7 @@ public struct PublicStore: DTO, Identifiable {
 public struct AdCandidate: DTO {
     public let storeId: Store.ID
     public let festivalId: Festival.ID
-    @NullEncodable public var editionId: Edition.ID?
+    public let editionId: Edition.ID
     public let placement: StoreAdPlacement
     public let imagePath: String
     public let updatedAt: Date
@@ -39,7 +39,7 @@ public struct AdCandidate: DTO {
     public init(
         storeId: String,
         festivalId: Festival.ID,
-        editionId: Edition.ID? = nil,
+        editionId: Edition.ID,
         placement: StoreAdPlacement,
         imagePath: String,
         updatedAt: Date,
