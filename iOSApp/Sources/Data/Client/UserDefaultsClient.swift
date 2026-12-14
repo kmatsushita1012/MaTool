@@ -29,6 +29,44 @@ struct UserDefaultsClient {
     public var setData: @Sendable (Data?, String) -> Void
     public var setDouble: @Sendable (Double?, String) -> Void
     public var setInteger: @Sendable (Int?, String) -> Void
+    private var operationGate: UserDefaultsOperationGate = .shared
+
+    func withExclusiveAccess<T: Sendable>(
+        _ operation: @escaping @Sendable () async throws -> T
+    ) async rethrows -> T {
+        try await operationGate.withExclusiveAccess(operation)
+    }
+}
+
+private actor UserDefaultsOperationGate {
+    static let shared = UserDefaultsOperationGate()
+
+    private var isOccupied = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func withExclusiveAccess<T: Sendable>(
+        _ operation: @escaping @Sendable () async throws -> T
+    ) async rethrows -> T {
+        await acquire()
+        defer { release() }
+        return try await operation()
+    }
+
+    private func acquire() async {
+        guard isOccupied else {
+            isOccupied = true
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        guard !waiters.isEmpty else {
+            isOccupied = false
+            return
+        }
+        waiters.removeFirst().resume()
+    }
 }
 
 // MARK: - UserDefaultsClient

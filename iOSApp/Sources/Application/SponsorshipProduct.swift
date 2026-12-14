@@ -1,11 +1,6 @@
 import Foundation
 import Shared
 
-enum SponsorshipPurchaseMode: String, Codable, Equatable, Sendable {
-    case single
-    case annual
-}
-
 struct SponsorshipProduct: Identifiable, Equatable, Sendable {
     let id: SponsorshipProductID
     let plan: SponsorshipPlan
@@ -28,14 +23,7 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
         storeProducts: [StoreKitSponsorshipProduct]
     ) throws -> SponsorshipProductCatalog {
         let productsByID = Dictionary(storeProducts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let definitions: [(SponsorshipProductID, SponsorshipPlan, SponsorshipPurchaseMode)] = [
-            (.silverSingle, .silver, .single),
-            (.silverAnnual, .silver, .annual),
-            (.goldSingle, .gold, .single),
-            (.goldAnnual, .gold, .annual),
-            (.platinumSingle, .platinum, .single),
-            (.platinumAnnual, .platinum, .annual)
-        ]
+        let definitions = SponsorshipProductID.allCases.map { ($0, $0.plan, $0.purchaseMode) }
 
         let products = try definitions.map { productID, plan, mode -> SponsorshipProduct in
             let storeProductID = productID.rawValue

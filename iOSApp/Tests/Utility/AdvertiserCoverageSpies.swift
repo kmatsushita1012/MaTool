@@ -227,7 +227,7 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
     private let productList: [StoreCreditProduct]
     private let sponsorshipProductList: [StoreKitSponsorshipProduct]
     private let purchaseOutcome: StoreKitPurchaseOutcome
-    private let purchaseOutcomeProvider: (@Sendable (String, UUID) -> StoreKitPurchaseOutcome)?
+    private let purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)?
     private let shouldSynchronize: Bool
     private var transactions: [StoreKitTransactionInfo]
     private let allTransactionHistory: [StoreKitTransactionInfo]?
@@ -239,7 +239,7 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
         products: [StoreCreditProduct] = [],
         sponsorshipProducts: [StoreKitSponsorshipProduct] = [],
         purchaseOutcome: StoreKitPurchaseOutcome = .cancelled,
-        purchaseOutcomeProvider: (@Sendable (String, UUID) -> StoreKitPurchaseOutcome)? = nil,
+        purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)? = nil,
         shouldSynchronize: Bool = true,
         transactions: [StoreKitTransactionInfo] = [],
         allTransactionHistory: [StoreKitTransactionInfo]? = nil
@@ -258,7 +258,12 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
 
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome {
         purchases.append((productId, appAccountToken))
-        let outcome = purchaseOutcomeProvider?(productId, appAccountToken) ?? purchaseOutcome
+        let outcome: StoreKitPurchaseOutcome
+        if let purchaseOutcomeProvider {
+            outcome = await purchaseOutcomeProvider(productId, appAccountToken)
+        } else {
+            outcome = purchaseOutcome
+        }
         if case .purchased(let transaction) = outcome,
            !transactions.contains(where: { $0.transactionId == transaction.transactionId }) {
             transactions.append(transaction)

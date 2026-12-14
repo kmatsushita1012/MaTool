@@ -5,6 +5,156 @@ import Testing
 @testable import iOSApp
 
 struct SponsorshipUsecaseTests {
+    @Test("並行購入を直列化し、同一Token・商品を二重購入せず他商品のdraftも保持する")
+    func serializesConcurrentPurchasesAndPreservesDrafts() async throws {
+        let gate = FirstCallGate()
+        let availability = SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0)
+        let fetcher = SponsorshipDataFetcherSpy(
+            availability: availability,
+            advertiserSponsorships: [],
+            availabilityProvider: { _ in
+                await gate.pauseFirstCall()
+                return availability
+            }
+        )
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let defaults = UserDefaultsClientSpy()
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+        let secondUsecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+        let taskStarts = TaskStartCounter()
+
+        let first = Task {
+            try await usecase.purchase(
+                festivalId: "festival-a", productId: .goldSingle, name: "Sponsor A",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        await gate.waitUntilPaused()
+
+        let duplicate = Task {
+            await taskStarts.signal()
+            return try await secondUsecase.purchase(
+                festivalId: "festival-b", productId: .goldSingle, name: "Sponsor B",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        let otherProduct = Task {
+            await taskStarts.signal()
+            return try await usecase.purchase(
+                festivalId: "festival-c", productId: .goldAnnual, name: "Annual sponsor",
+                userRole: .advertiser(ownerID.uuidString)
+            )
+        }
+        await taskStarts.waitFor(2)
+        await Task.yield()
+        #expect(await fetcher.calls().filter {
+            if case .availability = $0 { true } else { false }
+        }.count == 1)
+
+        await gate.release()
+        let firstOutcome = try await first.value
+        let duplicateOutcome = try await duplicate.value
+        let otherProductOutcome = try await otherProduct.value
+
+        #expect(firstOutcome == .pending)
+        #expect(duplicateOutcome == .recoveryRequired(transactionId: nil))
+        #expect(otherProductOutcome == .pending)
+        let purchases = await storeKit.purchases
+        #expect(purchases.filter { $0.0 == SponsorshipProductID.goldSingle.rawValue }.count == 1)
+        #expect(purchases.filter { $0.0 == SponsorshipProductID.goldAnnual.rawValue }.count == 1)
+        let drafts = try loadDrafts(from: defaults)
+        #expect(drafts.count == 2)
+        #expect(Set(drafts.map(\.productId)) == [.goldSingle, .goldAnnual])
+        #expect(Set(drafts.map(\.festivalId)) == ["festival-a", "festival-c"])
+    }
+
+    @Test("取引回復成功後はdraftが解消され、次回購入を開始できる")
+    func successfulRecoveryAllowsNextPurchase() async throws {
+        let token = ownerID
+        let pending = StoreKitTransactionInfo(
+            transactionId: "pending-tx", signedTransactionInfo: "pending-jws",
+            appAccountToken: token, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let draft = SponsorshipPurchaseDraft(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            ownerId: token.uuidString, appAccountToken: token, transactionId: nil
+        )
+        let defaults = UserDefaultsClientSpy()
+        try saveDrafts([draft], to: defaults)
+        let storeKit = StoreKitClientSpy(
+            transactions: [pending], allTransactionHistory: [pending]
+        )
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.recoverPurchase(
+            transactionId: "pending-tx", festivalId: "festival", name: "Sponsor",
+            userRole: .advertiser(token.uuidString)
+        ) == .completed(purchaseResult(plan: .gold)))
+        #expect(try loadDrafts(from: defaults).isEmpty)
+
+        #expect(try await usecase.purchase(
+            festivalId: "next-festival", productId: .goldSingle, name: "Next sponsor",
+            userRole: .advertiser(token.uuidString)
+        ) == .cancelled)
+        #expect(await storeKit.purchases.count == 1)
+        #expect(try loadDrafts(from: defaults).isEmpty)
+    }
+
+    @Test("承認されなかったpending draftを明示解消し、購入を再試行できる")
+    func resolvesUnapprovedPendingDraftBeforeRetryingPurchase() async throws {
+        let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
+        let fetcher = readyFetcher(resultPlan: .gold)
+        let defaults = UserDefaultsClientSpy()
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .pending)
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .recoveryRequired(transactionId: nil))
+        #expect(await storeKit.purchases.count == 1)
+
+        #expect(try await usecase.resolveUnlinkedPurchaseDraft(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .discarded)
+        #expect(try loadDrafts(from: defaults).isEmpty)
+        #expect(try await usecase.purchase(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .pending)
+        #expect(await storeKit.purchases.count == 2)
+        #expect(try loadDrafts(from: defaults).count == 1)
+    }
+
+    @Test("未完了取引がある未紐付けdraftは明示解消で削除せず回復を優先する")
+    func unlinkedDraftResolutionPrioritizesUnfinishedTransactions() async throws {
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "unfinished-tx", signedTransactionInfo: "unfinished-jws",
+            appAccountToken: ownerID, productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let draft = SponsorshipPurchaseDraft(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            ownerId: ownerID.uuidString, appAccountToken: ownerID, transactionId: nil
+        )
+        let defaults = UserDefaultsClientSpy()
+        try saveDrafts([draft], to: defaults)
+        let storeKit = StoreKitClientSpy(transactions: [transaction])
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .gold), defaults: defaults)
+
+        #expect(try await usecase.resolveUnlinkedPurchaseDraft(
+            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
+            userRole: .advertiser(ownerID.uuidString)
+        ) == .unfinishedTransactions(["unfinished-tx"]))
+        #expect(try loadDrafts(from: defaults) == [draft])
+        #expect(await storeKit.finishedTransactionIDs.isEmpty)
+        #expect(await storeKit.purchases.isEmpty)
+    }
+
     @Test("共通商品カタログと公開・広告主一覧取得を既存Usecase契約で提供する")
     func loadsCommonSponsorshipDataContracts() async throws {
         let storeProducts = SponsorshipProductID.allCases.map { productID in
@@ -831,4 +981,45 @@ private func loadDrafts(from defaults: UserDefaultsClientSpy) throws -> [Sponsor
 
 private func saveDrafts(_ drafts: [SponsorshipPurchaseDraft], to defaults: UserDefaultsClientSpy) throws {
     defaults.client.setData(try JSONEncoder().encode(drafts), "sponsorshipPurchaseDrafts")
+}
+
+private actor FirstCallGate {
+    private var hasPaused = false
+    private var startContinuation: CheckedContinuation<Void, Never>?
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+
+    func pauseFirstCall() async {
+        guard !hasPaused else { return }
+        hasPaused = true
+        startContinuation?.resume()
+        startContinuation = nil
+        await withCheckedContinuation { releaseContinuation = $0 }
+    }
+
+    func waitUntilPaused() async {
+        guard !hasPaused else { return }
+        await withCheckedContinuation { startContinuation = $0 }
+    }
+
+    func release() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+}
+
+private actor TaskStartCounter {
+    private var count = 0
+    private var waiters: [(Int, CheckedContinuation<Void, Never>)] = []
+
+    func signal() {
+        count += 1
+        let ready = waiters.filter { $0.0 <= count }
+        waiters.removeAll { $0.0 <= count }
+        ready.forEach { $0.1.resume() }
+    }
+
+    func waitFor(_ target: Int) async {
+        guard count < target else { return }
+        await withCheckedContinuation { waiters.append((target, $0)) }
+    }
 }

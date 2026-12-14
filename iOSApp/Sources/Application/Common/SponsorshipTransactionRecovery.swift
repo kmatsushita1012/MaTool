@@ -17,90 +17,60 @@ func recoverSponsorshipTransaction(
     storeKitClient: any StoreKitClientProtocol,
     dataFetcher: any SponsorshipDataFetcherProtocol
 ) async throws -> SponsorshipTransactionRecoveryResult {
-    guard let sponsorshipProductID = SponsorshipProductID(rawValue: transaction.productId),
-          isOwned(
-              transaction: transaction,
-              sponsorshipProductID: sponsorshipProductID,
-              draft: draft,
-              userRole: userRole
-          ) else {
+    let initialAction = selectSponsorshipRecoveryAction(
+        productID: transaction.productId,
+        transactionId: transaction.transactionId,
+        transactionToken: transaction.appAccountToken,
+        isRevoked: transaction.revocationDate != nil,
+        draft: draft,
+        userRole: userRole,
+        lookup: nil
+    )
+    switch initialAction {
+    case .ignored:
+        return .ignored
+    case .revoked:
+        return .revoked(transactionId: transaction.transactionId)
+    case .lookup:
+        break
+    case .alreadyClaimed, .missingKnownName, .requiresInput, .claim:
         return .ignored
     }
-    if transaction.revocationDate != nil {
-        return .revoked(transactionId: transaction.transactionId)
+    guard let sponsorshipProductID = SponsorshipProductID(rawValue: transaction.productId) else {
+        return .ignored
     }
 
     let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
-    if lookup.isClaimed {
+    let action = selectSponsorshipRecoveryAction(
+        productID: transaction.productId,
+        transactionId: transaction.transactionId,
+        transactionToken: transaction.appAccountToken,
+        isRevoked: transaction.revocationDate != nil,
+        draft: draft,
+        userRole: userRole,
+        lookup: lookup
+    )
+    switch action {
+    case .ignored:
+        return .ignored
+    case .revoked:
+        return .revoked(transactionId: transaction.transactionId)
+    case .lookup:
+        return .ignored
+    case .alreadyClaimed:
         await storeKitClient.finish(transactionId: transaction.transactionId)
         return .alreadyClaimed(lookup)
-    }
-
-    let festivalId: Festival.ID
-    let name: String
-    if let knownFestivalId = lookup.festivalId {
-        guard let knownName = lookup.name, !knownName.isEmpty else {
-            throw AppError.validation(.badRequest("既知の協賛系列に掲載名がありません。"))
-        }
-        festivalId = knownFestivalId
-        name = knownName
-    } else if let draft {
-        festivalId = draft.festivalId
-        name = draft.name
-    } else {
+    case .missingKnownName:
+        throw AppError.validation(.badRequest("既知の協賛系列に掲載名がありません。"))
+    case .requiresInput:
         return .requiresInput(transactionId: transaction.transactionId, productId: sponsorshipProductID)
+    case .claim(let festivalId, let name):
+        let result = try await dataFetcher.claim(
+            festivalId: festivalId,
+            signedTransactionInfo: transaction.signedTransactionInfo,
+            name: name
+        )
+        await storeKitClient.finish(transactionId: transaction.transactionId)
+        return .claimed(result)
     }
-
-    let result = try await dataFetcher.claim(
-        festivalId: festivalId,
-        signedTransactionInfo: transaction.signedTransactionInfo,
-        name: name
-    )
-    await storeKitClient.finish(transactionId: transaction.transactionId)
-    return .claimed(result)
-}
-
-private func isOwned(
-    transaction: StoreKitTransactionInfo,
-    sponsorshipProductID: SponsorshipProductID,
-    draft: SponsorshipPurchaseDraft?,
-    userRole: UserRole
-) -> Bool {
-    if let draft {
-        guard draft.productId == sponsorshipProductID,
-              draft.appAccountToken == transaction.appAccountToken,
-              draft.transactionId == nil || draft.transactionId == transaction.transactionId else {
-            return false
-        }
-        switch (draft.ownerId, userRole) {
-        case (nil, .guest):
-            return isSilverProduct(sponsorshipProductID)
-        case let (.some(ownerId), .advertiser(currentOwnerId)):
-            return ownerId == currentOwnerId
-                && UUID(uuidString: ownerId) == transaction.appAccountToken
-                && isAdvertiserProduct(sponsorshipProductID)
-        default:
-            return false
-        }
-    }
-
-    if case .advertiser(let ownerId) = userRole {
-        return UUID(uuidString: ownerId) == transaction.appAccountToken
-            && isAdvertiserProduct(sponsorshipProductID)
-    }
-    if case .guest = userRole {
-        return isSilverProduct(sponsorshipProductID)
-    }
-    return false
-}
-
-private func isSilverProduct(_ productID: SponsorshipProductID) -> Bool {
-    productID == .silverSingle || productID == .silverAnnual
-}
-
-private func isAdvertiserProduct(_ productID: SponsorshipProductID) -> Bool {
-    productID == .goldSingle
-        || productID == .goldAnnual
-        || productID == .platinumSingle
-        || productID == .platinumAnnual
 }

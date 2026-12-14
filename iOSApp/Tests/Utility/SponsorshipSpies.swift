@@ -23,6 +23,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
     private let entitlement: SponsorshipEntitlementResponse?
     private let failure: AppError?
     private let availabilityFailure: AppError?
+    private let availabilityProvider: (@Sendable (Festival.ID) async throws -> SponsorshipAvailabilityResponse)?
     private let advertiserSponsorshipsFailure: AppError?
     private let claimFailure: AppError?
     private let lookupFailure: AppError?
@@ -40,6 +41,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
         entitlement: SponsorshipEntitlementResponse? = nil,
         failure: AppError? = nil,
         availabilityFailure: AppError? = nil,
+        availabilityProvider: (@Sendable (Festival.ID) async throws -> SponsorshipAvailabilityResponse)? = nil,
         advertiserSponsorshipsFailure: AppError? = nil,
         claimFailure: AppError? = nil,
         lookupFailure: AppError? = nil,
@@ -55,6 +57,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
         self.entitlement = entitlement
         self.failure = failure
         self.availabilityFailure = availabilityFailure
+        self.availabilityProvider = availabilityProvider
         self.advertiserSponsorshipsFailure = advertiserSponsorshipsFailure
         self.claimFailure = claimFailure
         self.lookupFailure = lookupFailure
@@ -73,6 +76,7 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
     func fetchAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse {
         recorded.append(.availability(festivalId))
         if let failure = availabilityFailure ?? failure { throw failure }
+        if let availabilityProvider { return try await availabilityProvider(festivalId) }
         guard let availability else { throw SpyInvocationError.unexpected("availability") }
         return availability
     }
@@ -137,6 +141,14 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     }
     func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome {
         throw SpyInvocationError.unexpected("recoverPurchase")
+    }
+    func resolveUnlinkedPurchaseDraft(
+        festivalId: Festival.ID,
+        productId: SponsorshipProductID,
+        name: String,
+        userRole: UserRole
+    ) async throws -> SponsorshipPurchaseDraftResolutionOutcome {
+        throw SpyInvocationError.unexpected("resolveUnlinkedPurchaseDraft")
     }
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
         throw SpyInvocationError.unexpected("restorePurchases")

@@ -61,6 +61,19 @@ struct UserDefaultsClientTests {
         await client.remove(k2)
     }
 
+    @Test("排他アクセスはキャンセル例外後に解放される")
+    func releasesExclusiveAccessAfterCancellationError() async throws {
+        let client = UserDefaultsClient.liveValue
+
+        await #expect(throws: CancellationError.self) {
+            try await client.withExclusiveAccess {
+                throw CancellationError()
+            }
+        }
+
+        #expect(try await client.withExclusiveAccess { true })
+    }
+
     @Test("UserDefaultsManagerは専用Suiteへ各選択項目と許可フラグを保存する")
     func managerPersistsAllSelectionsInAnIsolatedSuite() {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
