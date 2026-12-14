@@ -61,3 +61,6 @@ xcrun simctl bootstatus "${SIM_UDID}" -b && \
 xcrun simctl install "${SIM_UDID}" /private/tmp/MaToolDDRun/Build/Products/Debug-iphonesimulator/MaTool.app && \
 xcrun simctl launch "${SIM_UDID}" StudioMK.FesTracking
 '''
+
+[permissions.project.filesystem.":workspace_roots"]
+"**/.env" = "deny"
