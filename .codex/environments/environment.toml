@@ -19,6 +19,9 @@ copy_file() {
   fi
 }
 
+copy_file "$CODEX_SOURCE_TREE_PATH/.env" \
+          "$CODEX_WORKTREE_PATH/.env"
+
 copy_file "$CODEX_SOURCE_TREE_PATH/iOSApp/Config/Debug.xcconfig" \
           "$CODEX_WORKTREE_PATH/iOSApp/Config/Debug.xcconfig"
 
