@@ -1,58 +1,10 @@
-//
-//  UserDefaultsClient.swift
-//  MaTool
-//
-//  Created by 松下和也 on 2025/03/02.
-//
-
 import Foundation
 import Dependencies
 
-// MARK: - Dependencies
-extension DependencyValues {
-    var userDefaultsClient: UserDefaultsClient {
-    get { self[UserDefaultsClient.self] }
-    set { self[UserDefaultsClient.self] = newValue }
-  }
-}
-
-// MARK: - UserDefaultsClient(Protocol)
-struct UserDefaultsClient {
-    public var string: @Sendable (String) -> String?
-    public var bool: @Sendable (String) -> Bool
-    public var data: @Sendable (String) -> Data?
-    public var double: @Sendable (String) -> Double
-    public var integer: @Sendable (String) -> Int
-    public var remove: @Sendable (String) async -> Void
-    public var setString: @Sendable (String?, String) -> Void
-    public var setBool: @Sendable (Bool?, String) -> Void
-    public var setData: @Sendable (Data?, String) -> Void
-    public var setDouble: @Sendable (Double?, String) -> Void
-    public var setInteger: @Sendable (Int?, String) -> Void
-}
-
-// MARK: - UserDefaultsClient
-extension UserDefaultsClient: DependencyKey {
-  public static let liveValue: Self = {
-    let defaults = { UserDefaults(suiteName: "matool")! }
-    return Self(
-        string: { defaults().string(forKey: $0) },
-        bool: { defaults().bool(forKey: $0) },
-        data: { defaults().data(forKey: $0) },
-        double: { defaults().double(forKey: $0) },
-        integer: { defaults().integer(forKey: $0) },
-        remove: { defaults().removeObject(forKey: $0) },
-        setString: { defaults().set($0, forKey: $1) },
-        setBool: { defaults().set($0, forKey: $1) },
-        setData: { defaults().set($0, forKey: $1) },
-        setDouble: { defaults().set($0, forKey: $1) },
-        setInteger: { defaults().set($0, forKey: $1) }
-    )
-  }()
-}
-
 struct UserDefaltsManager: Sendable {
     enum Key: String {
+        case sponsorshipPurchaseDrafts = "sponsorshipPurchaseDrafts"
+        case lastMainScreen = "lastMainScreen"
         case defaultFestivalId = "region"
         case defaultDistrictId = "district"
         case hasRequestedAlwaysLocationPermission = "hasRequestedAlwaysLocationPermission"
@@ -69,6 +21,10 @@ struct UserDefaltsManager: Sendable {
 }
 
 protocol UserDefalutsManagerProtocol: Sendable {
+    var lastMainScreen: String? { get }
+    func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft]
+    func saveLastMainScreen(_ value: String?)
+    func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws
     var defaultFestivalId: String? { get }
     var defaultDistrictId: String? { get }
     var hasRequestedAlwaysLocationPermission: Bool { get }
@@ -86,6 +42,15 @@ protocol UserDefalutsManagerProtocol: Sendable {
 }
 
 extension UserDefaltsManager: UserDefalutsManagerProtocol {
+    var lastMainScreen: String? { defaults.string(forKey: Key.lastMainScreen.rawValue) }
+    func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] {
+        guard let data = defaults.data(forKey: Key.sponsorshipPurchaseDrafts.rawValue) else { return [] }
+        return try JSONDecoder().decode([SponsorshipPurchaseDraft].self, from: data)
+    }
+    func saveLastMainScreen(_ value: String?) { defaults.set(value, forKey: Key.lastMainScreen.rawValue) }
+    func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {
+        defaults.set(try JSONEncoder().encode(value), forKey: Key.sponsorshipPurchaseDrafts.rawValue)
+    }
     var defaultFestivalId: String? {
         defaults.string(forKey: Key.defaultFestivalId.rawValue)
     }

@@ -74,6 +74,7 @@ struct RootFeatureTests {
         let fixture = RootFeatureFixture()
         let appState = Shared<AppState?>(value: fixture.appState)
         let advertiser = UserRole.advertiser("owner")
+        let sponsorship = SponsorshipUsecaseSpy()
         var settings = withDependencies {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
@@ -90,7 +91,10 @@ struct RootFeatureTests {
         initial.destination = .settings(settings)
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[SponsorshipUsecaseKey.self] = sponsorship
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.settings(.destination(.presented(

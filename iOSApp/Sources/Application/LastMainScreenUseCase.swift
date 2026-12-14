@@ -12,16 +12,14 @@ protocol LastMainScreenUseCaseProtocol: Sendable {
 }
 
 struct LastMainScreenUseCase: LastMainScreenUseCaseProtocol {
-    private static let key = "lastMainScreen"
-
-    @Dependency(\.userDefaultsClient) private var userDefaults
+    @Dependency(UserDefaltsManagerKey.self) private var userDefaults
 
     func load() -> LastMainScreen? {
-        userDefaults.string(Self.key).flatMap(LastMainScreen.init(rawValue:))
+        userDefaults.lastMainScreen.flatMap(LastMainScreen.init(rawValue:))
     }
 
     func save(_ screen: LastMainScreen?) {
-        userDefaults.setString(screen?.rawValue, Self.key)
+        userDefaults.saveLastMainScreen(screen?.rawValue)
     }
 }
 

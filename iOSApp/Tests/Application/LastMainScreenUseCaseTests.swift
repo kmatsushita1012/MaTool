@@ -7,23 +7,11 @@ struct LastMainScreenUseCaseTests {
     @Test("前回の主要画面を保存して読み込める")
     func savesAndLoadsMainScreen() {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        let client = UserDefaultsClient(
-            string: { defaults.string(forKey: $0) },
-            bool: { defaults.bool(forKey: $0) },
-            data: { defaults.data(forKey: $0) },
-            double: { defaults.double(forKey: $0) },
-            integer: { defaults.integer(forKey: $0) },
-            remove: { defaults.removeObject(forKey: $0) },
-            setString: { defaults.set($0, forKey: $1) },
-            setBool: { defaults.set($0, forKey: $1) },
-            setData: { defaults.set($0, forKey: $1) },
-            setDouble: { defaults.set($0, forKey: $1) },
-            setInteger: { defaults.set($0, forKey: $1) }
-        )
+        let manager = UserDefaltsManager(defaults: defaults)
 
         withDependencies {
             $0.installTestSpies()
-            $0.userDefaultsClient = client
+            $0[UserDefaltsManagerKey.self] = manager
         } operation: {
             let useCase = LastMainScreenUseCase()
 
@@ -42,23 +30,11 @@ struct LastMainScreenUseCaseTests {
     func ignoresUnknownStoredValue() {
         let defaults = UserDefaults(suiteName: UUID().uuidString)!
         defaults.set("unknown", forKey: "lastMainScreen")
-        let client = UserDefaultsClient(
-            string: { defaults.string(forKey: $0) },
-            bool: { defaults.bool(forKey: $0) },
-            data: { defaults.data(forKey: $0) },
-            double: { defaults.double(forKey: $0) },
-            integer: { defaults.integer(forKey: $0) },
-            remove: { defaults.removeObject(forKey: $0) },
-            setString: { defaults.set($0, forKey: $1) },
-            setBool: { defaults.set($0, forKey: $1) },
-            setData: { defaults.set($0, forKey: $1) },
-            setDouble: { defaults.set($0, forKey: $1) },
-            setInteger: { defaults.set($0, forKey: $1) }
-        )
+        let manager = UserDefaltsManager(defaults: defaults)
 
         withDependencies {
             $0.installTestSpies()
-            $0.userDefaultsClient = client
+            $0[UserDefaltsManagerKey.self] = manager
         } operation: {
             #expect(LastMainScreenUseCase().load() == nil)
         }

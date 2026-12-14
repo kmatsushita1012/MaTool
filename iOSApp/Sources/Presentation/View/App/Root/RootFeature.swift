@@ -37,6 +37,7 @@ struct RootFeature {
         @Shared fileprivate var appState: AppState?
         @Shared var launchState: LaunchState
         @Shared var storeCreditCatalog: StoreCreditProductCatalog
+        @Shared var sponsorshipProductCatalog: SponsorshipProductCatalog
         var status: StatusCheckResult?
         var didLaunch = false
         var map: PublicMapFeature.State?
@@ -73,12 +74,14 @@ struct RootFeature {
             self._appState = Shared(value: nil)
             self._launchState = Shared(value: .loading)
             self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         init(appState: Shared<AppState?>) {
             self._appState = appState
             self._launchState = Shared(value: .loading)
             self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         func makeMapState(userRole: UserRole, currentRouteId: Route.ID? = nil) -> PublicMapFeature.State? {
@@ -109,6 +112,7 @@ struct RootFeature {
         case launch
         case launchFinished(LaunchState, StatusCheckResult?)
         case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
+        case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
         case statusDismissed
         case map(PublicMapFeature.Action)
         case onboarding(OnboardingFeature.Action)
@@ -130,6 +134,7 @@ struct RootFeature {
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
     @Dependency(\.imageCacheClient) private var imageCacheClient
     @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
+    @Dependency(\.sponsorshipUsecase) private var sponsorshipUsecase
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -159,7 +164,19 @@ struct RootFeature {
                         try await storeCreditUsecase.loadProducts()
                     }
                 }
-                return .merge(launchEffect, productEffect)
+                let sponsorshipProductEffect: Effect<Action>
+                if state.sponsorshipProductCatalog.hasAttemptedLoad {
+                    sponsorshipProductEffect = .none
+                } else {
+                    state.$sponsorshipProductCatalog.withLock {
+                        $0.hasAttemptedLoad = true
+                        $0.isLoading = true
+                    }
+                    sponsorshipProductEffect = .task(Action.sponsorshipProductsReceived) {
+                        try await sponsorshipUsecase.loadProducts()
+                    }
+                }
+                return .merge(launchEffect, productEffect, sponsorshipProductEffect)
 
             case .storeCreditProductsReceived(.success(let products)):
                 state.$storeCreditCatalog.withLock {
@@ -171,6 +188,21 @@ struct RootFeature {
 
             case .storeCreditProductsReceived(.failure(let error)):
                 state.$storeCreditCatalog.withLock {
+                    $0.errorMessage = error.message
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipProductsReceived(.success(let products)):
+                state.$sponsorshipProductCatalog.withLock {
+                    $0.products = products
+                    $0.errorMessage = nil
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipProductsReceived(.failure(let error)):
+                state.$sponsorshipProductCatalog.withLock {
                     $0.errorMessage = error.message
                     $0.isLoading = false
                 }
