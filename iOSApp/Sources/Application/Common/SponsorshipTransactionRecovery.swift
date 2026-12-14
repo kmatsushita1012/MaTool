@@ -15,7 +15,8 @@ func recoverSponsorshipTransaction(
     draft: SponsorshipPurchaseDraft?,
     userRole: UserRole,
     storeKitClient: any StoreKitClientProtocol,
-    dataFetcher: any SponsorshipDataFetcherProtocol
+    dataFetcher: any SponsorshipDataFetcherProtocol,
+    knownLookup: PurchaseLookupResponse? = nil
 ) async throws -> SponsorshipTransactionRecoveryResult {
     let initialAction = selectSponsorshipRecoveryAction(
         productID: transaction.productId,
@@ -40,7 +41,12 @@ func recoverSponsorshipTransaction(
         return .ignored
     }
 
-    let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
+    let lookup: PurchaseLookupResponse
+    if let knownLookup {
+        lookup = knownLookup
+    } else {
+        lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
+    }
     let action = selectSponsorshipRecoveryAction(
         productID: transaction.productId,
         transactionId: transaction.transactionId,

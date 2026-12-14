@@ -101,34 +101,41 @@ struct SponsorshipUsecaseTests {
         #expect(try loadDrafts(from: defaults).isEmpty)
     }
 
-    @Test("承認されなかったpending draftを明示解消し、購入を再試行できる")
-    func resolvesUnapprovedPendingDraftBeforeRetryingPurchase() async throws {
+    @Test("承認待ちdraftの解消操作は再購入を許可せず、遅延承認後に回復する")
+    func pendingDraftRemainsUntilDelayedApprovalIsRecovered() async throws {
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
-        let fetcher = readyFetcher(resultPlan: .gold)
         let defaults = SponsorshipDefaultsSpy()
-        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
-
-        #expect(try await usecase.purchase(
-            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
-            userRole: .advertiser(ownerID.uuidString)
-        ) == .pending)
-        #expect(try await usecase.purchase(
-            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
-            userRole: .advertiser(ownerID.uuidString)
-        ) == .recoveryRequired(transactionId: nil))
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .gold), defaults: defaults)
+        let role = UserRole.advertiser(ownerID.uuidString)
+        #expect(try await usecase.purchase(festivalId: "festival", productId: .goldSingle, name: "Sponsor", userRole: role) == .pending)
+        let savedDraft = try #require(loadDrafts(from: defaults).first)
+        #expect(try await usecase.resolveUnlinkedPurchaseDraft(festivalId: "festival", productId: .goldSingle, name: "Sponsor", userRole: role) == .pendingOrUnknown)
+        #expect(try loadDrafts(from: defaults) == [savedDraft])
+        #expect(try await usecase.purchase(festivalId: "festival", productId: .goldSingle, name: "Sponsor", userRole: role) == .recoveryRequired(transactionId: nil))
         #expect(await storeKit.purchases.count == 1)
-
-        #expect(try await usecase.resolveUnlinkedPurchaseDraft(
-            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
-            userRole: .advertiser(ownerID.uuidString)
-        ) == .discarded)
+        let approved = StoreKitTransactionInfo(transactionId: "approved", signedTransactionInfo: "approved-jws", appAccountToken: ownerID, productId: SponsorshipProductID.goldSingle.rawValue)
+        await storeKit.addUnfinishedTransaction(approved)
+        #expect(try await usecase.resolveUnlinkedPurchaseDraft(festivalId: "festival", productId: .goldSingle, name: "Sponsor", userRole: role) == .unfinishedTransactions(["approved"]))
+        #expect(try await usecase.recoverPurchase(transactionId: "approved", festivalId: "festival", name: "Sponsor", userRole: role) == .completed(purchaseResult(plan: .gold)))
         #expect(try loadDrafts(from: defaults).isEmpty)
-        #expect(try await usecase.purchase(
-            festivalId: "festival", productId: .goldSingle, name: "Sponsor",
-            userRole: .advertiser(ownerID.uuidString)
-        ) == .pending)
-        #expect(await storeKit.purchases.count == 2)
-        #expect(try loadDrafts(from: defaults).count == 1)
+        #expect(await storeKit.finishedTransactionIDs == ["approved"])
+    }
+
+    @Test("既知取引と既知系列の明示復元は同一条件のpending draftを保持する", arguments: [true, false])
+    func knownRecoveryPreservesUnlinkedDraft(isClaimed: Bool) async throws {
+        let draft = SponsorshipPurchaseDraft(festivalId: "festival", productId: .goldSingle, name: "Sponsor", ownerId: ownerID.uuidString, appAccountToken: ownerID, transactionId: nil)
+        let historical = StoreKitTransactionInfo(transactionId: "historical", signedTransactionInfo: "historical-jws", appAccountToken: ownerID, productId: SponsorshipProductID.goldSingle.rawValue)
+        let storeKit = StoreKitClientSpy(transactions: [historical])
+        let lookup = PurchaseLookupResponse(festivalId: "festival", editionId: "previous-edition", name: "Sponsor", isClaimed: isClaimed)
+        let fetcher = SponsorshipDataFetcherSpy(claimResult: purchaseResult(plan: .gold), lookupResult: lookup)
+        let defaults = SponsorshipDefaultsSpy()
+        try saveDrafts([draft], to: defaults)
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
+        let result = try await usecase.recoverPurchase(transactionId: "historical", festivalId: "festival", name: "Sponsor", userRole: .advertiser(ownerID.uuidString))
+        if isClaimed { #expect(result == .alreadyClaimed(lookup)) }
+        else { #expect(result == .completed(purchaseResult(plan: .gold))) }
+        #expect(try loadDrafts(from: defaults) == [draft])
+        #expect(await storeKit.finishedTransactionIDs == ["historical"])
     }
 
     @Test("未完了取引がある未紐付けdraftは明示解消で削除せず回復を優先する")

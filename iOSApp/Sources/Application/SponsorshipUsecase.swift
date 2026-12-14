@@ -26,7 +26,7 @@ enum SponsorshipRestoreOutcome: Equatable, Sendable {
 }
 
 enum SponsorshipPurchaseDraftResolutionOutcome: Equatable, Sendable {
-    case discarded
+    case pendingOrUnknown
     case notFound
     case ambiguous
     case unfinishedTransactions([String])
@@ -251,6 +251,15 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             break
         }
 
+        // 既知取引・既知系列は現在の未紐付けdraftを消費しない。
+        if transaction.revocationDate != nil {
+            return purchaseOutcome(for: try await recover(transaction, draft: nil, userRole: userRole))
+        }
+        let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
+        if lookup.isClaimed || lookup.festivalId != nil {
+            return purchaseOutcome(for: try await recover(transaction, draft: nil, userRole: userRole, knownLookup: lookup))
+        }
+
         let pendingDraft: SponsorshipPurchaseDraft?
         switch matchUnlinkedSponsorshipDraft(
             festivalId: festivalId,
@@ -285,7 +294,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             drafts.append(draft)
         }
         try savePurchaseDrafts(drafts)
-        return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole))
+        return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole, knownLookup: lookup))
     }
 
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
@@ -367,8 +376,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         guard unfinishedTransactionIDs.isEmpty else {
             return .unfinishedTransactions(unfinishedTransactionIDs)
         }
-        try await removeDraft(draft)
-        return .discarded
+        // 未完了取引がなくてもApple側で承認待ちの可能性がある。
+        return .pendingOrUnknown
     }
 
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft] {
@@ -378,14 +387,16 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     private func recover(
         _ transaction: StoreKitTransactionInfo,
         draft: SponsorshipPurchaseDraft?,
-        userRole: UserRole
+        userRole: UserRole,
+        knownLookup: PurchaseLookupResponse? = nil
     ) async throws -> SponsorshipTransactionRecoveryResult {
         let result = try await recoverSponsorshipTransaction(
             transaction,
             draft: draft,
             userRole: userRole,
             storeKitClient: storeKitClient,
-            dataFetcher: dataFetcher
+            dataFetcher: dataFetcher,
+            knownLookup: knownLookup
         )
         try await finishRecovery(result, transaction: transaction)
         return result
