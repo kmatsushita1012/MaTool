@@ -130,7 +130,6 @@ struct RootFeature {
     @Dependency(FetchFestivalListUseCaseKey.self) private var fetchFestivalListUseCase
     @Dependency(FetchDistrictUseCaseKey.self) private var fetchDistrictUseCase
     @Dependency(GetSceneSelectionUseCaseKey.self) private var getSceneSelectionUseCase
-    @Dependency(LastMainScreenUseCaseKey.self) private var lastMainScreenUseCase
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
     @Dependency(\.imageCacheClient) private var imageCacheClient
     @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
@@ -215,34 +214,12 @@ struct RootFeature {
                 case .district(let userRole, let routeId):
                     state.map = state.makeMapState(userRole: userRole, currentRouteId: routeId)
                     state.onboarding = nil
-                    if userRole == .guest {
-                        lastMainScreenUseCase.save(nil)
-                        state.destination = nil
-                    } else if lastMainScreenUseCase.load() == .admin {
-                        guard setAdminDestination(state: &state, userRole: userRole) else {
-                            lastMainScreenUseCase.save(.map)
-                            return .none
-                        }
-                    } else {
-                        lastMainScreenUseCase.save(.map)
-                        state.destination = nil
-                    }
+                    state.destination = nil
                     return .none
                 case .festival(let userRole):
                     state.map = state.makeMapState(userRole: userRole)
                     state.onboarding = nil
-                    if userRole == .guest {
-                        lastMainScreenUseCase.save(nil)
-                        state.destination = nil
-                    } else if lastMainScreenUseCase.load() == .admin {
-                        guard setAdminDestination(state: &state, userRole: userRole) else {
-                            lastMainScreenUseCase.save(.map)
-                            return .none
-                        }
-                    } else {
-                        lastMainScreenUseCase.save(.map)
-                        state.destination = nil
-                    }
+                    state.destination = nil
                     return .none
                 case .onboarding:
                     state.map = nil
@@ -272,7 +249,6 @@ struct RootFeature {
                     }
                     if userRole != .guest {
                         guard setAdminDestination(state: &state, userRole: userRole) else { return .none }
-                        lastMainScreenUseCase.save(.admin)
                         return .none
                     }
                 }
@@ -423,11 +399,9 @@ struct RootFeature {
                     rootFeatureLogger.info("login success action reached RootFeature")
                     guard activateAdminSession(state: &state, userRole: userRole) else {
                         rootFeatureLogger.error("admin destination activation failed")
-                        lastMainScreenUseCase.save(.map)
                         return .none
                     }
                     rootFeatureLogger.info("admin destination activated")
-                    lastMainScreenUseCase.save(.admin)
                     return .none
                 default:
                     return .none
@@ -439,9 +413,6 @@ struct RootFeature {
                 return .none
 
             case .destination(.dismiss):
-                if let userRole = currentUserRole(state.launchState), userRole != .guest {
-                    lastMainScreenUseCase.save(.map)
-                }
                 return .none
 
             case .currentLocationTapped:
@@ -615,7 +586,6 @@ struct RootFeature {
 
         if previousRole != .guest, userRole == .guest {
             state.destination = nil
-            lastMainScreenUseCase.save(nil)
         }
     }
 
@@ -637,7 +607,6 @@ struct RootFeature {
         }
         state.destination = nil
         state.sheet = nil
-        lastMainScreenUseCase.save(nil)
     }
 
 }

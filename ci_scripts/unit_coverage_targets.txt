@@ -110,7 +110,6 @@ iOSApp/Sources/Application/FetchRouteHistoryUseCase.swift
 iOSApp/Sources/Application/FetchRoutePackUseCase.swift
 iOSApp/Sources/Application/FetchRouteUseCase.swift
 iOSApp/Sources/Application/GetSceneSelectionUseCase.swift
-iOSApp/Sources/Application/LastMainScreenUseCase.swift
 iOSApp/Sources/Application/LaunchSceneUseCase.swift
 iOSApp/Sources/Application/LoadDistrictStateUseCase.swift
 iOSApp/Sources/Application/LoadRouteStateUseCase.swift
@@ -147,7 +146,7 @@ iOSApp/Sources/Data/Client/PhotoLibraryClient.swift
 iOSApp/Sources/Data/Client/S3ImageUploadClient.swift
 iOSApp/Sources/Data/Client/StoreAdImpressionQueueClient.swift
 iOSApp/Sources/Data/Client/StoreKitClient.swift
-iOSApp/Sources/Data/Client/UserDefaultsClient.swift
+iOSApp/Sources/Data/Client/UserDefaultsManager.swift
 iOSApp/Sources/Data/ConstantValues.swift
 iOSApp/Sources/Data/DebugAPIEnvironment.swift
 iOSApp/Sources/Data/Fetcher/AdvertiserAuthDataFetcher.swift

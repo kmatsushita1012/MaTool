@@ -17,7 +17,6 @@ extension DependencyValues {
         self[GetSceneSelectionUseCaseKey.self] = GetSceneSelectionUseCaseSpy(
             selection: SceneSelection(festivalId: nil, districtId: nil)
         )
-        self[LastMainScreenUseCaseKey.self] = LastMainScreenUseCaseSpy()
         self[LaunchSceneUseCaseKey.self] = LaunchSceneUseCaseSpy()
         self[SignOutUseCaseKey.self] = SignOutUseCaseSpy()
         self[LoadDistrictStateUseCaseKey.self] = UnconfiguredLoadDistrictStateUseCaseSpy()
@@ -302,9 +301,7 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     }
 
     var calls: [String] { lock.withLock { recorded } }
-    var lastMainScreen: String? { nil }
     func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] { [] }
-    func saveLastMainScreen(_ value: String?) {}
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {}
     var defaultFestivalId: String? { lock.withLock { festivalId } }
     var defaultDistrictId: String? { lock.withLock { districtId } }

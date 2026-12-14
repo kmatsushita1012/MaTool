@@ -36,25 +36,6 @@ final class GetSceneSelectionUseCaseSpy: GetSceneSelectionUseCaseProtocol, @unch
     }
 }
 
-final class LastMainScreenUseCaseSpy: LastMainScreenUseCaseProtocol, @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: LastMainScreen?
-    private var recorded: [LastMainScreen?] = []
-
-    init(value: LastMainScreen? = nil) { stored = value }
-
-    var value: LastMainScreen? { lock.withLock { stored } }
-    var savedValues: [LastMainScreen?] { lock.withLock { recorded } }
-
-    func load() -> LastMainScreen? { value }
-    func save(_ screen: LastMainScreen?) {
-        lock.withLock {
-            stored = screen
-            recorded.append(screen)
-        }
-    }
-}
-
 actor FailingFestivalListUseCaseSpy: FetchFestivalListUseCaseProtocol {
     private var fetchCalls = 0
 

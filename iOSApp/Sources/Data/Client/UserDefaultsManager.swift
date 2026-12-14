@@ -4,7 +4,6 @@ import Dependencies
 struct UserDefaltsManager: Sendable {
     enum Key: String {
         case sponsorshipPurchaseDrafts = "sponsorshipPurchaseDrafts"
-        case lastMainScreen = "lastMainScreen"
         case defaultFestivalId = "region"
         case defaultDistrictId = "district"
         case hasRequestedAlwaysLocationPermission = "hasRequestedAlwaysLocationPermission"
@@ -21,9 +20,7 @@ struct UserDefaltsManager: Sendable {
 }
 
 protocol UserDefalutsManagerProtocol: Sendable {
-    var lastMainScreen: String? { get }
     func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft]
-    func saveLastMainScreen(_ value: String?)
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws
     var defaultFestivalId: String? { get }
     var defaultDistrictId: String? { get }
@@ -42,12 +39,10 @@ protocol UserDefalutsManagerProtocol: Sendable {
 }
 
 extension UserDefaltsManager: UserDefalutsManagerProtocol {
-    var lastMainScreen: String? { defaults.string(forKey: Key.lastMainScreen.rawValue) }
     func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] {
         guard let data = defaults.data(forKey: Key.sponsorshipPurchaseDrafts.rawValue) else { return [] }
         return try JSONDecoder().decode([SponsorshipPurchaseDraft].self, from: data)
     }
-    func saveLastMainScreen(_ value: String?) { defaults.set(value, forKey: Key.lastMainScreen.rawValue) }
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {
         defaults.set(try JSONEncoder().encode(value), forKey: Key.sponsorshipPurchaseDrafts.rawValue)
     }
