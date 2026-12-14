@@ -297,12 +297,10 @@ struct RootFeatureTests {
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
         initial.destination = .adminFestival(.init(fixture.festival, appState: appState))
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -313,7 +311,6 @@ struct RootFeatureTests {
         #expect(store.state.map?.selectedContent == .route(fixture.district))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -336,12 +333,10 @@ struct RootFeatureTests {
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
         initial.destination = .settings(settings)
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -352,7 +347,6 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -377,12 +371,10 @@ struct RootFeatureTests {
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
         initial.destination = .adminFestival(dashboard)
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -393,7 +385,6 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -518,7 +509,6 @@ struct RootFeatureTests {
     func firstLaunchFetchesSceneExactlyOnce() async {
         let fixture = RootFeatureFixture()
         let launchSpy = RootLaunchSuccessSpy(result: .festival(.guest))
-        let lastScreen = LastMainScreenUseCaseSpy()
         let store = TestStore(initialState: RootFeature.State(
             appState: Shared<AppState?>(value: fixture.appState)
         )) {
@@ -526,7 +516,6 @@ struct RootFeatureTests {
         } withDependencies: {
             $0.installTestSpies()
             $0[LaunchSceneUseCaseKey.self] = launchSpy
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -560,7 +549,6 @@ struct RootFeatureTests {
             $0.values = rootTestConstantValues()
             $0[FetchFestivalListUseCaseKey.self] = FetchFestivalListUseCaseSpy(festivals: [fixture.festival])
             $0[GetSceneSelectionUseCaseKey.self] = GetSceneSelectionUseCaseSpy(selection: selection)
-            $0[LastMainScreenUseCaseKey.self] = LastMainScreenUseCaseSpy()
         }
         store.exhaustivity = .off
 
@@ -583,19 +571,16 @@ struct RootFeatureTests {
         var initialState = RootFeature.State(appState: appState)
         initialState.$launchState.withLock { $0 = .festival(role) }
         initialState.map = initialState.makeMapState(userRole: role)
-        let lastMainScreen = LastMainScreenUseCaseSpy()
         let store = TestStore(initialState: initialState) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
         }
         store.exhaustivity = .off
 
         await store.send(.map(.delegate(.settingsOrAdminTapped)))
 
         #expect(store.state.destination?.adminFestival != nil)
-        #expect(lastMainScreen.value == .admin)
         await store.finish()
     }
 
@@ -621,13 +606,11 @@ struct RootFeatureTests {
         }
         settingsState.destination = .login(LoginFeature.State(appState: appState))
         initialState.destination = .settings(settingsState)
-        let lastMainScreen = LastMainScreenUseCaseSpy()
         let store = TestStore(initialState: initialState) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
         }
         store.exhaustivity = .off
 
@@ -639,7 +622,6 @@ struct RootFeatureTests {
         #expect(store.state.map?.userRole == role)
         #expect(store.state.destination?.settings == nil)
         #expect(store.state.destination?.adminFestival != nil)
-        #expect(lastMainScreen.value == .admin)
         await store.finish()
     }
 
@@ -665,13 +647,11 @@ struct RootFeatureTests {
         }
         settings.destination = .login(LoginFeature.State(appState: appState))
         initial.destination = .settings(settings)
-        let lastScreen = LastMainScreenUseCaseSpy()
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -681,7 +661,6 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .district(role, nil))
         #expect(store.state.map?.userRole == role)
         #expect(store.state.destination?.adminDistrict != nil)
-        #expect(lastScreen.value == .admin)
         await store.finish()
     }
 
@@ -706,13 +685,11 @@ struct RootFeatureTests {
         }
         settings.destination = .login(LoginFeature.State(appState: appState))
         initial.destination = .settings(settings)
-        let lastScreen = LastMainScreenUseCaseSpy()
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -723,7 +700,6 @@ struct RootFeatureTests {
         #expect(store.state.destination?.adminDistrict == nil)
         #expect(store.state.destination?.adminFestival == nil)
         #expect(store.state.alert == .error("管理者としてログインできませんでした"))
-        #expect(lastScreen.value == .map)
         await store.finish()
     }
 
@@ -737,12 +713,10 @@ struct RootFeatureTests {
         initialState.$launchState.withLock { $0 = .festival(role) }
         initialState.map = initialState.makeMapState(userRole: role)
         initialState.destination = .adminFestival(.init(fixture.festival, appState: appState))
-        let lastMainScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initialState) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
         }
         store.exhaustivity = .off
 
@@ -751,44 +725,43 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastMainScreen.value == nil)
         await store.finish()
     }
 
-    @Test("ログイン済みで前回が管理画面なら地図を基点に復元する")
+    @Test("以前に管理画面を選択していても祭典シーンの起動は地図を表示する")
     @MainActor
-    func restoresAdminDestinationAboveMap() async {
+    func festivalLaunchIgnoresLegacyAdminSelection() async {
         let fixture = RootFeatureFixture()
         let role = UserRole.headquarter(fixture.festival.id)
-        let lastMainScreen = LastMainScreenUseCaseSpy(value: .admin)
+        let suiteName = "MaToolUnitTest-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set("admin", forKey: "lastMainScreen")
         let initialState = RootFeature.State(appState: Shared(value: Optional(fixture.appState)))
         let store = TestStore(initialState: initialState) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
+            $0[UserDefaltsManagerKey.self] = UserDefaltsManager(defaults: defaults)
         }
         store.exhaustivity = .off
 
         await store.send(.launchFinished(.festival(role), nil))
 
         #expect(store.state.map != nil)
-        #expect(store.state.destination?.adminFestival != nil)
-        #expect(store.state.destination?.settings == nil)
+        #expect(store.state.destination == nil)
         await store.finish()
     }
 
-    @Test("未ログインなら前回の管理画面記録を破棄して地図を表示する")
+    @Test("ゲストの祭典シーン起動は地図を表示し管理画面へ遷移しない")
     @MainActor
-    func ignoresRestoredAdminDestinationForGuest() async {
+    func guestFestivalLaunchDisplaysMap() async {
         let fixture = RootFeatureFixture()
-        let lastMainScreen = LastMainScreenUseCaseSpy(value: .admin)
         let initialState = RootFeature.State(appState: Shared(value: Optional(fixture.appState)))
         let store = TestStore(initialState: initialState) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
         }
         store.exhaustivity = .off
 
@@ -796,51 +769,30 @@ struct RootFeatureTests {
 
         #expect(store.state.map != nil)
         #expect(store.state.destination == nil)
-        #expect(lastMainScreen.value == nil)
         await store.finish()
     }
 
-    @Test("地区管理者の前回画面が地図なら管理画面を開かず地区用の地図を復元する")
+    @Test("以前に管理画面を選択していても地区シーンの起動は地図を表示する")
     @MainActor
-    func districtAdminWithMapHistoryRestoresMapWithoutDashboard() async {
+    func districtLaunchIgnoresLegacyAdminSelection() async {
         let fixture = RootFeatureFixture()
         let role = UserRole.district(fixture.district.id)
         let appState = Shared<AppState?>(value: fixture.appState)
-        let lastScreen = LastMainScreenUseCaseSpy(value: .map)
+        let suiteName = "MaToolUnitTest-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set("admin", forKey: "lastMainScreen")
         let store = TestStore(initialState: RootFeature.State(appState: appState)) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
+            $0[UserDefaltsManagerKey.self] = UserDefaltsManager(defaults: defaults)
         }
         store.exhaustivity = .off
 
         await store.send(.launchFinished(.district(role, nil), nil))
         #expect(store.state.launchState == .district(role, nil))
         #expect(store.state.map?.userRole == role)
-        #expect(store.state.destination == nil)
-        #expect(lastScreen.value == .map)
-        await store.finish()
-    }
-
-    @Test("ログイン済みで地図を記録している場合は地図を表示する")
-    @MainActor
-    func restoresMapForAuthenticatedUser() async {
-        let fixture = RootFeatureFixture()
-        let role = UserRole.headquarter(fixture.festival.id)
-        let lastMainScreen = LastMainScreenUseCaseSpy(value: .map)
-        let initialState = RootFeature.State(appState: Shared(value: Optional(fixture.appState)))
-        let store = TestStore(initialState: initialState) {
-            RootFeature()
-        } withDependencies: {
-            $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastMainScreen
-        }
-        store.exhaustivity = .off
-
-        await store.send(.launchFinished(.festival(role), nil))
-
-        #expect(store.state.map != nil)
         #expect(store.state.destination == nil)
         await store.finish()
     }
@@ -857,7 +809,6 @@ struct RootFeatureTests {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = LastMainScreenUseCaseSpy()
             $0[ImageCacheClientKey.self] = ImageCacheClientSpy()
         }
         store.exhaustivity = .off
@@ -893,7 +844,6 @@ struct RootFeatureTests {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = LastMainScreenUseCaseSpy()
             $0[FetchDistrictUseCaseKey.self] = FetchDistrictUseCaseSpy(
                 pack: DistrictPack(district: fixture.district, performances: [])
             )
@@ -930,7 +880,6 @@ struct RootFeatureTests {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = LastMainScreenUseCaseSpy()
             $0[FetchDistrictUseCaseKey.self] = FetchDistrictUseCaseSpy(
                 pack: DistrictPack(district: fixture.district, performances: [])
             )
@@ -1187,7 +1136,7 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-    @Test("緊急ログアウト成功時は管理者の画面状態と最終画面記録を破棄する")
+    @Test("緊急ログアウト成功時は管理者の画面状態を破棄する")
     @MainActor
     func successfulEmergencySignOutResetsAdminScene() async {
         let fixture = RootFeatureFixture()
@@ -1197,12 +1146,10 @@ struct RootFeatureTests {
         state.map = state.makeMapState(userRole: .headquarter("festival"))
         state.destination = .adminFestival(.init(fixture.festival, appState: appState))
         state.isEmergencySignOutLoading = true
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: state) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1212,7 +1159,6 @@ struct RootFeatureTests {
         #expect(store.state.destination == nil)
         #expect(store.state.onboarding != nil)
         #expect(!store.state.isEmergencySignOutLoading)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -1236,18 +1182,16 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-    @Test("町シーンのゲスト起動は保存済み管理画面を破棄して地図を復元する")
+    @Test("町シーンのゲスト起動は地図を表示する")
     @MainActor
     func districtGuestLaunchRestoresMapWithoutAdmin() async {
         let fixture = RootFeatureFixture()
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(
             initialState: RootFeature.State(appState: Shared<AppState?>(value: fixture.appState))
         ) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1255,31 +1199,28 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .district(.guest, nil))
         #expect(store.state.map != nil)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
-    @Test("他の祭典の本部権限では管理画面を開かず地図へフォールバックする")
+    @Test("他の祭典の本部権限では操作から管理画面を開けない")
     @MainActor
     func mismatchedAdminFestivalCannotOpenDashboard() async {
         let fixture = RootFeatureFixture()
         let role = UserRole.headquarter("different-festival")
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(
             initialState: RootFeature.State(appState: Shared<AppState?>(value: fixture.appState))
         ) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
         await store.send(.launchFinished(.festival(role), nil))
+        await store.send(.map(.delegate(.settingsOrAdminTapped)))
         #expect(store.state.map?.userRole == role)
         #expect(store.state.destination == nil)
         #expect(store.state.alert == .error("情報の取得に失敗しました"))
-        #expect(lastScreen.value == .map)
         await store.finish()
     }
 
@@ -1293,12 +1234,10 @@ struct RootFeatureTests {
         initial.map = initial.makeMapState(userRole: .headquarter(fixture.festival.id))
         initial.destination = .adminFestival(.init(fixture.festival, appState: appState))
         initial.isEmergencySignOutLoading = true
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1308,30 +1247,29 @@ struct RootFeatureTests {
         #expect(store.state.onboarding == nil)
         #expect(store.state.destination == nil)
         #expect(!store.state.isEmergencySignOutLoading)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
-    @Test("管理画面を閉じたら次回の初期画面を地図にする")
+    @Test("管理画面を閉じると地図へ戻る")
     @MainActor
-    func dismissingAdminRecordsMapAsLastScreen() async {
+    func dismissingAdminReturnsToMap() async {
         let fixture = RootFeatureFixture()
         let role = UserRole.headquarter(fixture.festival.id)
         let appState = Shared<AppState?>(value: fixture.appState)
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
         initial.destination = .adminFestival(.init(fixture.festival, appState: appState))
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
         await store.send(.destination(.dismiss))
-        #expect(lastScreen.value == .map)
+        #expect(store.state.destination == nil)
+        #expect(store.state.map != nil)
         await store.finish()
     }
 
@@ -1345,13 +1283,11 @@ struct RootFeatureTests {
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
         let spy = RootSignOutSpy(result: .success(.festival(.guest)))
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0[SignOutUseCaseKey.self] = spy
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1360,7 +1296,6 @@ struct RootFeatureTests {
         #expect(await spy.calls == 1)
         #expect(store.state.launchState == .festival(.guest))
         #expect(!store.state.isEmergencySignOutLoading)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -1460,7 +1395,7 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-    @Test("設定画面で管理者からゲストへ切り替えると地図と保存済み管理画面を更新する")
+    @Test("設定画面で管理者からゲストへ切り替えると地図と設定画面を更新する")
     @MainActor
     func guestSceneSelectionClosesAdminDestination() async {
         let fixture = RootFeatureFixture()
@@ -1480,13 +1415,11 @@ struct RootFeatureTests {
                 appState: appState
             )
         })
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1496,7 +1429,6 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -1522,13 +1454,11 @@ struct RootFeatureTests {
                 userRole: role, appState: appState
             )
         })
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
             $0.values = rootTestConstantValues()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1538,7 +1468,6 @@ struct RootFeatureTests {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination?.settings?.userRole == .guest)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
@@ -1602,26 +1531,24 @@ struct RootFeatureTests {
     }
 
 
-    @Test("地区管理者として復元したが権限に対応する町が無い場合は管理画面を開かない")
+    @Test("権限に対応する町がない地区管理者は操作から管理画面を開けない")
     @MainActor
     func staleDistrictAdminRoleFallsBackToMap() async {
         let fixture = RootFeatureFixture()
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: RootFeature.State(
             appState: Shared<AppState?>(value: fixture.appState)
         )) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
         await store.send(.launchFinished(.district(.district("deleted-district"), nil), nil))
+        await store.send(.map(.delegate(.settingsOrAdminTapped)))
         #expect(store.state.map != nil)
         #expect(store.state.destination == nil)
         #expect(store.state.alert != nil)
-        #expect(lastScreen.value == .map)
         await store.finish()
     }
 
@@ -1674,7 +1601,7 @@ private struct RootFeatureFixture {
         )
     }
 
-    @Test("地区管理者の画面でログアウトした時もRootが管理者状態と最終画面記録を破棄する")
+    @Test("地区管理者の画面でログアウトした時もRootが管理者状態を破棄する")
     @MainActor
     func districtAdminSignOutResetsNavigation() async {
         let fixture = RootFeatureFixture()
@@ -1684,12 +1611,10 @@ private struct RootFeatureFixture {
         initial.$launchState.withLock { $0 = .district(role, nil) }
         initial.map = initial.makeMapState(userRole: role)
         initial.destination = .adminDistrict(.init(fixture.district, appState: appState))
-        let lastScreen = LastMainScreenUseCaseSpy(value: .admin)
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LastMainScreenUseCaseKey.self] = lastScreen
         }
         store.exhaustivity = .off
 
@@ -1699,7 +1624,6 @@ private struct RootFeatureFixture {
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
-        #expect(lastScreen.value == nil)
         await store.finish()
     }
 
