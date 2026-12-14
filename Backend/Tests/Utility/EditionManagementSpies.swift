@@ -81,7 +81,7 @@ final class DistrictManagementRepositorySpy: DistrictRepositoryProtocol, @unchec
     private let queryHandler: (Festival.ID) async throws -> [District]
     func get(id: String) async throws -> District? { throw TestError.unimplemented }
     func query(by festivalId: String) async throws -> [District] { try await queryHandler(festivalId) }
-    func put(id: String, item: District) async throws -> District { throw TestError.unimplemented }
+    func update(current: District, with item: District) async throws -> District { throw TestError.unimplemented }
     func post(item: District) async throws -> District { throw TestError.unimplemented }
 }
 

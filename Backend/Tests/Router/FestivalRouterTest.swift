@@ -100,7 +100,10 @@ struct FestivalRouterTest {
                 [.mock(id: "private-hazard-sentinel", festivalId: festival.id)]
             })
             let festivalRepository = FestivalRepositoryMock(getHandler: { _ in festival })
-            let districtRepository = DistrictRepositoryMock(queryHandler: { _ in [] })
+            let districtRepository = DistrictRepositoryMock(
+                getHandler: { _ in .mock(id: "district-user", festivalId: "festival-source") },
+                queryHandler: { _ in [] }
+            )
             let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, _ in [] })
             let locationRepository = LocationRepositoryMock()
             let performanceRepository = PerformanceRepositoryMock()

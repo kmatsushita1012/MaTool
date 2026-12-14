@@ -44,7 +44,8 @@ struct DistrictController: DistrictControllerProtocol {
 
 	func query(_ request: Request, next: Handler) async throws -> Response {
         let regionId = try request.parameter("festivalId", as: String.self)
-        let result = try await usecase.query(by: regionId)
+        let user = request.user ?? .guest
+        let result = try await usecase.query(by: regionId, user: user)
         return try .success(result)
 	}
     

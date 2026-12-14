@@ -26,13 +26,13 @@ extension DependencyValues {
 protocol DistrictRepositoryProtocol: Sendable {
     func get(id: String) async throws -> District?
     func query(by festivalId: String) async throws -> [District]
-    func put(id: String, item: District) async throws -> District
+    func update(current: District, with item: District) async throws -> District
     func post(item: District) async throws -> District
 }
 
 // MARK: - DistrictRepository
 struct DistrictRepository: DistrictRepositoryProtocol {
-    private let store: DataStore
+    private let store: any DynamoDBTransactionalDataStore
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
@@ -51,10 +51,9 @@ struct DistrictRepository: DistrictRepositoryProtocol {
         return records.map(\.content)
     }
 
-    func put(id: String, item: District) async throws -> District  {
-        let record = DRecord(item)
-        try await store.put(record)
-        return item
+    func update(current: District, with item: District) async throws -> District {
+        let updated = try await store.update(DRecord(item), changedFrom: DRecord(current))
+        return updated.content
     }
 
     func post(item: District) async throws -> District  {

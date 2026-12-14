@@ -25,22 +25,29 @@ struct DistrictRepositoryTest {
     }
 
     @Test
-    func put_正常_putして同値を返す() async throws {
-        let district = District.mock(id: "district-1", festivalId: "festival-1")
-        var lastCalledRecord: Record<District>?
-
-        let dataStore = DataStoreMock(
-            putHandler: { item in
-                lastCalledRecord = try decodeFromEncodable(item, as: Record<District>.self)
-            }
-        )
+    func update_正常_部分更新後のRecordを返す() async throws {
+        let current = District.mock(id: "district-1", festivalId: "festival-1", name: "Old")
+        var updated = current
+        updated.isActive = false
+        var changedFields: [String: DynamoDBAttribute] = [:]
+        var savedAttributes: [String: DynamoDBAttribute] = [:]
+        let dataStore = DataStoreMock(updateItemHandler: { _, _, _, names, values, _ in
+            changedFields = values
+            savedAttributes = try DynamoDBEncoder().encode(Record(
+                pk: "FESTIVAL#festival-1",
+                sk: "DISTRICT#district-1",
+                content: updated
+            ))
+            #expect(names.values.contains("is_active"))
+            return savedAttributes
+        })
         let subject = make(dataStore: dataStore)
 
-        let result = try await subject.put(id: district.id, item: district)
+        let result = try await subject.update(current: current, with: updated)
 
-        #expect(result == district)
-        #expect(dataStore.putCallCount == 1)
-        #expect(lastCalledRecord?.content == district)
+        #expect(result == updated)
+        #expect(changedFields.count == 1)
+        if case .bool(false)? = changedFields.values.first {} else { Issue.record("isActive should be updated to false") }
     }
 
     @Test

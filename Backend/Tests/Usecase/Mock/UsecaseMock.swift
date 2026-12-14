@@ -41,7 +41,7 @@ final class FestivalUsecaseMock: FestivalUsecaseProtocol, @unchecked Sendable {
 
 final class DistrictUsecaseMock: DistrictUsecaseProtocol, @unchecked Sendable {
     init(
-        queryHandler: ((String) throws -> [District])? = nil,
+        queryHandler: ((String, UserRole) throws -> [District])? = nil,
         getHandler: ((String) throws -> DistrictPack)? = nil,
         postHandler: ((UserRole, String, String, String) throws -> DistrictPack)? = nil,
         postReissueHandler: ((UserRole, String, String) throws -> DistrictPack)? = nil,
@@ -57,11 +57,11 @@ final class DistrictUsecaseMock: DistrictUsecaseProtocol, @unchecked Sendable {
     }
 
     private(set) var queryCallCount = 0
-    private let queryHandler: ((String) throws -> [District])?
-    func query(by regionId: String) async throws -> [District] {
+    private let queryHandler: ((String, UserRole) throws -> [District])?
+    func query(by festivalId: String, user: UserRole) async throws -> [District] {
         queryCallCount += 1
         guard let queryHandler else { throw TestError.unimplemented }
-        return try queryHandler(regionId)
+        return try queryHandler(festivalId, user)
     }
 
     private(set) var getCallCount = 0
