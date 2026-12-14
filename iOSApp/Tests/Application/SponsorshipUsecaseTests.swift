@@ -18,7 +18,7 @@ struct SponsorshipUsecaseTests {
             }
         )
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
         let secondUsecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
         let taskStarts = TaskStartCounter()
@@ -79,7 +79,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "festival", productId: .goldSingle, name: "Sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([draft], to: defaults)
         let storeKit = StoreKitClientSpy(
             transactions: [pending], allTransactionHistory: [pending]
@@ -105,7 +105,7 @@ struct SponsorshipUsecaseTests {
     func resolvesUnapprovedPendingDraftBeforeRetryingPurchase() async throws {
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let fetcher = readyFetcher(resultPlan: .gold)
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
 
         #expect(try await usecase.purchase(
@@ -141,7 +141,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "festival", productId: .goldSingle, name: "Sponsor",
             ownerId: ownerID.uuidString, appAccountToken: ownerID, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([draft], to: defaults)
         let storeKit = StoreKitClientSpy(transactions: [transaction])
         let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .gold), defaults: defaults)
@@ -191,7 +191,7 @@ struct SponsorshipUsecaseTests {
             .purchased(transaction(productId: productId, token: token))
         })
         let fetcher = readyFetcher(resultPlan: .silver)
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
 
         let result = try await usecase.purchase(
@@ -375,7 +375,7 @@ struct SponsorshipUsecaseTests {
 
     @Test("取消はdraftを削除し、pendingはdraftを保存して二重購入を回復へ誘導する")
     func distinguishesCancelledAndPendingAndPreventsDuplicatePurchase() async throws {
-        let cancelledDefaults = UserDefaultsClientSpy()
+        let cancelledDefaults = SponsorshipDefaultsSpy()
         let cancelledStoreKit = StoreKitClientSpy(purchaseOutcome: .cancelled)
         let cancelledUsecase = makeUsecase(
             storeKit: cancelledStoreKit, fetcher: readyFetcher(resultPlan: .silver), defaults: cancelledDefaults
@@ -385,7 +385,7 @@ struct SponsorshipUsecaseTests {
         ) == .cancelled)
         #expect(try loadDrafts(from: cancelledDefaults).isEmpty)
 
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .silver), defaults: defaults)
         #expect(try await usecase.purchase(
@@ -406,7 +406,7 @@ struct SponsorshipUsecaseTests {
 
     @Test("同じ広告主Token・商品に未完了draftがあれば別祭典からの再購入も回復へ誘導する")
     func preventsDuplicateAdvertiserPurchaseAcrossFestivals() async throws {
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let usecase = makeUsecase(storeKit: storeKit, fetcher: readyFetcher(resultPlan: .gold), defaults: defaults)
         let role = UserRole.advertiser(ownerID.uuidString)
@@ -425,7 +425,7 @@ struct SponsorshipUsecaseTests {
     @Test("端末draftがなくても同一Token・商品に未完了取引があれば再購入せず回復する")
     func preventsDuplicatePurchaseForUnfinishedStoreKitTransaction() async throws {
         let unfinished = transaction(productId: "sponsorship.silver.single", token: UUID())
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let storeKit = StoreKitClientSpy(transactions: [unfinished])
         let fetcher = readyFetcher(resultPlan: .silver)
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
@@ -446,7 +446,7 @@ struct SponsorshipUsecaseTests {
 
     @Test("承認待ちSilverは再購入せず、取引IDと入力確認後に同じdraftを回復する")
     func recoversApprovedPendingPurchaseAfterExplicitInput() async throws {
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let fetcher = readyFetcher(resultPlan: .silver)
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
@@ -501,7 +501,7 @@ struct SponsorshipUsecaseTests {
 
     @Test("claim通信失敗時はdraftを残し、次の購入操作で回復して削除する")
     func preservesAndRecoversDraftAfterClaimFailure() async throws {
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let storeKit = StoreKitClientSpy(purchaseOutcomeProvider: { productId, token in
             .purchased(transaction(productId: productId, token: token))
         })
@@ -537,7 +537,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([pendingDraft], to: defaults)
         let storeKit = StoreKitClientSpy(transactions: [historical])
         let claimedLookup = PurchaseLookupResponse(
@@ -573,7 +573,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([pendingDraft], to: defaults)
         let storeKit = StoreKitClientSpy(transactions: [historical, pending])
         let claimedLookup = PurchaseLookupResponse(
@@ -618,7 +618,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([pendingDraft], to: defaults)
         let storeKit = StoreKitClientSpy(
             transactions: [pending],
@@ -676,7 +676,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: pending.transactionId
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([pendingDraft], to: defaults)
         let storeKit = StoreKitClientSpy(
             transactions: [pending],
@@ -721,7 +721,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "saved-festival", productId: .goldSingle, name: "Saved sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: nil
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([unrelatedDraft], to: defaults)
         let storeKit = StoreKitClientSpy(transactions: [transaction])
         let fetcher = readyFetcher(resultPlan: .gold)
@@ -801,7 +801,7 @@ struct SponsorshipUsecaseTests {
                 ownerId: token.uuidString, appAccountToken: token, transactionId: nil
             )
         ]
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts(drafts, to: defaults)
         let storeKit = StoreKitClientSpy(
             transactions: [transaction], allTransactionHistory: [transaction]
@@ -833,7 +833,7 @@ struct SponsorshipUsecaseTests {
             festivalId: "new-festival", productId: .goldSingle, name: "New sponsor",
             ownerId: token.uuidString, appAccountToken: token, transactionId: "pending-tx"
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         try saveDrafts([newerDraft], to: defaults)
         let storeKit = StoreKitClientSpy(allTransactionHistory: [historical])
         let claimedLookup = PurchaseLookupResponse(
@@ -857,7 +857,7 @@ struct SponsorshipUsecaseTests {
             transactionId: "refunded", signedTransactionInfo: "refunded-jws", appAccountToken: token,
             productId: "sponsorship.gold.single", revocationDate: .distantPast
         )
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let draft = SponsorshipPurchaseDraft(
             festivalId: "festival", productId: .goldSingle, name: "Gold",
             ownerId: token.uuidString, appAccountToken: token, transactionId: revoked.transactionId
@@ -878,7 +878,7 @@ struct SponsorshipUsecaseTests {
 
     @Test("既知取引の復元は資格を再付与せず、別の未紐付けdraftを保持する")
     func explicitRestorePreservesUnlinkedDraftForAnotherTransaction() async throws {
-        let defaults = UserDefaultsClientSpy()
+        let defaults = SponsorshipDefaultsSpy()
         let pendingStoreKit = StoreKitClientSpy(purchaseOutcome: .pending)
         let setupUsecase = makeUsecase(
             storeKit: pendingStoreKit, fetcher: readyFetcher(resultPlan: .silver), defaults: defaults
@@ -962,25 +962,24 @@ private func readyFetcher(
 private func makeUsecase(
     storeKit: StoreKitClientSpy,
     fetcher: SponsorshipDataFetcherSpy,
-    defaults: UserDefaultsClientSpy = UserDefaultsClientSpy()
+    defaults: SponsorshipDefaultsSpy = SponsorshipDefaultsSpy()
 ) -> SponsorshipUsecase {
     withDependencies {
         $0[StoreKitClientKey.self] = storeKit
         $0[SponsorshipDataFetcherKey.self] = fetcher
-        $0.userDefaultsClient = defaults.client
+        $0[UserDefaltsManagerKey.self] = defaults
         $0.values = .testFixture
     } operation: {
         SponsorshipUsecase()
     }
 }
 
-private func loadDrafts(from defaults: UserDefaultsClientSpy) throws -> [SponsorshipPurchaseDraft] {
-    guard let data = defaults.data(for: "sponsorshipPurchaseDrafts") else { return [] }
-    return try JSONDecoder().decode([SponsorshipPurchaseDraft].self, from: data)
+private func loadDrafts(from defaults: SponsorshipDefaultsSpy) throws -> [SponsorshipPurchaseDraft] {
+    try defaults.loadSponsorshipPurchaseDrafts()
 }
 
-private func saveDrafts(_ drafts: [SponsorshipPurchaseDraft], to defaults: UserDefaultsClientSpy) throws {
-    defaults.client.setData(try JSONEncoder().encode(drafts), "sponsorshipPurchaseDrafts")
+private func saveDrafts(_ drafts: [SponsorshipPurchaseDraft], to defaults: SponsorshipDefaultsSpy) throws {
+    try defaults.saveSponsorshipPurchaseDrafts(drafts)
 }
 
 private actor FirstCallGate {

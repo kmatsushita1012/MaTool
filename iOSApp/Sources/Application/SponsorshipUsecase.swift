@@ -45,11 +45,10 @@ protocol SponsorshipUsecaseProtocol: Sendable {
 }
 
 struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
-    private static let draftsKey = "sponsorshipPurchaseDrafts"
 
     @Dependency(SponsorshipDataFetcherKey.self) private var dataFetcher
     @Dependency(\.storeKitClient) private var storeKitClient
-    @Dependency(\.userDefaultsClient) private var userDefaultsClient
+    @Dependency(UserDefaltsManagerKey.self) private var userDefaultsManager
 
     func loadProducts() async throws -> [SponsorshipProduct] {
         let storeProducts = try await storeKitClient.sponsorshipProducts()
@@ -74,7 +73,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         name: String,
         userRole: UserRole
     ) async throws -> SponsorshipPurchaseOutcome {
-        try await userDefaultsClient.withExclusiveAccess {
+        try await SponsorshipPurchaseGate.shared.withExclusiveAccess {
             try Task.checkCancellation()
             return try await performPurchase(
                 festivalId: festivalId,
@@ -201,7 +200,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         name: String,
         userRole: UserRole
     ) async throws -> SponsorshipPurchaseOutcome {
-        try await userDefaultsClient.withExclusiveAccess {
+        try await SponsorshipPurchaseGate.shared.withExclusiveAccess {
             try Task.checkCancellation()
             return try await performRecovery(
                 transactionId: transactionId,
@@ -290,7 +289,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     }
 
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
-        try await userDefaultsClient.withExclusiveAccess {
+        try await SponsorshipPurchaseGate.shared.withExclusiveAccess {
             try Task.checkCancellation()
             return try await performRestore(userRole: userRole)
         }
@@ -321,7 +320,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         name: String,
         userRole: UserRole
     ) async throws -> SponsorshipPurchaseDraftResolutionOutcome {
-        try await userDefaultsClient.withExclusiveAccess {
+        try await SponsorshipPurchaseGate.shared.withExclusiveAccess {
             try Task.checkCancellation()
             return try await performUnlinkedDraftResolution(
                 festivalId: festivalId,
@@ -373,13 +372,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     }
 
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft] {
-        guard let data = userDefaultsClient.data(Self.draftsKey) else { return [] }
-        do {
-            return try JSONDecoder().decode([SponsorshipPurchaseDraft].self, from: data)
-        } catch {
-            userDefaultsClient.setData(nil, Self.draftsKey)
-            return []
-        }
+        (try? userDefaultsManager.loadSponsorshipPurchaseDrafts()) ?? []
     }
 
     private func recover(
@@ -548,8 +541,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     }
 
     private func savePurchaseDrafts(_ drafts: [SponsorshipPurchaseDraft]) throws {
-        let data = try JSONEncoder().encode(drafts)
-        userDefaultsClient.setData(data, Self.draftsKey)
+        try userDefaultsManager.saveSponsorshipPurchaseDrafts(drafts)
     }
 
     private func replaceDraft(_ draft: SponsorshipPurchaseDraft, in drafts: inout [SponsorshipPurchaseDraft]) {
@@ -596,4 +588,35 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
 enum SponsorshipUsecaseKey: DependencyKey {
     static let liveValue: any SponsorshipUsecaseProtocol = SponsorshipUsecase()
+}
+
+private actor SponsorshipPurchaseGate {
+    static let shared = SponsorshipPurchaseGate()
+
+    private var isOccupied = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func withExclusiveAccess<T: Sendable>(
+        _ operation: @escaping @Sendable () async throws -> T
+    ) async rethrows -> T {
+        await acquire()
+        defer { release() }
+        return try await operation()
+    }
+
+    private func acquire() async {
+        guard isOccupied else {
+            isOccupied = true
+            return
+        }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    private func release() {
+        guard !waiters.isEmpty else {
+            isOccupied = false
+            return
+        }
+        waiters.removeFirst().resume()
+    }
 }

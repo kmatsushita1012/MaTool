@@ -30,7 +30,6 @@ extension DependencyValues {
         self[SponsorshipDataFetcherKey.self] = SponsorshipDataFetcherSpy()
         self[StoreAdImpressionQueueClientKey.self] = StoreAdImpressionQueueClientSpy()
         self[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy()
-        self.userDefaultsClient = UserDefaultsClientSpy().client
         self.authProvider = AuthProviderSpy().client
         self[ImageCacheClientKey.self] = ImageCacheClientSpy()
         self[PhotoLibraryClientKey.self] = UnconfiguredPhotoLibraryClientSpy()
@@ -274,70 +273,14 @@ actor AuthProviderRoleLookupSpy {
     }
 }
 
-final class UserDefaultsClientSpy: @unchecked Sendable {
-    private let lock = NSLock()
-    private var strings: [String: String] = [:]
-    private var storedData: [String: Data]
-    private var recorded: [String] = []
-
-    init(data: [String: Data] = [:]) {
-        storedData = data
-    }
-
-    var calls: [String] { lock.withLock { recorded } }
-    func data(for key: String) -> Data? { lock.withLock { storedData[key] } }
-
-    private func record(_ action: String) {
-        lock.withLock { recorded.append(action) }
-    }
-
-    var client: UserDefaultsClient {
-        UserDefaultsClient(
-            string: { key in
-                self.lock.withLock {
-                    self.recorded.append("string:\(key)")
-                    return self.strings[key]
-                }
-            },
-            bool: { key in self.record("bool:\(key)"); return false },
-            data: { key in
-                self.lock.withLock {
-                    self.recorded.append("data:\(key)")
-                    return self.storedData[key]
-                }
-            },
-            double: { key in self.record("double:\(key)"); return 0 },
-            integer: { key in self.record("integer:\(key)"); return 0 },
-            remove: { key in
-                self.lock.withLock {
-                    self.recorded.append("remove:\(key)")
-                    self.strings.removeValue(forKey: key)
-                }
-            },
-            setString: { value, key in
-                self.lock.withLock {
-                    self.recorded.append("setString:\(key)")
-                    self.strings[key] = value
-                }
-            },
-            setBool: { _, key in self.record("setBool:\(key)") },
-            setData: { value, key in
-                self.lock.withLock {
-                    self.recorded.append("setData:\(key)")
-                    if let value {
-                        self.storedData[key] = value
-                    } else {
-                        self.storedData.removeValue(forKey: key)
-                    }
-                }
-            },
-            setDouble: { _, key in self.record("setDouble:\(key)") },
-            setInteger: { _, key in self.record("setInteger:\(key)") }
-        )
-    }
+final class SponsorshipDefaultsSpy: DefaultUserDefaultsSpy, @unchecked Sendable {
+    private let dataLock = NSLock()
+    private var drafts: [SponsorshipPurchaseDraft] = []
+    override func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] { dataLock.withLock { drafts } }
+    override func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws { dataLock.withLock { drafts = value } }
 }
 
-final class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
+class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     private let lock = NSLock()
     private var festivalId: String?
     private var districtId: String?
@@ -359,6 +302,10 @@ final class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Send
     }
 
     var calls: [String] { lock.withLock { recorded } }
+    var lastMainScreen: String? { nil }
+    func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] { [] }
+    func saveLastMainScreen(_ value: String?) {}
+    func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {}
     var defaultFestivalId: String? { lock.withLock { festivalId } }
     var defaultDistrictId: String? { lock.withLock { districtId } }
     var hasRequestedAlwaysLocationPermission: Bool { lock.withLock { alwaysPermissionRequested } }
