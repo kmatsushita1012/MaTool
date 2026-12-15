@@ -9,7 +9,7 @@ mkdir -p "$tool_bin" "$tool_cache"
 
 swift_command="$(command -v swift || true)"
 if [[ -z "$swift_command" ]]; then
-    echo "Swift $SWIFT_VERSION が必要です。macOS では Xcode、Ubuntu では swift-actions/setup-swift を使用してください。" >&2
+    echo "Swift $SWIFT_VERSION が必要です。macOS では Xcode、Ubuntu 24.04 では swift:${SWIFT_VERSION}-noble コンテナを使用してください。" >&2
     exit 1
 fi
 swift_version="$("$swift_command" --version | sed -n 's/.*Swift version \([^ ]*\).*/\1/p' | head -n 1)"

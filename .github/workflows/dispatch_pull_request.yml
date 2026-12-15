@@ -14,6 +14,8 @@ jobs:
   swift-quality-checks:
     name: Swift quality checks
     runs-on: ubuntu-24.04
+    container:
+      image: swift:6.4.2-noble
     permissions:
       contents: read
     steps:
@@ -24,11 +26,6 @@ jobs:
 
       - name: Load pinned Swift tool versions
         run: cat .swift-tools.env >> "$GITHUB_ENV"
-
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: ${{ env.SWIFT_VERSION }}
 
       - name: Cache Swift quality tools
         uses: actions/cache@v4
