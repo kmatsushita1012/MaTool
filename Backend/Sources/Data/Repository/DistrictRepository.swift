@@ -32,7 +32,7 @@ protocol DistrictRepositoryProtocol: Sendable {
 
 // MARK: - DistrictRepository
 struct DistrictRepository: DistrictRepositoryProtocol {
-    private let store: any DynamoDBTransactionalDataStore
+    private let store: DataStore
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
