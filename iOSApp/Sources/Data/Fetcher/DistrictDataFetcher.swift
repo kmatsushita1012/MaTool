@@ -41,7 +41,11 @@ struct DistrictDataFetcher: DistrictDataFetcherProtocol {
     }
 
     func update(district: District) async throws -> District {
-        try await client.put(path: "/districts/\(district.id)/core", body: district, accessToken: await getToken())
+        try await client.put(
+            path: "/v2/districts/\(district.id)/core",
+            body: district,
+            accessToken: await getToken()
+        )
     }
 
     func fetchAll(festivalID: Festival.ID) async throws -> [District] {
