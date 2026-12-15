@@ -1736,6 +1736,10 @@ private actor RootDistrictFetchFailureSpy: FetchDistrictUseCaseProtocol {
     func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
         throw error
     }
+
+    func fetchAll(festivalId: Festival.ID) async throws -> [District] {
+        throw error
+    }
 }
 
 private actor RootLaunchSuccessSpy: LaunchSceneUseCaseProtocol {

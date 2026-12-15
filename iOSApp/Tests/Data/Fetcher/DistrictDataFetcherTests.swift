@@ -9,9 +9,12 @@ struct DistrictDataFetcherTests {
     func fetchAllUsesFestivalScope() async throws {
         let district = AppStateFixture.district()
         let spy = try RecordingHTTPClientSpy(response: [district])
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "token" }
         let result = try await withDependencies {
             $0.installTestSpies()
             $0[HTTPClientKey.self] = spy
+            $0.authProvider = auth
         } operation: {
             try await DistrictDataFetcher().fetchAll(festivalID: "festival")
         }
@@ -19,6 +22,7 @@ struct DistrictDataFetcherTests {
         #expect(result == [district])
         #expect(await spy.calls().map(\.path) == ["/festivals/festival/districts"])
         #expect(await spy.calls().map(\.method) == ["GET"])
+        #expect(await spy.calls().map(\.accessToken) == ["token"])
     }
 
     @Test("地区の個別取得は地区IDのGETを使用する")

@@ -31,6 +31,12 @@ struct HeadquarterDistrictDetailFeature {
         var routes: [RouteSlot] {
             appState?.routeSlots(for: district.id, routeOverrides: routeDrafts.mapValues(\.route)) ?? []
         }
+
+        var canManageOperations: Bool {
+            guard isEditable else { return district.isActive }
+            guard let appState else { return district.isActive }
+            return appState.district(id: district.id)?.isActive ?? false
+        }
         
         var isEditable: Bool = false
         var isLoading: Bool = false
@@ -58,6 +64,7 @@ struct HeadquarterDistrictDetailFeature {
         case batchExportTapped
         case tableExportTapped
         case updateReceived(AppResult<District>)
+        case districtStateLoadReceived(VoidAppResult)
         case routeReceived(AppResult<RoutePack?>)
         case batchExportReceived(AppResult<URL>)
         case destination(PresentationAction<Destination.Action>)
@@ -68,6 +75,7 @@ struct HeadquarterDistrictDetailFeature {
     @Dependency(\.dismiss) private var dismiss
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
     @Dependency(LoadRouteStateUseCaseKey.self) var loadRouteStateUseCase
+    @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     
     var body: some ReducerOf<HeadquarterDistrictDetailFeature> {
         BindingReducer()
@@ -95,6 +103,7 @@ struct HeadquarterDistrictDetailFeature {
                 state.destination = .reissue(.init(districtId: state.district.id, appState: state.$appState))
                 return .none
             case .routeSelected(let slot):
+                guard state.canManageOperations else { return .none }
                 guard let route = slot.route else { return .none }
                 if let draft = state.routeDrafts[route.id] {
                     state.destination = try? { .route(try .init(mode: .preview, draft: draft, appState: state.$appState)) }()
@@ -105,20 +114,37 @@ struct HeadquarterDistrictDetailFeature {
                     try await loadRouteStateUseCase(routeId: routeId, appState: appState)
                 }
             case .batchExportTapped:
+                guard state.canManageOperations else { return .none }
                 state.activeExportKind = .submission
                 return exportEffect(state: state, path: state.district.pdfFileName(), includesRouteMap: true)
             case .tableExportTapped:
+                guard state.canManageOperations else { return .none }
                 state.activeExportKind = .table
                 return exportEffect(state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
             case .resetDraftsTapped:
-                guard !state.routeDrafts.isEmpty else { return .none }
+                guard state.canManageOperations, !state.routeDrafts.isEmpty else { return .none }
                 state.routeDrafts = [:]
                 return .none
             case .updateReceived(.success(let district)):
-                state.isLoading = false
+                if !district.isActive {
+                    state.routeDrafts = [:]
+                }
+                let shouldLoadOperationalState = district.isActive
+                    && state.appState?.districtState?.districtId != district.id
+                state.isLoading = shouldLoadOperationalState
                 state.isSaving = false
                 state.district = district
                 state.isEditable = false
+                guard shouldLoadOperationalState else { return .none }
+                return .task(Action.districtStateLoadReceived) { [districtId = district.id, appState = state.$appState] in
+                    _ = try await loadDistrictStateUseCase(districtId: districtId, appState: appState)
+                }
+            case .districtStateLoadReceived(.success):
+                state.isLoading = false
+                return .none
+            case .districtStateLoadReceived(.failure(let error)):
+                state.isLoading = false
+                state.alert = AlertFeature.error(error.message)
                 return .none
             case .routeReceived(.success(let pack)):
                 state.isLoading = false

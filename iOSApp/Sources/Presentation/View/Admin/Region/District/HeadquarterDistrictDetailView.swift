@@ -25,46 +25,49 @@ struct HeadquarterDistrictDetailView: View {
                         .multilineTextAlignment(.trailing)
                 }
                 Toggle("ルート更新を停止", isOn: $store.district.isEditable.inverted)
+                Toggle("祭に参加", isOn: $store.district.isActive)
 
             } footer: {
                 Text("編集する際は右上の「編集」ボタンを押してください。")
             }
             .disabled(!store.isEditable)
-            Section(header: Text("ルート")) {
-                ForEach(store.routes) { pair in
-                    let statusText: String? = {
-                        guard let route = pair.route,
-                              store.routeDrafts[route.id] != nil else { return nil }
-                        return "修正済"
-                    }()
-                    RouteSlotView(
-                        pair,
-                        statusText: statusText
-                    ) {
-                        store.send(.routeSelected(pair))
+            if store.canManageOperations {
+                Section(header: Text("ルート")) {
+                    ForEach(store.routes) { pair in
+                        let statusText: String? = {
+                            guard let route = pair.route,
+                                  store.routeDrafts[route.id] != nil else { return nil }
+                            return "修正済"
+                        }()
+                        RouteSlotView(
+                            pair,
+                            statusText: statusText
+                        ) {
+                            store.send(.routeSelected(pair))
+                        }
+                        .disabled(store.isLoading)
                     }
+                    Button("修正をリセット") {
+                        store.send(.resetDraftsTapped)
+                    }
+                    .disabled(store.routeDrafts.isEmpty)
                     .disabled(store.isLoading)
                 }
-                Button("修正をリセット") {
-                    store.send(.resetDraftsTapped)
-                }
-                .disabled(store.routeDrafts.isEmpty)
-                .disabled(store.isLoading)
-            }
-            Section {
-                loadingButton(
-                    "提出資料出力",
-                    showsProgress: store.isSubmissionExportLoading,
-                    isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
-                ) {
-                    store.send(.batchExportTapped)
-                }
-                loadingButton(
-                    "行動表出力",
-                    showsProgress: store.isTableExportLoading,
-                    isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
-                ) {
-                    store.send(.tableExportTapped)
+                Section {
+                    loadingButton(
+                        "提出資料出力",
+                        showsProgress: store.isSubmissionExportLoading,
+                        isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
+                    ) {
+                        store.send(.batchExportTapped)
+                    }
+                    loadingButton(
+                        "行動表出力",
+                        showsProgress: store.isTableExportLoading,
+                        isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
+                    ) {
+                        store.send(.tableExportTapped)
+                    }
                 }
             }
             Section {

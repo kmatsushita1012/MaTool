@@ -80,4 +80,5 @@
 - Milestone は未完了のうち、期限が最も近い将来のものを選ぶ。将来の期限がなければ、期限が最も近いもの、期限の設定もなければ作成が最も新しいものを選ぶ。
 
 ## 動作確認
-`.env`に管理者IDとパスワードがあるのでそれを使用する。必ず環境変数で展開し、`.env`は参照しない。`.env`のフォーマットは`.env.exmaple`を参照。
+- 管理者認証が必要な動作確認では、作業シェルに設定済みの環境変数 `DISTRICT_ADMIN_ID` と `DISTRICT_ADMIN_PASSWORD` を使う。
+- 値は `$DISTRICT_ADMIN_ID` と `$DISTRICT_ADMIN_PASSWORD` として展開し、画面出力、ログ、Issue・PRコメントに表示しない。

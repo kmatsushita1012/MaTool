@@ -25,6 +25,51 @@ struct SaveDistrictUseCaseTests {
         #expect(await spy.recordedCalls() == ["updateCore:district"])
     }
 
+    @Test("非参加の保存結果は通常の町一覧と対象町の運行Stateから除外する")
+    func deactivationRemovesDistrictAndOperationalState() async throws {
+        let original = AppStateFixture.state()
+        var appState = original
+        appState.routeState = RouteState(
+            route: AppStateFixture.route(), points: [], passages: []
+        )
+        let state = Shared<AppState?>(value: appState)
+        var inactive = AppStateFixture.district()
+        inactive.isActive = false
+        let spy = DistrictDataFetcherSpy(
+            response: DistrictPack(district: inactive, performances: [])
+        )
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0[DistrictDataFetcherKey.self] = spy
+        } operation: { SaveDistrictUseCase() }
+
+        _ = try await useCase(district: inactive, appState: state)
+
+        #expect(state.wrappedValue?.festivalState.districts.isEmpty == true)
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(state.wrappedValue?.routeState == nil)
+        #expect(state.wrappedValue?.districtLoadRequestId != appState.districtLoadRequestId)
+        #expect(state.wrappedValue?.routeLoadRequestId != appState.routeLoadRequestId)
+    }
+
+    @Test("再参加の保存結果は通常の町一覧へ戻す")
+    func reactivationUpsertsDistrict() async throws {
+        let inactiveState = AppStateFixture.state(districts: [], selectedDistrictId: nil)
+        let state = Shared<AppState?>(value: inactiveState)
+        let active = AppStateFixture.district()
+        let spy = DistrictDataFetcherSpy(
+            response: DistrictPack(district: active, performances: [])
+        )
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0[DistrictDataFetcherKey.self] = spy
+        } operation: { SaveDistrictUseCase() }
+
+        _ = try await useCase(district: active, appState: state)
+
+        #expect(state.wrappedValue?.festivalState.districts == [active])
+    }
+
     @Test("不一致の祭典レスポンスではローカルの地区を維持する")
     func wrongFestivalDoesNotMutate() async throws {
         let foreign = District(id: "district", name: "Foreign", festivalId: "another")
