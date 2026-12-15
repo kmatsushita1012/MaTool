@@ -80,6 +80,5 @@
 - Milestone は未完了のうち、期限が最も近い将来のものを選ぶ。将来の期限がなければ、期限が最も近いもの、期限の設定もなければ作成が最も新しいものを選ぶ。
 
 ## 動作確認
-- 管理者認証が必要な動作確認では、`.env.example`で変数名を確認し、リポジトリ直下の`.env`を作業シェルに読み込んで使う。シェルでは `set -a; source .env; set +a` を実行して変数を環境変数にする。
-- 管理者IDとパスワードは `DISTRICT_ADMIN_ID` と `DISTRICT_ADMIN_PASSWORD` を `$DISTRICT_ADMIN_ID`、`$DISTRICT_ADMIN_PASSWORD` として展開して使う。変数の値を画面出力、ログ、Issue・PRコメントに表示しない。
-- `.env`の内容を `cat`、`grep`、エディタなどで直接表示・転記しない。
+- 管理者認証が必要な動作確認では、作業シェルに設定済みの環境変数 `DISTRICT_ADMIN_ID` と `DISTRICT_ADMIN_PASSWORD` を使う。
+- 値は `$DISTRICT_ADMIN_ID` と `$DISTRICT_ADMIN_PASSWORD` として展開し、画面出力、ログ、Issue・PRコメントに表示しない。
