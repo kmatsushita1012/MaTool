@@ -554,6 +554,22 @@ struct DistrictUsecaseTest {
         #expect(repository.updateCallCount == 0)
     }
 
+    @Test("非参加町管理者の更新は副作用より前に401で拒否する")
+    func put_非参加地区は401で拒否() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let repository = DistrictRepositoryMock(getHandler: { _ in district }, updateHandler: { $0 })
+        let subject = make(districtRepository: repository)
+        let pack = DistrictPack(district: district, performances: [])
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            _ = try await subject.put(id: district.id, item: pack, user: .district(district.id))
+        }
+
+        #expect(repository.getCallCount == 1)
+        #expect(repository.updateCallCount == 0)
+    }
+
     @Test
     func query_異常_依存エラーを透過() async {
         let subject = make(

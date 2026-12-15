@@ -331,7 +331,20 @@ struct PurchaseUsecaseTest {
             try await PurchaseUsecase().credits(storeId: store.id, user: .guest)
         }
         await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
-            try await PurchaseUsecase().credits(storeId: store.id, user: .district("district-1"))
+            try await withDependencies {
+                $0[DistrictRepositoryKey.self] = DistrictRepositorySpy(districts: [.mock(id: "district-1", festivalId: "festival-1")])
+            } operation: {
+                try await PurchaseUsecase().credits(storeId: store.id, user: .district("district-1"))
+            }
+        }
+        var inactive = District.mock(id: "district-1", festivalId: "festival-1")
+        inactive.isActive = false
+        await #expect(throws: Error.unauthorized("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[DistrictRepositoryKey.self] = DistrictRepositorySpy(districts: [inactive])
+            } operation: {
+                try await PurchaseUsecase().credits(storeId: store.id, user: .district("district-1"))
+            }
         }
     }
 

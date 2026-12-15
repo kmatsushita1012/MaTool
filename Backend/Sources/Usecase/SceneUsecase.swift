@@ -210,6 +210,7 @@ struct SceneUsecase: SceneUsecaseProtocol {
         async let districtTask = getDistrict(districtId)
         async let performances = performanceRepository.query(by: districtId)
         let district = try await districtTask
+        let districtUser = districtRoleOrGuest(user, district: district)
 
         guard let edition = try await resolveActiveEdition(
             festivalId: district.festivalId,
@@ -230,7 +231,7 @@ struct SceneUsecase: SceneUsecaseProtocol {
         async let routesTask = routeRepository.query(by: districtId, editionId: edition.id)
         let (routes, periods) = try await (routesTask, periodsTask)
 
-        let filteredRoutes = routes.filter { isVisible(visibility: $0.visibility, user: user, district: district) }
+        let filteredRoutes = routes.filter { isVisible(visibility: $0.visibility, user: districtUser, district: district) }
 
         let routeWithPeriod: [(route: Route, period: Period)] = filteredRoutes.compactMap { route in
             if let period = periods.first(where: { $0.id == route.periodId }) {
@@ -263,7 +264,7 @@ struct SceneUsecase: SceneUsecaseProtocol {
             passages = []
         }
         let sanitizedPoints = currentRoute.map {
-            removeTimeIfNeeded(routeVisibility: $0.visibility, district: district, points: points, user: user)
+            removeTimeIfNeeded(routeVisibility: $0.visibility, district: district, points: points, user: districtUser)
         } ?? points
 
         return .init(

@@ -78,6 +78,29 @@ struct ImageUploadUsecaseTests {
         #expect(await images.presignKeys == [response.path])
     }
 
+    @Test("非参加町管理者にはDistrict画像の署名URLを発行しない")
+    func rejectsDistrictUploadForInactiveDistrict() async {
+        var district = District(id: "district-1", name: "District", festivalId: "festival-1")
+        district.isActive = false
+        let districts = DistrictRepositorySpy(districts: [district])
+        let images = ImageStorageClientSpy()
+
+        await #expect(throws: Error.unauthorized("ログインしてください。")) {
+            try await withDependencies {
+                $0[DistrictRepositoryKey.self] = districts
+                $0[ImageStorageClientKey.self] = images
+            } operation: {
+                _ = try await ImageUploadUsecase().issue(
+                    request(type: .district, id: district.id, variant: .dark),
+                    user: .district(district.id)
+                )
+            }
+        }
+
+        #expect(await images.presignKeys.isEmpty)
+        #expect(await districts.getIDs == [district.id])
+    }
+
     @Test("guest・別アカウント・別Role・不存在・Store・不正variant・MIMEでは署名しない")
     func rejectsUnauthorizedOrInvalidUploadURLRequestsBeforePresigning() async {
         let festival = Festival(

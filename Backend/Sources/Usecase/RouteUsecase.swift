@@ -46,14 +46,15 @@ struct RouteUsecase: RouteUsecaseProtocol {
             throw Error.notFound("指定されたルートが見つかりません")
         }
         let district = try await getDistrict(route.districtId)
-        let isVisible = isVisible(visibility: route.visibility, user: user, district: district)
+        let districtUser = districtRoleOrGuest(user, district: district)
+        let isVisible = isVisible(visibility: route.visibility, user: districtUser, district: district)
         if !isVisible {
             throw Error.forbidden("アクセス権限がありせん。このルートは非公開です。")
         }
         async let pointsTask = pointRepository.query(by: route.id)
         async let passagesTask = passageRepository.query(by: route.id)
         let (points, passages) = try await (pointsTask, passagesTask)
-        let sanitizedPoints = removeTimeIfNeeded(routeVisibility: route.visibility, district: district, points: points, user: user)
+        let sanitizedPoints = removeTimeIfNeeded(routeVisibility: route.visibility, district: district, points: points, user: districtUser)
         
         return .init(route: route, points: sanitizedPoints, passages: passages)
     }
@@ -62,7 +63,9 @@ struct RouteUsecase: RouteUsecaseProtocol {
         guard case let .district(userDistrictId) = user, userDistrictId == districtId else {
             throw Error.forbidden("対象地区の権限が必要です。")
         }
-        let district = try await getDistrict(districtId)
+        guard let district = try await districtRepository.get(id: districtId), district.isActive else {
+            throw Error.forbidden("対象地区の権限が必要です。")
+        }
         guard let target = try await editionRepository.get(id: editionId),
               target.festivalId == district.festivalId else {
             throw Error.notFound("指定されたEditionが見つかりません。")
@@ -107,8 +110,9 @@ struct RouteUsecase: RouteUsecaseProtocol {
                 return try await routeRepository.query(by: districtId, editionId: edition.id)
             }
         }()
+        let districtUser = districtRoleOrGuest(user, district: district)
         let filtered = routes.filter{
-            isVisible(visibility: $0.visibility, user: user, district: district)
+            isVisible(visibility: $0.visibility, user: districtUser, district: district)
         }
         return filtered
     }
@@ -119,7 +123,7 @@ struct RouteUsecase: RouteUsecaseProtocol {
             throw Error.unauthorized("アクセス権限がありません")
         }
         try validateChildRouteIDs(in: pack)
-        let district = try await getDistrict(districtId)
+        let district = try await getActiveDistrictForUpdate(districtId)
         try await ensureRouteEditable(district: district)
         let reindexedPoints = pack.points.normalized().reindexed()
         let reindexedPassages = pack.passages.reindexed()
@@ -146,7 +150,7 @@ struct RouteUsecase: RouteUsecaseProtocol {
             throw Error.unauthorized("アクセス権限がありません")
         }
         try validateChildRouteIDs(in: pack)
-        let district = try await getDistrict(old.districtId)
+        let district = try await getActiveDistrictForUpdate(old.districtId)
         try await ensureRouteEditable(district: district)
         let reindexedPoints = pack.points.normalized().reindexed()
         let reindexedPassages = pack.passages.reindexed()
@@ -168,7 +172,7 @@ struct RouteUsecase: RouteUsecaseProtocol {
         if old.districtId != user.id {
             throw Error.unauthorized("アクセス権限がありません")
         }
-        let district = try await getDistrict(old.districtId)
+        let district = try await getActiveDistrictForUpdate(old.districtId)
         try await ensureRouteEditable(district: district)
         try await routeRepository.delete(id: id)
         async let pointDeletion = pointRepository.delete(by: id)
@@ -197,6 +201,13 @@ extension RouteUsecase {
     private func getDistrict(_ id: District.ID) async throws -> District {
         guard let district = try await districtRepository.get(id: id) else {
             throw Error.notFound("指定された地区が見つかりません")
+        }
+        return district
+    }
+
+    private func getActiveDistrictForUpdate(_ id: District.ID) async throws -> District {
+        guard let district = try await districtRepository.get(id: id), district.isActive else {
+            throw Error.unauthorized("アクセス権限がありません")
         }
         return district
     }

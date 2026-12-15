@@ -161,6 +161,21 @@ struct SponsorshipUsecaseTest {
         }
     }
 
+    @Test("非参加町管理者は広告主GETでもGuest相当の401となる")
+    func advertiserPurchasesRejectsInactiveDistrictAsGuest() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+
+        await #expect(throws: Error.unauthorized("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[PurchaseRepositoryKey.self] = PurchaseRepositorySpy()
+                $0[DistrictRepositoryKey.self] = DistrictRepositorySpy(districts: [district])
+            } operation: {
+                try await SponsorshipUsecase().advertiserPurchases(user: .district(district.id))
+            }
+        }
+    }
+
     @Test("空の広告主IDは本人協賛・購入履歴の両方で拒否する")
     func emptyAdvertiserIdIsRejected() async {
         await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
