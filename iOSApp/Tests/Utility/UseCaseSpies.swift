@@ -110,9 +110,9 @@ actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         self.periodId = periodId
-        return response
+        return .loaded(response)
     }
 
     func receivedPeriodId() -> Period.ID? { periodId }
@@ -174,10 +174,16 @@ actor LaunchSceneUseCaseSpy: LaunchSceneUseCaseProtocol {
 
 actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
     private let result: Result<LaunchState, AppError>?
+    private let forcedResult: ForcedSignOutResult
     private(set) var calls = 0
+    private(set) var forcedSignOutRequests: [(UUID, String)] = []
 
-    init(result: Result<LaunchState, AppError>? = nil) {
+    init(
+        result: Result<LaunchState, AppError>? = nil,
+        forcedResult: ForcedSignOutResult = .ignored
+    ) {
         self.result = result
+        self.forcedResult = forcedResult
     }
 
     func callAsFunction(appState: Shared<AppState?>) async throws -> LaunchState {
@@ -185,6 +191,15 @@ actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
         if let result { return try result.get() }
         Issue.record("Unexpected SignOutUseCaseSpy call")
         throw SpyInvocationError.unexpected("SignOutUseCase")
+    }
+
+    func forceSignOut(
+        appState: Shared<AppState?>,
+        expectedSessionId: UUID,
+        accessTokenFingerprint: String
+    ) async -> ForcedSignOutResult {
+        forcedSignOutRequests.append((expectedSessionId, accessTokenFingerprint))
+        return forcedResult
     }
 }
 
@@ -216,7 +231,7 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         requestedDistrictIDs.append(districtId)
         Issue.record("Unexpected LoadDistrictStateUseCaseSpy call: \(districtId)")
         throw SpyInvocationError.unexpected("LoadDistrictStateUseCase \(districtId)")
@@ -226,13 +241,13 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
 
 actor ConfirmSignInUseCaseSpy: ConfirmSignInUseCaseProtocol {
     private(set) var passwords: [String] = []
-    private let result: Result<UserRole, AppError>
+    private let result: Result<ConfirmSignInState, AppError>
 
-    init(result: Result<UserRole, AppError>) {
+    init(result: Result<ConfirmSignInState, AppError>) {
         self.result = result
     }
 
-    func callAsFunction(password: String, appState: Shared<AppState?>?) async throws -> UserRole {
+    func callAsFunction(password: String, appState: Shared<AppState?>?) async throws -> ConfirmSignInState {
         passwords.append(password)
         return try result.get()
     }
@@ -301,7 +316,7 @@ actor SelectDistrictUseCaseSpy: SelectDistrictUseCaseProtocol {
 
     func callAsFunction(
         districtId: District.ID?, appState: Shared<AppState?>?
-    ) async throws -> Route.ID? {
+    ) async throws -> DistrictSelectionResult {
         districtIDs.append(districtId)
         throw error
     }

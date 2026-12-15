@@ -200,7 +200,7 @@ struct LoginFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.confirmSignIn(
-            .received(.success(.headquarter("festival")))
+            .received(.success(.signedIn(.headquarter("festival"))))
         ))))
         #expect(store.state.destination == nil)
         #expect(!store.state.isLoading)

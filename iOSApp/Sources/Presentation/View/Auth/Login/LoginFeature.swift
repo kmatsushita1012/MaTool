@@ -82,6 +82,10 @@ struct LoginFeature {
                 state.isLoading = false
                 state.errorMessage = nil
                 return .none
+            case .received(.success(.notAllowed)):
+                state.isLoading = false
+                state.errorMessage = nil
+                return .none
             case .received(.failure(let error)):
                 loginLogger.error("received: sign-in failed (\(String(reflecting: type(of: error)), privacy: .public))")
                 state.isLoading = false

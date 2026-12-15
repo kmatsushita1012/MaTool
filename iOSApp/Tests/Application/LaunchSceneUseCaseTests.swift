@@ -5,13 +5,17 @@ import Testing
 @testable import iOSApp
 
 struct LaunchSceneUseCaseTests {
-    private func festivalPack() -> LaunchFestivalPack {
+    private func festivalPack(
+        districts: [District] = [AppStateFixture.district()],
+        isLoginAllowed: Bool = true
+    ) -> LaunchFestivalPack {
         LaunchFestivalPack(
             festival: AppStateFixture.festival(),
             edition: nil,
-            districts: [AppStateFixture.district()],
+            districts: districts,
             periods: [AppStateFixture.period()],
-            locations: [], checkpoints: [], hazardSections: []
+            locations: [], checkpoints: [], hazardSections: [],
+            isLoginAllowed: isLoginAllowed
         )
     }
 
@@ -123,6 +127,66 @@ struct LaunchSceneUseCaseTests {
         #expect(state.wrappedValue?.selectedDistrict?.id == "district")
         #expect(state.wrappedValue?.routeState?.route.id == "route")
         #expect(Set(await fetcher.requestedResources()) == Set(["festival", "district"]))
+    }
+
+    @Test("参加可否がない場合はサインアウトし保存済み地区を解除して祭典ゲストへ戻す")
+    func disallowedLoginFallsBackToGuestFestival() async {
+        let signout = SignInSignOutSpy()
+        var auth = AuthProviderSpy().client
+        auth.initialize = {}
+        auth.getUserRole = { .district("district") }
+        auth.signOut = { await signout.record() }
+        let defaults = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "district")
+        let festivalPack = festivalPack(isLoginAllowed: false)
+        let fetcher = SignInSceneDataFetcherSpy(
+            festivalPack: festivalPack,
+            districtPack: districtPack()
+        )
+        let state = Shared<AppState?>(value: nil)
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[UserDefaltsManagerKey.self] = defaults
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[AppStatusClientKey.self] = AppStatusClientSpy()
+        } operation: { LaunchSceneUseCase() }
+
+        let (launchState, _) = await useCase(appState: state)
+
+        #expect(launchState == .festival(.guest))
+        #expect(state.wrappedValue?.festivalState.festival.id == "festival")
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(defaults.defaultFestivalId == "festival")
+        #expect(defaults.defaultDistrictId == nil)
+        #expect(await signout.count() == 1)
+    }
+
+    @Test("既定地区が参加一覧から消えていても許可済み管理ロールを維持し祭典へ戻す")
+    func inactiveDistrictFallsBackToFestivalAndKeepsAdminRole() async {
+        let activeDistrict = District(id: "other-district", name: "Other", festivalId: "festival")
+        var auth = AuthProviderSpy().client
+        auth.initialize = {}
+        auth.getUserRole = { .district("district") }
+        let defaults = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "district")
+        let fetcher = SignInSceneDataFetcherSpy(
+            festivalPack: festivalPack(districts: [activeDistrict]),
+            districtPack: districtPack()
+        )
+        let state = Shared<AppState?>(value: nil)
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[UserDefaltsManagerKey.self] = defaults
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[AppStatusClientKey.self] = AppStatusClientSpy()
+        } operation: { LaunchSceneUseCase() }
+
+        let (launchState, _) = await useCase(appState: state)
+
+        #expect(launchState == .festival(.district("district")))
+        #expect(state.wrappedValue?.festivalState.festival.id == "festival")
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(defaults.defaultDistrictId == nil)
     }
 
     @Test("起動時のEdition不一致ではFestivalとDistrictを両方再取得してから状態を作る")

@@ -185,6 +185,33 @@ actor LaunchPairSequenceDataFetcherSpy: SceneDataFetcherProtocol {
     }
 }
 
+actor FestivalSuccessDistrictFailureDataFetcherSpy: SceneDataFetcherProtocol {
+    private let festivalPack: LaunchFestivalPack
+    private var festivalCalls = 0
+    private var districtCalls = 0
+
+    init(festivalPack: LaunchFestivalPack) {
+        self.festivalPack = festivalPack
+    }
+
+    func launchFestival(festivalId: Festival.ID) async throws -> LaunchFestivalPack {
+        festivalCalls += 1
+        return festivalPack
+    }
+
+    func launchFestival(districtId: District.ID) async throws -> LaunchFestivalPack {
+        festivalCalls += 1
+        return festivalPack
+    }
+
+    func launchDistrict(districtId: District.ID, periodId: Period.ID?) async throws -> LaunchDistrictPack {
+        districtCalls += 1
+        throw AppError.be(.unauthorized("Unauthorized"))
+    }
+
+    func callCounts() -> (festival: Int, district: Int) { (festivalCalls, districtCalls) }
+}
+
 actor SelectFestivalDataFetcherSpy: SceneDataFetcherProtocol {
     private let responses: [Result<LaunchFestivalPack, Error>]
     private(set) var festivalRequests: [Festival.ID] = []

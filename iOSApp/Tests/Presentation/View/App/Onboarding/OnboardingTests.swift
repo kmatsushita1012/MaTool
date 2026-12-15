@@ -214,7 +214,7 @@ struct OnboardingFeatureTests {
         } withDependencies: { $0.installTestSpies() }
         store.exhaustivity = .off
 
-        await store.send(.districtDidSet(.success("route"))) {
+        await store.send(.districtDidSet(.success(.selected("route")))) {
             $0.isDistrictLoading = false
         }
         await store.receive(.delegate(.districtSelected("route")))
@@ -307,7 +307,7 @@ struct OnboardingFeatureTests {
         } withDependencies: { $0.installTestSpies() }
         store.exhaustivity = .off
 
-        await store.send(.districtDidSet(.success(nil))) {
+        await store.send(.districtDidSet(.success(.selected(nil)))) {
             $0.isDistrictLoading = false
         }
         await store.receive(.delegate(.districtSelected(nil)))
@@ -409,7 +409,7 @@ struct OnboardingFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.districtSelected(district))
-        await store.receive(.districtDidSet(.success("saved-route")))
+        await store.receive(.districtDidSet(.success(.selected("saved-route"))))
         await store.receive(.delegate(.districtSelected("saved-route")))
         #expect(await spy.districtIDs == [district.id])
         #expect(launch.wrappedValue == .district(.guest, "saved-route"))
@@ -451,8 +451,8 @@ private actor OnboardingSuccessSelectDistrictSpy: SelectDistrictUseCaseProtocol 
 
     init(returnedRouteID: Route.ID?) { self.returnedRouteID = returnedRouteID }
 
-    func callAsFunction(districtId: District.ID?, appState: Shared<AppState?>?) async throws -> Route.ID? {
+    func callAsFunction(districtId: District.ID?, appState: Shared<AppState?>?) async throws -> DistrictSelectionResult {
         districtIDs.append(districtId)
-        return returnedRouteID
+        return .selected(returnedRouteID)
     }
 }

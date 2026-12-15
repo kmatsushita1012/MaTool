@@ -4,6 +4,7 @@ import Foundation
 
 protocol SceneSessionCoordinatorProtocol: Sendable {
     func beginSession() async -> UUID
+    func beginSession(ifCurrent id: UUID) async -> UUID?
     func isCurrent(_ id: UUID) async -> Bool
 }
 
@@ -14,6 +15,11 @@ actor SceneSessionCoordinator: SceneSessionCoordinatorProtocol {
         let id = UUID()
         currentId = id
         return id
+    }
+
+    func beginSession(ifCurrent id: UUID) -> UUID? {
+        guard currentId == id else { return nil }
+        return beginSession()
     }
 
     func isCurrent(_ id: UUID) -> Bool {

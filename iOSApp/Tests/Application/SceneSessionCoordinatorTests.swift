@@ -23,4 +23,21 @@ struct SceneSessionCoordinatorTests {
 
         #expect(!(await coordinator.isCurrent(UUID())))
     }
+
+    @Test("現在のIDが一致する場合にだけセッションを置き換える")
+    func beginSessionIfCurrent() async {
+        let coordinator = SceneSessionCoordinator()
+        let first = await coordinator.beginSession()
+
+        let second = await coordinator.beginSession(ifCurrent: first)
+
+        #expect(second != nil)
+        #expect(!(await coordinator.isCurrent(first)))
+        if let second {
+            #expect(await coordinator.isCurrent(second))
+        } else {
+            Issue.record("有効なセッションIDを置き換えませんでした")
+        }
+        #expect(await coordinator.beginSession(ifCurrent: first) == nil)
+    }
 }

@@ -479,7 +479,7 @@ private actor FailingListDistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
     func callAsFunction(
         districtId: District.ID, periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         districtIDs.append(districtId)
         throw error
     }
