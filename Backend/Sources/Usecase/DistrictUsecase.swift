@@ -113,8 +113,8 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
             throw Error.badRequest("余興データに別の町の余興が含まれています。")
         }
         // 現在のDistrictを取得して、変更可能なプロパティのみ反映
-        guard let current = try await repository.get(id: id) else {
-            throw Error.notFound("指定された地区が見つかりません")
+        guard let current = try await repository.get(id: id), current.isActive else {
+            throw Error.unauthorized("アクセス権限がありません")
         }
         var mergedDistrict = mergeForDistrictRole(current: current, incoming: item.district)
         mergedDistrict.image = try await ImagePathFinalizer().finalize(

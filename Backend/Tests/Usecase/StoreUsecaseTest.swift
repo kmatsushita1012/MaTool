@@ -147,16 +147,43 @@ struct StoreUsecaseTest {
     @Test("広告主以外のユーザーは所有店舗一覧を取得できない")
     func nonAdvertisersCannotAccessStoreOperations() async {
         let repository = StoreRepositorySpy()
+        let districts = DistrictRepositorySpy()
         for user in [UserRole.guest, .district("district-1")] {
             do {
                 _ = try await withDependencies {
                     $0[StoreRepositoryKey.self] = repository
+                    $0[DistrictRepositoryKey.self] = districts
                 } operation: {
                     try await StoreUsecase().storesOwned(by: user)
                 }
                 Issue.record("非広告主が所有店舗を取得できた")
             } catch {
                 #expect((error as? Application.Error)?.localizedDescription == "広告主としてログインしてください。")
+            }
+        }
+    }
+
+    @Test("非参加町管理者はGuest相当の401、参加町管理者は従来の403となる")
+    func inactiveDistrictMatchesGuestForAdvertiserReads() async {
+        var inactive = District.mock(id: "district-1", festivalId: "festival-1")
+        inactive.isActive = false
+        let inactiveDistricts = DistrictRepositorySpy(districts: [inactive])
+        let activeDistricts = DistrictRepositorySpy(districts: [.mock(id: "district-1", festivalId: "festival-1")])
+
+        await #expect(throws: Error.unauthorized("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[StoreRepositoryKey.self] = StoreRepositorySpy()
+                $0[DistrictRepositoryKey.self] = inactiveDistricts
+            } operation: {
+                _ = try await StoreUsecase().storesOwned(by: .district(inactive.id))
+            }
+        }
+        await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
+            try await withDependencies {
+                $0[StoreRepositoryKey.self] = StoreRepositorySpy()
+                $0[DistrictRepositoryKey.self] = activeDistricts
+            } operation: {
+                _ = try await StoreUsecase().storesOwned(by: .district("district-1"))
             }
         }
     }

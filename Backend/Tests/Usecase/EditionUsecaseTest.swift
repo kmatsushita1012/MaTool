@@ -238,6 +238,29 @@ struct EditionUsecaseTest {
             _ = try await subject.query(festivalId: festival.id, user: .headquarter("festival-other"))
         }
     }
+
+    @Test("非参加町管理者はGuest相当の401、参加町管理者は従来の403となる")
+    func query_地区参加状態に応じた拒否結果() async {
+        var inactive = District.mock(id: "district-1", festivalId: "festival-1")
+        inactive.isActive = false
+        let inactiveRepository = DistrictRepositorySpy(districts: [inactive])
+        let activeRepository = DistrictRepositorySpy(districts: [.mock(id: "district-1", festivalId: "festival-1")])
+
+        await #expect(throws: Error.unauthorized("ログインしてください。")) {
+            _ = try await make(districtRepository: inactiveRepository).query(
+                festivalId: inactive.festivalId,
+                user: .district(inactive.id)
+            )
+        }
+        await #expect(throws: Error.forbidden("祭典本部の権限が必要です。")) {
+            _ = try await make(districtRepository: activeRepository).query(
+                festivalId: "festival-1",
+                user: .district("district-1")
+            )
+        }
+        #expect(await inactiveRepository.getIDs == [inactive.id])
+        #expect(await activeRepository.getIDs == ["district-1"])
+    }
 }
 
 private extension EditionUsecaseTest {
@@ -246,7 +269,7 @@ private extension EditionUsecaseTest {
         editionRepository: EditionRepositorySpy = .init(),
         activeEditionRepository: ActiveEditionRepositorySpy = .init(),
         periodRepository: PeriodRepositorySpy = .init(),
-        districtRepository: DistrictManagementRepositorySpy = .init(),
+        districtRepository: DistrictRepositoryProtocol = DistrictRepositorySpy(),
         routeRepository: RouteManagementRepositorySpy = .init(),
         pointRepository: PointManagementRepositorySpy = .init(),
         passageRepository: PassageManagementRepositorySpy = .init()

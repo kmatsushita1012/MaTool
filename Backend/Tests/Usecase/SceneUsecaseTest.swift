@@ -540,6 +540,38 @@ struct SceneUsecaseTest {
         #expect(passageRepository.queryCallCount == 0)
     }
 
+    @Test("非参加町の町管理者はGuest相当のルート取得範囲になる")
+    func fetchLaunchDistrictPack_非参加町はGuest相当() async throws {
+        let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
+        let period = Period.mock(id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let adminRoute = Route.mock(id: "admin-route", districtId: district.id, periodId: period.id, visibility: .admin)
+        let publicRoute = Route.mock(id: "public-route", districtId: district.id, periodId: period.id, visibility: .route)
+        let point = Point.mock(id: "point-1", routeId: publicRoute.id, time: .init(hour: 12, minute: 34))
+        let subject = make(
+            districtRepository: .init(getHandler: { _ in district }),
+            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            editionRepository: .init(getHandler: { _ in edition }),
+            periodRepository: .init(queryByEditionHandler: { _ in [period] }),
+            performanceRepository: .init(queryHandler: { _ in [] }),
+            routeRepository: .init(queryByEditionHandler: { _, _ in [adminRoute, publicRoute] }),
+            pointRepository: .init(queryHandler: { _ in [point] }),
+            passageRepository: .init(queryHandler: { _ in [] })
+        )
+
+        let result = try await subject.fetchLaunchDistrictPack(
+            districtId: district.id,
+            user: .district(district.id),
+            now: now
+        )
+
+        #expect(result.routes == [publicRoute])
+        #expect(result.currentRouteId == publicRoute.id)
+        #expect(result.points.first?.time == nil)
+    }
+
     @Test
     func fetchLaunchDistrictPack_正常_visibilityRouteで対象外ユーザーの時刻をマスク() async throws {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)

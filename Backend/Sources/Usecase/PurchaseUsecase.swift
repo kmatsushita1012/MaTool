@@ -19,6 +19,7 @@ protocol PurchaseUsecaseProtocol: Sendable {
 struct PurchaseUsecase: PurchaseUsecaseProtocol {
     @Dependency(\.advertisingEnvironment) var advertisingEnvironment
     @Dependency(StoreRepositoryKey.self) var stores
+    @Dependency(DistrictRepositoryKey.self) var districts
     @Dependency(CreditRepositoryKey.self) var creditsRepository
     @Dependency(PurchaseRepositoryKey.self) var purchases
     @Dependency(AppStoreClientKey.self) var appStore
@@ -34,7 +35,13 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
     ) async throws -> PurchaseResult {
         let verified = try await appStore.verifyPurchase(signedTransactionInfo: signedTransactionInfo)
         let product = try sponsorshipProduct(for: verified)
-        let ownerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: user)
+        let advertiserUser: UserRole
+        if product.plan == .silver {
+            advertiserUser = user
+        } else {
+            advertiserUser = try await districtUserRole(user)
+        }
+        let ownerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: advertiserUser)
         guard verified.environment == advertisingEnvironment.appStoreEnvironment.rawValue,
               verified.revocationDate == nil else {
             throw Error.conflict("返金済みまたは対象外の取引です。")
@@ -166,7 +173,13 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
     func lookup(signedTransactionInfo: String, user: UserRole) async throws -> PurchaseLookupResponse {
         let verified = try await appStore.verifyPurchase(signedTransactionInfo: signedTransactionInfo)
         let product = try sponsorshipProduct(for: verified)
-        let expectedOwnerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: user)
+        let advertiserUser: UserRole
+        if product.plan == .silver {
+            advertiserUser = user
+        } else {
+            advertiserUser = try await districtUserRole(user)
+        }
+        let expectedOwnerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: advertiserUser)
         let current = try await appStore.currentPurchase(transactionId: verified.transactionId, environment: verified.environment)
         guard current == verified, current.revocationDate == nil else {
             throw Error.conflict("Apple の現在の取引情報が一致しません。")
@@ -232,14 +245,15 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         guard let edition = try await activeEdition(festivalId: festivalId) else {
             throw Error.notFound("祭典の有効年度が設定されていません。")
         }
+        let effectiveUser = try await districtUserRole(user)
         var eligiblePlans: [SponsorshipPlan] = []
-        if case .advertiser = user {
-            let ownerId = try advertiserId(user)
+        if case .advertiser = effectiveUser {
+            let ownerId = try advertiserId(effectiveUser)
             eligiblePlans.append(contentsOf: try await sponsorships.query(ownerId: ownerId)
                 .filter { $0.editionId == edition.id && $0.revokedAt == nil && $0.ownerId == ownerId }
                 .map(\.plan))
         } else {
-            switch user {
+            switch effectiveUser {
             case .guest, .advertiser: break
             default: throw Error.forbidden("広告主としてログインしてください。")
             }
@@ -384,20 +398,23 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
     }
 
     func credits(storeId: Store.ID, user: UserRole) async throws -> CreditAccount {
-        let ownerId = try advertiserId(user)
+        let effectiveUser = try await districtUserRole(user)
+        let ownerId = try advertiserId(effectiveUser)
         guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else { throw Error.notFound("指定された店舗が見つかりません。") }
         guard let account = try await creditsRepository.get(storeId: storeId) else { throw Error.notFound("Credit 残高が見つかりません。") }
         return account
     }
 
     func history(storeId: Store.ID, user: UserRole) async throws -> [PurchaseHistoryItem] {
-        let ownerId = try advertiserId(user)
+        let effectiveUser = try await districtUserRole(user)
+        let ownerId = try advertiserId(effectiveUser)
         guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else { throw Error.notFound("指定された店舗が見つかりません。") }
         return try await purchases.history(storeId: storeId)
     }
 
     func claim(storeId: Store.ID, signedTransactionInfo: String, user: UserRole) async throws -> PurchaseResult {
-        let ownerId = try advertiserId(user)
+        let effectiveUser = try await districtUserRole(user)
+        let ownerId = try advertiserId(effectiveUser)
         guard let store = try await stores.getOwned(id: storeId, ownerId: ownerId) else { throw Error.notFound("指定された店舗が見つかりません。") }
         let verified = try await appStore.verifyPurchase(signedTransactionInfo: signedTransactionInfo)
         guard verified.appAccountToken == store.purchaseAccountToken else {
@@ -784,6 +801,11 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         default:
             throw Error.forbidden("広告主としてログインしてください。")
         }
+    }
+
+    private func districtUserRole(_ user: UserRole) async throws -> UserRole {
+        guard case let .district(districtId) = user else { return user }
+        return districtRoleOrGuest(user, district: try await districts.get(id: districtId))
     }
 
     private func validate(_ record: PurchaseRecord, matches purchase: VerifiedPurchase, store: Store) throws {

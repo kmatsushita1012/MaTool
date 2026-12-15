@@ -17,6 +17,7 @@ protocol StoreUsecaseProtocol: Sendable {
 struct StoreUsecase: StoreUsecaseProtocol {
     @Dependency(\.advertisingEnvironment) var advertisingEnvironment
     @Dependency(StoreRepositoryKey.self) var stores
+    @Dependency(DistrictRepositoryKey.self) var districts
     @Dependency(FestivalRepositoryKey.self) var festivals
     @Dependency(ActiveEditionRepositoryKey.self) var activeEditions
     @Dependency(EditionRepositoryKey.self) var editions
@@ -27,7 +28,7 @@ struct StoreUsecase: StoreUsecaseProtocol {
     }
 
     func create(festivalId: Festival.ID, request: StoreCreateRequest, user: UserRole) async throws -> Store {
-        let ownerId = try advertiserId(user)
+        let ownerId = try await advertiserId(user)
         try validate(name: request.name, address: request.address, businessHours: request.businessHours, description: request.description, coordinate: request.coordinate)
         guard try await festivals.get(id: festivalId) != nil else { throw Error.notFound("指定された祭典が見つかりません。") }
 
@@ -55,7 +56,7 @@ struct StoreUsecase: StoreUsecaseProtocol {
     }
 
     func get(id: Store.ID, user: UserRole) async throws -> Store {
-        let ownerId = try advertiserId(user)
+        let ownerId = try await advertiserId(user)
         guard let item = try await stores.getOwned(id: id, ownerId: ownerId) else {
             throw Error.notFound("指定された店舗が見つかりません。")
         }
@@ -63,7 +64,7 @@ struct StoreUsecase: StoreUsecaseProtocol {
     }
 
     func put(id: Store.ID, request: Store, user: UserRole) async throws -> Store {
-        let ownerId = try advertiserId(user)
+        let ownerId = try await advertiserId(user)
         guard id == request.id else { throw Error.badRequest("URLの店舗IDと送信データの店舗IDが一致しません。") }
         guard let current = try await stores.getOwned(id: id, ownerId: ownerId) else {
             throw Error.notFound("指定された店舗が見つかりません。")
@@ -133,8 +134,14 @@ struct StoreUsecase: StoreUsecaseProtocol {
             .map { PublicStore(store: $0, hideImages: $0.ownerPaused || goldOwners.contains($0.ownerId)) }
     }
 
-    private func advertiserId(_ user: UserRole) throws -> String {
-        switch user {
+    private func advertiserId(_ user: UserRole) async throws -> String {
+        let effectiveUser: UserRole
+        if case let .district(districtId) = user {
+            effectiveUser = districtRoleOrGuest(user, district: try await districts.get(id: districtId))
+        } else {
+            effectiveUser = user
+        }
+        switch effectiveUser {
         case let .advertiser(id) where !id.isEmpty:
             return id
         case .guest:

@@ -25,7 +25,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
     @Dependency(PassageRepositoryKey.self) var passageRepository
 
     func query(festivalId: Festival.ID, user: UserRole) async throws -> EditionListResponse {
-        try authorize(festivalId: festivalId, user: user)
+        try await authorize(festivalId: festivalId, user: user)
         try await requireFestival(festivalId)
 
         async let editionsTask = editionRepository.query(by: festivalId)
@@ -42,7 +42,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
     }
 
     func create(festivalId: Festival.ID, year: Int, user: UserRole) async throws -> EditionPack {
-        try authorize(festivalId: festivalId, user: user)
+        try await authorize(festivalId: festivalId, user: user)
         try await requireFestival(festivalId)
         try validate(year: year)
         guard try await editionRepository.get(festivalId: festivalId, year: year) == nil else {
@@ -55,7 +55,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
     }
 
     func get(festivalId: Festival.ID, year: Int, user: UserRole) async throws -> EditionPack {
-        try authorize(festivalId: festivalId, user: user)
+        try await authorize(festivalId: festivalId, user: user)
         try await requireFestival(festivalId)
         try validate(year: year)
         guard let edition = try await editionRepository.get(festivalId: festivalId, year: year) else {
@@ -65,7 +65,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
     }
 
     func put(festivalId: Festival.ID, year: Int, pack: EditionPack, user: UserRole) async throws -> EditionPack {
-        try authorize(festivalId: festivalId, user: user)
+        try await authorize(festivalId: festivalId, user: user)
         try await requireFestival(festivalId)
         try validate(year: year)
 
@@ -101,7 +101,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
     }
 
     func putActive(festivalId: Festival.ID, editionId: Edition.ID, user: UserRole) async throws -> ActiveEdition {
-        try authorize(festivalId: festivalId, user: user)
+        try await authorize(festivalId: festivalId, user: user)
         try await requireFestival(festivalId)
         guard let edition = try await editionRepository.get(id: editionId), edition.festivalId == festivalId else {
             throw Error.notFound("指定されたEditionが見つかりません。")
@@ -121,9 +121,15 @@ struct EditionUsecase: EditionUsecaseProtocol {
         }
     }
 
-    private func authorize(festivalId: Festival.ID, user: UserRole) throws {
-        guard case let .headquarter(id) = user else {
-            if case .guest = user {
+    private func authorize(festivalId: Festival.ID, user: UserRole) async throws {
+        let effectiveUser: UserRole
+        if case let .district(districtId) = user {
+            effectiveUser = districtRoleOrGuest(user, district: try await districtRepository.get(id: districtId))
+        } else {
+            effectiveUser = user
+        }
+        guard case let .headquarter(id) = effectiveUser else {
+            if case .guest = effectiveUser {
                 throw Error.unauthorized("ログインしてください。")
             }
             throw Error.forbidden("祭典本部の権限が必要です。")

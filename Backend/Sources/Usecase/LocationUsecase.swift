@@ -39,8 +39,12 @@ struct LocationUsecase: LocationUsecaseProtocol {
         }
 
         if case let .district(districtId) = user {
-            let location = try await locationRepository.get(festivalId: festivalId, districtId: districtId)
-            return location.map { [$0] } ?? []
+            guard let location = try await locationRepository.get(festivalId: festivalId, districtId: districtId) else {
+                return []
+            }
+            let district = try await districtRepository.get(id: districtId)
+            guard case .district = districtRoleOrGuest(user, district: district) else { return [] }
+            return [location]
         }
 
         return []
@@ -53,7 +57,8 @@ struct LocationUsecase: LocationUsecaseProtocol {
 
         let periods = try await fetchPeriodsForLocationVisibility(festivalId: district.festivalId)
         let isPublic = LocationPublicAccess.isPublic(now: now, periods: periods)
-        let canViewOutside = LocationPublicAccess.canViewOutsidePublicHours(user: user, districtId: district.id)
+        let districtUser = districtRoleOrGuest(user, district: district)
+        let canViewOutside = LocationPublicAccess.canViewOutsidePublicHours(user: districtUser, districtId: district.id)
 
         guard isPublic || canViewOutside else { return nil }
 
@@ -67,8 +72,8 @@ struct LocationUsecase: LocationUsecaseProtocol {
         guard user.id == location.districtId else {
             throw Error.unauthorized("アクセス権限がありません")
         }
-        guard let district = try await districtRepository.get(id: location.districtId) else {
-            throw Error.notFound("地区が見つかりません")
+        guard let district = try await districtRepository.get(id: location.districtId), district.isActive else {
+            throw Error.unauthorized("アクセス権限がありません")
         }
         return try await locationRepository.put(location, festivalId: district.festivalId)
     }
@@ -77,8 +82,8 @@ struct LocationUsecase: LocationUsecaseProtocol {
         guard user.id == districtId else {
             throw Error.unauthorized("アクセス権限がありません")
         }
-        guard let district = try await districtRepository.get(id: districtId) else {
-            throw Error.notFound("地区が見つかりません")
+        guard let district = try await districtRepository.get(id: districtId), district.isActive else {
+            throw Error.unauthorized("アクセス権限がありません")
         }
         try await locationRepository.delete(festivalId: district.festivalId, districtId: district.id)
     }
