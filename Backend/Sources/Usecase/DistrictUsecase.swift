@@ -17,7 +17,8 @@ enum DistrictUsecaseKey: DependencyKey {
 protocol DistrictUsecaseProtocol: Sendable {
     func query(by regionId: String) async throws -> [District]
     func get(_ id: String) async throws -> DistrictPack
-    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws -> DistrictPack
+    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws
+        -> DistrictPack
     func postReissue(user: UserRole, districtId: String, email: String) async throws -> DistrictPack
     func put(id: String, item: DistrictPack, user: UserRole) async throws -> DistrictPack
     func put(id: String, district: District, user: UserRole) async throws -> District
@@ -31,24 +32,26 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
     @Dependency(FestivalRepositoryKey.self) var festivalRepository
     @Dependency(PerformanceRepositoryKey.self) var peformanceRepository
     @Dependency(AuthManagerFactoryKey.self) var managerFactory
-    
+
     func query(by regionId: String) async throws -> [District] {
         let items = try await repository.query(by: regionId)
         return items
     }
-    
+
     func get(_ id: String) async throws -> DistrictPack {
         let district = try await repository.get(id: id)
         guard let district else { throw Error.notFound("指定された地区が見つかりません") }
-        
+
         let performances = try await peformanceRepository.query(by: id)
-        
+
         return .init(district: district, performances: performances)
     }
-    
-    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws -> DistrictPack {
+
+    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws
+        -> DistrictPack
+    {
         // 認可チェック
-        guard case let .headquarter(id) = user, headquarterId == id  else {
+        guard case let .headquarter(id) = user, headquarterId == id else {
             throw Error.unauthorized()
         }
 
@@ -130,13 +133,13 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
                 nowYear: SimpleDate.now.year
             )
         }
-        
+
         let oldPerformances = try await peformanceRepository.query(by: districtId)
         let performances = try await oldPerformances.update(with: item.performances, repository: peformanceRepository)
-        
+
         return .init(district: district, performances: performances)
     }
-    
+
     // HQ権限
     func put(id: String, district: District, user: UserRole) async throws -> District {
         guard case let .headquarter(hqId) = user, district.festivalId == hqId, id == district.id else {
@@ -148,7 +151,7 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
         }
         let merged = mergeForHQRole(current: current, incoming: district)
         let result = try await repository.put(id: id, item: merged)
-        
+
         return result
     }
 }
@@ -168,7 +171,7 @@ extension DistrictUsecase {
 
         return result
     }
-    
+
     // HQ権限: order, group, isEditable のみ変更可能。他は current を維持
     private func mergeForHQRole(current: District, incoming: District) -> District {
         var result = current

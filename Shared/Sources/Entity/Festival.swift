@@ -37,15 +37,14 @@ public struct Festival: Entity, Identifiable {
     }
 }
 
-
 // MARK: - Checkpoint
 public struct Checkpoint: Entity, Identifiable {
     public let id: String
     public let festivalId: Festival.ID
     public var name: String
     @NullEncodable public var description: String? = nil
-    
-    public init(id: String, name: String = "", festivalId:Festival.ID, description: String? = nil) {
+
+    public init(id: String, name: String = "", festivalId: Festival.ID, description: String? = nil) {
         self.id = id
         self.name = name
         self.festivalId = festivalId
@@ -59,7 +58,7 @@ public struct HazardSection: Entity, Identifiable {
     public var title: String
     public let festivalId: Festival.ID
     public var coordinates: [Coordinate]
-    
+
     public init(id: String, title: String = "", festivalId: Festival.ID, coordinates: [Coordinate] = []) {
         self.id = id
         self.title = title

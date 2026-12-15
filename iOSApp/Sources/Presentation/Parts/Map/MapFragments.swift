@@ -16,7 +16,7 @@ class PointAnnotation: MKPointAnnotation {
         case time(Int)
     }
     let entry: PointEntry
-    
+
     init(_ entry: PointEntry, style: Stryle) {
         self.entry = entry
         super.init()
@@ -33,11 +33,11 @@ class PointAnnotation: MKPointAnnotation {
 
             self.title = hasSuffix ? "\(index+1): \(titleText)" : "\(index+1)"
         }
-        
+
     }
 }
 
-extension PointAnnotation{
+extension PointAnnotation {
     override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? PointAnnotation else { return false }
         return self.entry == other.entry
@@ -111,7 +111,6 @@ final class FloatCurrentAnnotation: FloatAnnotation {
     }
 }
 
-
 final class FloatAnnotationView: MKAnnotationView {
     static let identifier = "FloatAnnotationView"
 
@@ -120,38 +119,39 @@ final class FloatAnnotationView: MKAnnotationView {
             configure()
         }
     }
-    
-    init(_ annotation: FloatAnnotation?){
+
+    init(_ annotation: FloatAnnotation?) {
         super.init(annotation: annotation, reuseIdentifier: Self.identifier)
         configure()
     }
-    
+
     @MainActor required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
+
     private func configure() {
-        
-        let primaryColor = UIColor{ trait in
+
+        let primaryColor = UIColor { trait in
             trait.userInterfaceStyle == .dark ? .white : .black
         }
-        
-        let inverseColor = UIColor{ trait in
+
+        let inverseColor = UIColor { trait in
             trait.userInterfaceStyle == .dark ? .black : .white
         }
 
         guard let annotation else { return }
         guard let title = annotation.title else { return }
-        
+
         // ベース画像（赤い丸）
         guard let baseImage = UIImage(systemName: "circle.circle.fill") else { return }
         let tintedImage = baseImage.withTintColor(.red, renderingMode: .alwaysOriginal)
 
         // スケールアップ
         let scale: CGFloat = 2
-        let baseSize = CGSize(width: tintedImage.size.width * scale,
-                              height: tintedImage.size.height * scale)
-        
+        let baseSize = CGSize(
+            width: tintedImage.size.width * scale,
+            height: tintedImage.size.height * scale)
+
         //影
         let shadowColor = inverseColor.cgColor
         let shadowOffset = CGSize(width: 0, height: 2)
@@ -161,10 +161,11 @@ final class FloatAnnotationView: MKAnnotationView {
         let outlineFontSize = 14
         let textColor = primaryColor
         let outlineColor = inverseColor
-        
+
         let font = UIFont.systemFont(ofSize: CGFloat(outlineFontSize), weight: .bold)
-        let outlineFont = UIFont.systemFont(ofSize: font.pointSize,
-                                            weight: .black)
+        let outlineFont = UIFont.systemFont(
+            ofSize: font.pointSize,
+            weight: .black)
         // テキストサイズを計算
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
         let textSize = (title! as NSString).size(withAttributes: attributes)
@@ -174,7 +175,7 @@ final class FloatAnnotationView: MKAnnotationView {
             width: max(baseSize.width, textSize.width),
             height: baseSize.height + textSize.height + 4
         )
-        
+
         // テキストの位置
         let textCenter = CGPoint(
             x: newSize.width / 2,
@@ -190,40 +191,45 @@ final class FloatAnnotationView: MKAnnotationView {
         let renderedImage = renderer.image { context in
             //影
             let cgContext = context.cgContext
-            cgContext.setShadow(offset: shadowOffset,
-                                    blur: shadowRadius,
-                                    color: shadowColor)
+            cgContext.setShadow(
+                offset: shadowOffset,
+                blur: shadowRadius,
+                color: shadowColor)
             // ベース画像を上に描画
             let baseOrigin = CGPoint(
                 x: (newSize.width - baseSize.width) / 2,
                 y: 0
             )
             tintedImage.draw(in: CGRect(origin: baseOrigin, size: baseSize))
-            
+
             // 1. アウトライン用（少し大きめフォント、白）
-            (title! as NSString).draw(at: textOrigin, withAttributes: [
-                .font: outlineFont,
-                .foregroundColor: outlineColor
-            ])
+            (title! as NSString).draw(
+                at: textOrigin,
+                withAttributes: [
+                    .font: outlineFont,
+                    .foregroundColor: outlineColor,
+                ])
 
             // 2. 本体文字（黒）
-            (title! as NSString).draw(at: textOrigin, withAttributes: [
-                .font: font,
-                .foregroundColor: textColor
-            ])
+            (title! as NSString).draw(
+                at: textOrigin,
+                withAttributes: [
+                    .font: font,
+                    .foregroundColor: textColor,
+                ])
         }
 
         self.image = renderedImage
 
         // 座標を画像の中心に合わせる
-        let offsetY = textSize.height / 2 
+        let offsetY = textSize.height / 2
         self.centerOffset = CGPoint(x: 0, y: Int(offsetY))
-        
+
         displayPriority = .required
         zPriority = .max
         canShowCallout = false
     }
-    
+
 }
 
 extension FloatAnnotationView {
@@ -248,12 +254,12 @@ final class PathPolyline: MKPolyline {
         self.init(coordinates: coordinates, count: coordinates.count)
         self.color = color
     }
-    
+
     convenience init(_ coordinates: [Coordinate], color: UIColor = .systemBlue) {
-        self.init(coordinates: coordinates.map{ $0.toCL() }, count: coordinates.count)
+        self.init(coordinates: coordinates.map { $0.toCL() }, count: coordinates.count)
         self.color = color
     }
-    
+
     func renderer() -> MKOverlayRenderer {
         let renderer = MKPolylineRenderer(overlay: self)
         renderer.strokeColor = color
@@ -363,13 +369,13 @@ final class DistrictAreaLabelAnnotationView: MKAnnotationView {
 
 extension DistrictAreaLabelAnnotationView {
     static func view(for mapView: MKMapView, annotation: DistrictAreaLabelAnnotation) -> MKAnnotationView {
-        let annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? DistrictAreaLabelAnnotationView
+        let annotationView =
+            mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? DistrictAreaLabelAnnotationView
             ?? DistrictAreaLabelAnnotationView(annotation: annotation, reuseIdentifier: identifier)
         annotationView.annotation = annotation
         return annotationView
     }
 }
-
 
 fileprivate extension UIImage {
     /// 元の画像に指定されたシャドウを描画して imageWithShadow を返す
@@ -436,14 +442,14 @@ extension MapViewRepresentable {
     func update(points: [PointAnnotation]?, in mapView: MKMapView, ) {
         let oldAnnotations = mapView.annotations.compactMap { $0 as? PointAnnotation }
         let newPoints = points ?? []
-        
+
         for point in newPoints where !oldAnnotations.contains(where: { $0 == point }) {
             mapView.addAnnotation(point)
         }
         let toRemove = oldAnnotations.filter { !newPoints.contains($0) }
         mapView.removeAnnotations(toRemove)
     }
-    
+
     func update(polylines: [PathPolyline]?, in mapView: MKMapView, ) {
         let oldPolylines = mapView.overlays.compactMap { $0 as? PathPolyline }
         let newPolylines = polylines ?? []
@@ -455,7 +461,7 @@ extension MapViewRepresentable {
         }
         mapView.removeOverlays(toRemovePoly)
     }
-    
+
     func update(float: FloatAnnotation?, in mapView: MKMapView) {
         let old = mapView.annotations.compactMap { $0 as? FloatAnnotation }
         let toRemove = old.filter { $0 != float }
@@ -466,12 +472,12 @@ extension MapViewRepresentable {
             mapView.removeAnnotations(toRemove)
         }
     }
-    
+
     func update(coordinates: [Coordinate], in mapView: MKMapView) {
         let newCoordinates = coordinates.map { $0.toCL() }
-        
+
         let oldAnnotations = mapView.annotations.compactMap { $0 as? MKPointAnnotation }
-        
+
         for coordinate in newCoordinates where !oldAnnotations.contains(where: { $0.coordinate == coordinate }) {
             let annotation = MKPointAnnotation()
             annotation.coordinate = coordinate
@@ -487,11 +493,11 @@ extension MapViewRepresentable {
 
 class MapCoordinator<Parent: MapViewRepresentable>: NSObject, MKMapViewDelegate {
     var parent: Parent
-    
+
     init(_ parent: Parent) {
         self.parent = parent
     }
-    
+
     //MARK: - MKMapViewDelegate
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
         if annotation is MKUserLocation {
@@ -508,14 +514,14 @@ class MapCoordinator<Parent: MapViewRepresentable>: NSObject, MKMapViewDelegate 
         }
         return nil
     }
-    
+
     func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
         // 膨らみ防止
         if let annotation = view.annotation {
             mapView.deselectAnnotation(annotation, animated: false)
         }
     }
-    
+
     func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
         if let polygon = overlay as? DistrictPolygonOverlay {
             return polygon.renderer()
@@ -525,7 +531,7 @@ class MapCoordinator<Parent: MapViewRepresentable>: NSObject, MKMapViewDelegate 
         }
         return MKOverlayRenderer()
     }
-    
+
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
         parent.region = mapView.region
     }

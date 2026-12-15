@@ -24,7 +24,7 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
     private let tableName: String
     private let encoder = DynamoDBEncoder()
     private let decoder = DynamoDBDecoder()
-    
+
     init(region: String = Self.defaultRegion, tableName: String, endpoint: String? = nil) throws {
         if let endpoint {
             var config = try DynamoDBClient.DynamoDBClientConfig(region: region)
@@ -37,14 +37,14 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         }
         self.tableName = tableName
     }
-    
+
     // MARK: put
     func put<R: RecordProtocol>(_ record: R) async throws {
         let attrs = try encoder.encode(record)
         let input = PutItemInput(item: attrs, tableName: tableName)
         let _ = try await client.putItem(input: input)
     }
-    
+
     // MARK: get
     func get<T: RecordProtocol>(keys: [String: Codable], as type: T.Type) async throws -> T? {
         try await get(keys: keys, consistentRead: false, as: type)
@@ -57,19 +57,19 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
             key: key,
             tableName: tableName
         )
-        
+
         let output = try await client.getItem(input: input)
         guard let item = output.item else { return nil }
         return try decoder.decode(item, as: T.self)
     }
-    
+
     // MARK: delete
     func delete(keys: [String: Codable]) async throws {
         let key = try keys.toExpression()
         let input = DeleteItemInput(key: key, tableName: tableName)
         let _ = try await client.deleteItem(input: input)
     }
-    
+
     // MARK: scan
     func scan<T: RecordProtocol>(_ type: T.Type, ignoreDecodeError: Bool) async throws -> [T] {
         var records: [T] = []
@@ -94,7 +94,7 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
 
         return records
     }
-    
+
     // MARK: query
     func query<T: RecordProtocol>(
         indexName: String? = nil,
@@ -127,16 +127,16 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         guard indexName == nil || !consistentRead else {
             throw Error.internalServerError("GSI Query では ConsistentRead を利用できません。")
         }
-        
+
         precondition(!keyConditions.isEmpty, "KeyCondition must not be empty")
         guard limit != 0 else { return [] }
-        
+
         var keyExprs: [String] = []
         var filterExprs: [String] = []
-        
+
         var expressionNames: [String: String] = [:]
         var expressionValues: [String: AttributeValue] = [:]
-        
+
         // KeyConditionExpression
         for condition in keyConditions {
             let (expr, names, values) = try condition.toExpression()
@@ -144,9 +144,9 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
             expressionNames.merge(names) { $1 }
             expressionValues.merge(values) { $1 }
         }
-        
+
         let keyConditionExpression = keyExprs.joined(separator: " AND ")
-        
+
         // FilterExpression
         if !filterConditions.isEmpty {
             for filter in filterConditions {
@@ -257,7 +257,6 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
     }
 }
 
-
 // MARK: - QueryCondition +
 fileprivate extension QueryCondition {
     func toExpression() throws -> (
@@ -266,7 +265,7 @@ fileprivate extension QueryCondition {
         values: [String: AttributeValue]
     ) {
         let encoder = DynamoDBEncoder()
-        
+
         switch self {
         case .equals(let field, let value):
             return (
@@ -274,21 +273,21 @@ fileprivate extension QueryCondition {
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(value)]
             )
-            
+
         case .beginsWith(let field, let prefix):
             return (
                 "begins_with(#\(field), :\(field))",
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(prefix)]
             )
-            
+
         case .between(let field, let lower, let upper):
             return (
                 "#\(field) BETWEEN :\(field)_l AND :\(field)_u",
                 ["#\(field)": field],
                 [
                     ":\(field)_l": try encoder.encodeKey(lower),
-                    ":\(field)_u": try encoder.encodeKey(upper)
+                    ":\(field)_u": try encoder.encodeKey(upper),
                 ]
             )
         }
@@ -303,7 +302,7 @@ fileprivate extension FilterCondition {
         values: [String: AttributeValue]
     ) {
         let encoder = DynamoDBEncoder()
-        
+
         switch self {
         case .equals(let field, let value):
             return (
@@ -311,14 +310,14 @@ fileprivate extension FilterCondition {
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(value)]
             )
-            
+
         case .beginsWith(let field, let prefix):
             return (
                 "begins_with(#\(field), :\(field))",
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(prefix)]
             )
-            
+
         case .contains(let field, let substring):
             return (
                 "contains(#\(field), :\(field))",
@@ -336,7 +335,7 @@ fileprivate extension Dictionary where Key == String, Value == Codable {
             let encoded = try encoder.encodeKey(value)
             keyDict[key] = encoded
         }
-        
+
         return keyDict
     }
 }

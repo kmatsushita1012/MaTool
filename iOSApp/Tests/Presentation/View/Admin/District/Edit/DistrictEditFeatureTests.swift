@@ -15,14 +15,17 @@ struct DistrictEditFeatureTests {
         let newCoordinate = Coordinate(latitude: 34, longitude: 138)
         var initial = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
         initial.district.base = oldCoordinate
-        initial.destination = .base(.init(
-            coordinate: oldCoordinate,
-            regionOrigin: oldCoordinate,
-            title: "会所位置"
-        ))
+        initial.destination = .base(
+            .init(
+                coordinate: oldCoordinate,
+                regionOrigin: oldCoordinate,
+                title: "会所位置"
+            ))
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.base(.mapTapped(newCoordinate)))))
@@ -37,9 +40,12 @@ struct DistrictEditFeatureTests {
         #expect(store.state.district.area == previousArea)
 
         await store.send(.performanceEditTapped(fixture.performance))
-        await store.send(.destination(.presented(.performance(
-            .binding(.set(\.item.name, "演目を編集中"))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .performance(
+                        .binding(.set(\.item.name, "演目を編集中"))
+                    ))))
         #expect(store.state.destination?.performance?.item.name == "演目を編集中")
         #expect(store.state.performances == [fixture.performance])
         await store.finish()
@@ -175,10 +181,13 @@ struct DistrictEditFeatureTests {
 
         await uploadSpy.failUpload(with: "offline")
         let uploadID = UUID()
-        await store.send(.imageEdit(.photoSelected(
-            id: uploadID,
-            item: PhotosPickerItem(itemIdentifier: "picked-b")
-        ))) {
+        await store.send(
+            .imageEdit(
+                .photoSelected(
+                    id: uploadID,
+                    item: PhotosPickerItem(itemIdentifier: "picked-b")
+                ))
+        ) {
             $0.imageEdit.activeUploadID = uploadID
             $0.imageEdit.lightDraft = .loading
         }
@@ -228,11 +237,12 @@ struct DistrictEditFeatureTests {
         #expect(store.state.performances == [fixture.performance])
 
         await store.send(.baseTapped) {
-            $0.destination = .base(.init(
-                coordinate: nil,
-                regionOrigin: fixture.festivalBase,
-                title: "会所位置"
-            ))
+            $0.destination = .base(
+                .init(
+                    coordinate: nil,
+                    regionOrigin: fixture.festivalBase,
+                    title: "会所位置"
+                ))
         }
         #expect(store.state.destination?.base?.region?.center.latitude == fixture.festivalBase.latitude)
         #expect(store.state.destination?.base?.region?.center.longitude == fixture.festivalBase.longitude)
@@ -267,9 +277,10 @@ struct DistrictEditFeatureTests {
     @MainActor
     func 地区詳細未ロード時に編集状態を作らない() async {
         let fixture = DistrictEditFixture()
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: fixture.festivalPack
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: fixture.festivalPack
+            ))
         let store = TestStore(
             initialState: DistrictDashboardFeature.State(fixture.district, appState: appState)
         ) {
@@ -325,7 +336,9 @@ struct DistrictEditFeatureTests {
         initial.imageEdit.activeUploadID = UUID()
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.imageEdit(.closeTapped))
         #expect(store.state.isImageEditPresented)
@@ -361,15 +374,18 @@ struct DistrictEditFeatureTests {
         initial.district.base = Coordinate(latitude: 34, longitude: 138)
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.baseTapped) {
             let coordinate = Coordinate(latitude: 34, longitude: 138)
-            $0.destination = .base(.init(
-                coordinate: coordinate,
-                regionOrigin: coordinate,
-                title: "会所位置"
-            ))
+            $0.destination = .base(
+                .init(
+                    coordinate: coordinate,
+                    regionOrigin: coordinate,
+                    title: "会所位置"
+                ))
         }
         #expect(store.state.destination?.base?.coordinate == initial.district.base)
         await store.finish()
@@ -382,7 +398,9 @@ struct DistrictEditFeatureTests {
         let initial = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.performanceAddTapped)
@@ -401,7 +419,9 @@ struct DistrictEditFeatureTests {
         initial.alert = AlertFeature.error("offline")
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.alert(.presented(.okTapped))) {
             $0.alert = nil
@@ -416,14 +436,17 @@ struct DistrictEditFeatureTests {
         let fixture = DistrictEditFixture()
         let newBase = Coordinate(latitude: 34.5, longitude: 138.5)
         var initial = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
-        initial.destination = .base(.init(
-            coordinate: newBase,
-            regionOrigin: newBase,
-            title: "会所位置"
-        ))
+        initial.destination = .base(
+            .init(
+                coordinate: newBase,
+                regionOrigin: newBase,
+                title: "会所位置"
+            ))
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.base(.doneTapped))))
@@ -439,13 +462,15 @@ struct DistrictEditFeatureTests {
         let coords = [
             Coordinate(latitude: 35, longitude: 139),
             Coordinate(latitude: 35.1, longitude: 139.1),
-            Coordinate(latitude: 35.2, longitude: 139)
+            Coordinate(latitude: 35.2, longitude: 139),
         ]
         var initial = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
         initial.destination = .area(.init(coordinates: coords, origin: fixture.festivalBase))
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.area(.doneTapped))))
@@ -464,7 +489,9 @@ struct DistrictEditFeatureTests {
         initial.destination = .performance(.init(item: updated))
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.performance(.doneTapped))))
@@ -486,7 +513,9 @@ struct DistrictEditFeatureTests {
         let initialState = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
         let store = TestStore(initialState: initialState) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.imageEditTapped) { $0.isImageEditPresented = true }
         await store.send(.imageEdit(.closeTapped)) { $0.isImageEditPresented = false }
@@ -502,7 +531,9 @@ struct DistrictEditFeatureTests {
         fixture.appState.withLock { $0 = nil }
         let store = TestStore(initialState: initial) {
             DistrictEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.baseTapped)
         #expect(store.state.destination == nil)
@@ -553,16 +584,17 @@ private struct DistrictEditFixture {
         self.district = district
         self.performance = performance
         self.festivalPack = festivalPack
-        appState = Shared(value: AppState(
-            festivalPack: festivalPack,
-            districtPack: LaunchDistrictPack(
-                performances: [performance],
-                routes: [],
-                points: [],
-                passages: [],
-                currentRouteId: nil
-            ),
-            districtId: district.id,
-        ))
+        appState = Shared(
+            value: AppState(
+                festivalPack: festivalPack,
+                districtPack: LaunchDistrictPack(
+                    performances: [performance],
+                    routes: [],
+                    points: [],
+                    passages: [],
+                    currentRouteId: nil
+                ),
+                districtId: district.id,
+            ))
     }
 }

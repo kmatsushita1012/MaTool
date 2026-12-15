@@ -15,7 +15,9 @@ struct CreateDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { CreateDistrictUseCase() }
+        } operation: {
+            CreateDistrictUseCase()
+        }
 
         let result = try await useCase(
             name: "Client", email: "new@example.com",
@@ -36,7 +38,9 @@ struct CreateDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { CreateDistrictUseCase() }
+        } operation: {
+            CreateDistrictUseCase()
+        }
 
         _ = try await useCase(
             name: "Foreign", email: "f@example.com", festivalId: "another", appState: state
@@ -56,7 +60,9 @@ struct CreateDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { CreateDistrictUseCase() }
+        } operation: {
+            CreateDistrictUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(

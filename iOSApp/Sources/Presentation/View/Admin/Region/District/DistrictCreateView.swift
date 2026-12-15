@@ -33,7 +33,7 @@ struct DistrictCreateContentView: View {
     let onCreateTapped: () -> Void
 
     var body: some View {
-        List{
+        List {
             Section(header: Text("町名")) {
                 TextField("町名を入力", text: $name)
             }

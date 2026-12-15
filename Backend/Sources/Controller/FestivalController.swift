@@ -13,7 +13,6 @@ enum FestivalControllerKey: DependencyKey {
     static let liveValue: any FestivalControllerProtocol = FestivalController()
 }
 
-
 // MARK: - FestivalControllerProtocol
 protocol FestivalControllerProtocol: Sendable {
     func get(_ request: Request, next: Handler) async throws -> Response

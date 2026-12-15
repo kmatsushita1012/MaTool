@@ -19,7 +19,9 @@ struct PublicMapFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         let original = store.state.mapRegion
@@ -41,52 +43,56 @@ struct PublicMapFeatureTests {
         let sameGroupDistrict = District(id: "same-group", name: "Alpha", festivalId: festival.id, group: "A")
         let laterGroupDistrict = District(id: "later-group", name: "Alpha", festivalId: festival.id, group: "B")
         let firstGroupDistrict = District(id: "first-group", name: "Beta", festivalId: festival.id, group: "A")
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [laterGroupDistrict, selectedDistrict, sameGroupDistrict, firstGroupDistrict],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [laterGroupDistrict, selectedDistrict, sameGroupDistrict, firstGroupDistrict],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+            ))
         var state = PublicMapFeature.State(
             festival: festival,
             userRole: .guest,
             appState: appState
         )
 
-        #expect(state.contents == [
-            .locations,
-            .route(sameGroupDistrict),
-            .route(firstGroupDistrict),
-            .route(selectedDistrict),
-            .route(laterGroupDistrict)
-        ])
+        #expect(
+            state.contents == [
+                .locations,
+                .route(sameGroupDistrict),
+                .route(firstGroupDistrict),
+                .route(selectedDistrict),
+                .route(laterGroupDistrict),
+            ])
 
         state.selectedContent = .route(selectedDistrict)
-        #expect(state.contents == [
-            .locations,
-            .route(selectedDistrict),
-            .route(sameGroupDistrict),
-            .route(firstGroupDistrict),
-            .route(laterGroupDistrict)
-        ])
+        #expect(
+            state.contents == [
+                .locations,
+                .route(selectedDistrict),
+                .route(sameGroupDistrict),
+                .route(firstGroupDistrict),
+                .route(laterGroupDistrict),
+            ])
     }
 
     @Test("町を切り替えても選択中の期間を引き継ぐ")
     @MainActor
     func changingDistrictRetainsSelectedPeriod() async {
         let fixture = PeriodSelectionFixture()
-        let loadUseCase = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [],
-            routes: [fixture.nextRoute],
-            points: [],
-            passages: [],
-            currentRouteId: fixture.nextRoute.id
-        ))
+        let loadUseCase = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [],
+                routes: [fixture.nextRoute],
+                points: [],
+                passages: [],
+                currentRouteId: fixture.nextRoute.id
+            ))
         let initialState = PublicMapFeature.State(
             festival: fixture.festival,
             district: fixture.currentDistrict,
@@ -105,12 +111,14 @@ struct PublicMapFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.contentSelected(.route(fixture.nextDistrict)))
-        await store.receive(.districtLaunchReceived(.success(
-            PublicMapFeature.DistrictLaunchResult(
-                districtId: fixture.nextDistrict.id,
-                routeId: fixture.nextRoute.id
-            )
-        )))
+        await store.receive(
+            .districtLaunchReceived(
+                .success(
+                    PublicMapFeature.DistrictLaunchResult(
+                        districtId: fixture.nextDistrict.id,
+                        routeId: fixture.nextRoute.id
+                    )
+                )))
 
         #expect(await loadUseCase.receivedPeriodId() == fixture.period.id)
         await store.finish()
@@ -162,7 +170,7 @@ struct PublicMapFeatureTests {
         let districts = [
             District(id: "one", name: "A", festivalId: festival.id, group: "G"),
             District(id: "two", name: "B", festivalId: festival.id, group: "G"),
-            District(id: "three", name: "C", festivalId: festival.id, group: "H")
+            District(id: "three", name: "C", festivalId: festival.id, group: "H"),
         ]
         let appState = Shared<AppState?>(value: AppStateFixture.state(districts: districts))
         let state = PublicMapFeature.State(
@@ -220,7 +228,9 @@ struct PublicMapFeatureTests {
         state.selectedContent = .route(AppStateFixture.district())
         let store = TestStore(initialState: state) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.contentSelected(.locations))
@@ -234,11 +244,13 @@ struct PublicMapFeatureTests {
     @MainActor
     func selectingUnknownDistrictDoesNotLoad() async {
         let load = UnconfiguredLoadDistrictStateUseCaseSpy()
-        let store = TestStore(initialState: PublicMapFeature.State(
-            festival: AppStateFixture.festival(),
-            userRole: .guest,
-            appState: Shared(value: AppStateFixture.state())
-        )) {
+        let store = TestStore(
+            initialState: PublicMapFeature.State(
+                festival: AppStateFixture.festival(),
+                userRole: .guest,
+                appState: Shared(value: AppStateFixture.state())
+            )
+        ) {
             PublicMapFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -266,7 +278,9 @@ struct PublicMapFeatureTests {
         let error = AppError.be(.network("offline"))
         let store = TestStore(initialState: state) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.districtLaunchReceived(.failure(error)))
@@ -314,7 +328,9 @@ struct PublicMapFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routePrepared("removed-district", nil))
@@ -328,11 +344,13 @@ struct PublicMapFeatureTests {
     @MainActor
     func emptyContentStillNotifiesAdPolicy() async {
         let ad = PublicMapAdUsecaseSpy()
-        let store = TestStore(initialState: PublicMapFeature.State(
-            festival: AppStateFixture.festival(),
-            userRole: .guest,
-            appState: Shared(value: AppStateFixture.state())
-        )) {
+        let store = TestStore(
+            initialState: PublicMapFeature.State(
+                festival: AppStateFixture.festival(),
+                userRole: .guest,
+                appState: Shared(value: AppStateFixture.state())
+            )
+        ) {
             PublicMapFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -349,13 +367,17 @@ struct PublicMapFeatureTests {
     @Test("地図の表示エラーは別の操作を妨げずToastに保持される")
     @MainActor
     func displayErrorOnlyUpdatesToast() async {
-        let store = TestStore(initialState: PublicMapFeature.State(
-            festival: AppStateFixture.festival(),
-            userRole: .guest,
-            appState: Shared(value: AppStateFixture.state())
-        )) {
+        let store = TestStore(
+            initialState: PublicMapFeature.State(
+                festival: AppStateFixture.festival(),
+                userRole: .guest,
+                appState: Shared(value: AppStateFixture.state())
+            )
+        ) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.errorCaught(.be(.network("offline"))))
@@ -403,13 +425,14 @@ struct PublicMapFeatureTests {
     @MainActor
     func routeOnAppearLoadsNewDistrictWithCurrentPeriod() async {
         let fixture = PeriodSelectionFixture()
-        let load = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [],
-            routes: [fixture.nextRoute],
-            points: [],
-            passages: [],
-            currentRouteId: fixture.nextRoute.id
-        ))
+        let load = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [],
+                routes: [fixture.nextRoute],
+                points: [],
+                passages: [],
+                currentRouteId: fixture.nextRoute.id
+            ))
         let initial = PublicMapFeature.State(
             festival: fixture.festival,
             district: fixture.nextDistrict,
@@ -427,9 +450,11 @@ struct PublicMapFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.onAppear)
-        await store.receive(.districtLaunchReceived(.success(
-            .init(districtId: fixture.nextDistrict.id, routeId: fixture.nextRoute.id)
-        )))
+        await store.receive(
+            .districtLaunchReceived(
+                .success(
+                    .init(districtId: fixture.nextDistrict.id, routeId: fixture.nextRoute.id)
+                )))
         #expect(await load.receivedPeriodId() == nil)
         await store.finish()
     }
@@ -461,7 +486,9 @@ struct PublicMapFeatureTests {
         appState.withLock { $0 = nil }
         let store = TestStore(initialState: initial) {
             PublicMapFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.contentSelected(.locations))
@@ -476,7 +503,7 @@ struct PublicMapFeatureTests {
         let festival = AppStateFixture.festival()
         let districts = [
             District(id: "without", name: "A", festivalId: festival.id),
-            District(id: "blank", name: "B", festivalId: festival.id, group: "  \t  ")
+            District(id: "blank", name: "B", festivalId: festival.id, group: "  \t  "),
         ]
         let state = PublicMapFeature.State(
             festival: festival,
@@ -485,9 +512,11 @@ struct PublicMapFeatureTests {
         )
         #expect(state.districtContentGroups.count == 1)
         #expect(state.districtContentGroups.first?.name == nil)
-        #expect(Set(state.districtContentGroups.flatMap(\.contents)) == Set([
-            .route(districts[0]), .route(districts[1])
-        ]))
+        #expect(
+            Set(state.districtContentGroups.flatMap(\.contents))
+                == Set([
+                    .route(districts[0]), .route(districts[1]),
+                ]))
     }
 
 }
@@ -521,25 +550,26 @@ private struct PeriodSelectionFixture {
         )
         currentRoute = Route(id: "current-route", districtId: currentDistrict.id, periodId: period.id)
         nextRoute = Route(id: "next-route", districtId: nextDistrict.id, periodId: period.id)
-        appState = Shared(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: edition,
-                districts: [currentDistrict, nextDistrict],
-                periods: [period],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-            districtPack: LaunchDistrictPack(
-                editionId: edition.id,
-                performances: [],
-                routes: [currentRoute],
-                points: [],
-                passages: [],
-                currentRouteId: currentRoute.id
-            ),
-            districtId: currentDistrict.id,
-        ))
+        appState = Shared(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: edition,
+                    districts: [currentDistrict, nextDistrict],
+                    periods: [period],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+                districtPack: LaunchDistrictPack(
+                    editionId: edition.id,
+                    performances: [],
+                    routes: [currentRoute],
+                    points: [],
+                    passages: [],
+                    currentRouteId: currentRoute.id
+                ),
+                districtId: currentDistrict.id,
+            ))
     }
 }

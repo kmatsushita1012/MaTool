@@ -41,14 +41,16 @@ struct ImpressionRepositoryTest {
 
     @Test("年度実績の削除は指定Editionだけを通常のDataStore deleteで消す")
     func deleteRemovesOnlyRequestedEdition() async throws {
-        let current = ImpressionDBRecord(ImpressionRecord(
-            impressionId: "current", storeId: "store-1", editionId: "edition-current",
-            placement: .banner, recordedAt: .now
-        ))
-        let otherEdition = ImpressionDBRecord(ImpressionRecord(
-            impressionId: "other", storeId: "store-2", editionId: "edition-other",
-            placement: .interstitial, recordedAt: .now
-        ))
+        let current = ImpressionDBRecord(
+            ImpressionRecord(
+                impressionId: "current", storeId: "store-1", editionId: "edition-current",
+                placement: .banner, recordedAt: .now
+            ))
+        let otherEdition = ImpressionDBRecord(
+            ImpressionRecord(
+                impressionId: "other", storeId: "store-2", editionId: "edition-other",
+                placement: .interstitial, recordedAt: .now
+            ))
         var deleted: [[String: Codable]] = []
         let dataStore = DataStoreMock(
             deleteHandler: { deleted.append($0) },

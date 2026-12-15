@@ -13,7 +13,9 @@ struct SponsorshipRepositoryTest {
         let store = DataStoreMock(queryHandler: { index, keys, _, _, _, _ in
             indexName = index
             conditions = keys
-            return try JSONEncoder().encode([Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#opaque", content: sponsorship)])
+            return try JSONEncoder().encode([
+                Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#opaque", content: sponsorship)
+            ])
         })
         let repository = make(dataStore: store)
 
@@ -29,13 +31,15 @@ struct SponsorshipRepositoryTest {
         var conditions: [QueryCondition] = []
         let store = DataStoreMock(queryHandler: { _, keys, _, _, _, _ in
             conditions = keys
-            return try JSONEncoder().encode([SponsorshipOwnerRecordFixture(
-                pk: "USER#owner-1",
-                sk: "SPONSORSHIP#edition-2026",
-                type: "SPONSORSHIPOWNERREFERENCE",
-                id: "owner-1#edition-2026#opaque-id",
-                content: sponsorship
-            )])
+            return try JSONEncoder().encode([
+                SponsorshipOwnerRecordFixture(
+                    pk: "USER#owner-1",
+                    sk: "SPONSORSHIP#edition-2026",
+                    type: "SPONSORSHIPOWNERREFERENCE",
+                    id: "owner-1#edition-2026#opaque-id",
+                    content: sponsorship
+                )
+            ])
         })
         let repository = make(dataStore: store)
 
@@ -54,13 +58,15 @@ struct SponsorshipRepositoryTest {
             #expect(limit == nil)
             #expect(ascending)
             #expect(consistent)
-            return try JSONEncoder().encode([SponsorshipSourceRecordFixture(
-                pk: "PURCHASESOURCE#private-transaction-id",
-                sk: "SPONSORSHIP#edition-2026#opaque-id",
-                type: "SPONSORSHIPSOURCEREFERENCE",
-                id: "private-transaction-id#edition-2026#opaque-id",
-                content: sponsorship
-            )])
+            return try JSONEncoder().encode([
+                SponsorshipSourceRecordFixture(
+                    pk: "PURCHASESOURCE#private-transaction-id",
+                    sk: "SPONSORSHIP#edition-2026#opaque-id",
+                    type: "SPONSORSHIPSOURCEREFERENCE",
+                    id: "private-transaction-id#edition-2026#opaque-id",
+                    content: sponsorship
+                )
+            ])
         })
         let repository = make(dataStore: store)
 
@@ -118,7 +124,8 @@ private extension SponsorshipRepositoryTest {
 
     func isEquals(_ condition: QueryCondition, field: String, value: String) -> Bool {
         guard case let .equals(actualField, actualValue) = condition,
-              let actualValue = actualValue as? String else { return false }
+            let actualValue = actualValue as? String
+        else { return false }
         return actualField == field && actualValue == value
     }
 

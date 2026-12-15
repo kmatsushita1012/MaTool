@@ -56,29 +56,30 @@ struct UserDefaultsManagerTests {
     func managerKeepsExistingStorageKeys() {
         #expect(UserDefaltsManager.Key.defaultFestivalId.rawValue == "region")
         #expect(UserDefaltsManager.Key.defaultDistrictId.rawValue == "district")
-        #expect(UserDefaltsManager.Key.hasRequestedAlwaysLocationPermission.rawValue ==
-                "hasRequestedAlwaysLocationPermission")
+        #expect(
+            UserDefaltsManager.Key.hasRequestedAlwaysLocationPermission.rawValue
+                == "hasRequestedAlwaysLocationPermission")
     }
 
-#if DEBUG
-    @Test("Debug API環境と任意のステージ名を保存・削除する")
-    func managerPersistsDebugAPISelection() {
-        let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let manager = UserDefaltsManager(defaults: defaults)
+    #if DEBUG
+        @Test("Debug API環境と任意のステージ名を保存・削除する")
+        func managerPersistsDebugAPISelection() {
+            let suiteName = "MaToolUnitTest-" + UUID().uuidString
+            let defaults = UserDefaults(suiteName: suiteName)!
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            let manager = UserDefaltsManager(defaults: defaults)
 
-        #expect(manager.debugAPIEnvironment == nil)
-        #expect(manager.debugAPICustomStage == nil)
-        manager.saveDebugAPIEnvironment(.dev)
-        manager.saveDebugAPICustomStage("feature-stage")
-        #expect(manager.debugAPIEnvironment == .dev)
-        #expect(manager.debugAPICustomStage == "feature-stage")
+            #expect(manager.debugAPIEnvironment == nil)
+            #expect(manager.debugAPICustomStage == nil)
+            manager.saveDebugAPIEnvironment(.dev)
+            manager.saveDebugAPICustomStage("feature-stage")
+            #expect(manager.debugAPIEnvironment == .dev)
+            #expect(manager.debugAPICustomStage == "feature-stage")
 
-        manager.saveDebugAPIEnvironment(nil)
-        manager.saveDebugAPICustomStage(nil)
-        #expect(manager.debugAPIEnvironment == nil)
-        #expect(manager.debugAPICustomStage == nil)
-    }
-#endif
+            manager.saveDebugAPIEnvironment(nil)
+            manager.saveDebugAPICustomStage(nil)
+            #expect(manager.debugAPIEnvironment == nil)
+            #expect(manager.debugAPICustomStage == nil)
+        }
+    #endif
 }

@@ -81,7 +81,11 @@ struct MaToolAPIRegistrationTests {
         let request = Application.Request.make(method: .get, path: "/health")
 
         // This checks real route registration without invoking AWS-backed endpoints.
-        let app = withDependencies { $0.context = .live } operation: { MaToolAPI.app }
+        let app = withDependencies {
+            $0.context = .live
+        } operation: {
+            MaToolAPI.app
+        }
         let response = await app.handle(request)
 
         #expect(response.statusCode == 200)
@@ -93,7 +97,11 @@ struct MaToolAPIRegistrationTests {
         let request = Application.Request.make(method: .get, path: "/not-registered")
 
         // This checks real route registration without invoking AWS-backed endpoints.
-        let app = withDependencies { $0.context = .live } operation: { MaToolAPI.app }
+        let app = withDependencies {
+            $0.context = .live
+        } operation: {
+            MaToolAPI.app
+        }
         let response = await app.handle(request)
 
         #expect(response.statusCode == 404)

@@ -13,7 +13,7 @@ struct FestivalRouter: Router {
     @Dependency(LocationControllerKey.self) var locationController
     @Dependency(SceneControllerKey.self) var sceneController
     @Dependency(EditionControllerKey.self) var editionController
-    
+
     func body(_ app: Application) {
         // MARK: - Edition management API
         app.get(path: "/v1/festivals/:festivalId/editions", editionController.query)

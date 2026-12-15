@@ -46,15 +46,16 @@ func ownsSponsorshipTransaction(
     guard let productID, let transactionToken else { return false }
     if let draft {
         guard draft.productId == productID,
-              draft.appAccountToken == transactionToken,
-              draft.transactionId == nil || draft.transactionId == transactionId else {
+            draft.appAccountToken == transactionToken,
+            draft.transactionId == nil || draft.transactionId == transactionId
+        else {
             return false
         }
         switch (draft.ownerId, productID.plan, userRole) {
         case (nil, .silver, .guest):
             return true
         case let (.some(draftOwnerId), .gold, .advertiser(currentOwnerId)),
-             let (.some(draftOwnerId), .platinum, .advertiser(currentOwnerId)):
+            let (.some(draftOwnerId), .platinum, .advertiser(currentOwnerId)):
             return draftOwnerId == currentOwnerId
                 && UUID(uuidString: draftOwnerId) == transactionToken
         default:
@@ -180,13 +181,15 @@ func selectSponsorshipRecoveryAction(
     userRole: UserRole,
     lookup: PurchaseLookupResponse?
 ) -> SponsorshipRecoveryAction {
-    guard ownsSponsorshipTransaction(
-        productID: SponsorshipProductID(rawValue: productID),
-        transactionToken: transactionToken,
-        transactionId: transactionId,
-        draft: draft,
-        userRole: userRole
-    ) else {
+    guard
+        ownsSponsorshipTransaction(
+            productID: SponsorshipProductID(rawValue: productID),
+            transactionToken: transactionToken,
+            transactionId: transactionId,
+            draft: draft,
+            userRole: userRole
+        )
+    else {
         return .ignored
     }
     if isRevoked { return .revoked }

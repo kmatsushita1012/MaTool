@@ -96,14 +96,15 @@ struct StoreEditFeature {
                     return .none
                 }
                 return .task(Action.saveReceived) {
-                    .created(try await storeUsecase.create(
-                        festivalId: festivalId,
-                        name: name,
-                        address: address.isEmpty ? nil : address,
-                        coordinate: coordinate,
-                        businessHours: businessHours.trimmingCharacters(in: .whitespacesAndNewlines),
-                        description: description
-                    ))
+                    .created(
+                        try await storeUsecase.create(
+                            festivalId: festivalId,
+                            name: name,
+                            address: address.isEmpty ? nil : address,
+                            coordinate: coordinate,
+                            businessHours: businessHours.trimmingCharacters(in: .whitespacesAndNewlines),
+                            description: description
+                        ))
                 }
                 .cancellable(id: TaskID.save, cancelInFlight: true)
 

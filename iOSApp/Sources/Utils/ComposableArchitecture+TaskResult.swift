@@ -22,7 +22,9 @@ extension VoidResult where Success == VoidSuccess {
 }
 
 extension Effect {
-    static func task<Success>(_ action: @escaping (AppResult<Success>) -> Action, operation: @escaping @Sendable () async throws -> Success ) -> Self {
+    static func task<Success>(
+        _ action: @escaping (AppResult<Success>) -> Action, operation: @escaping @Sendable () async throws -> Success
+    ) -> Self {
         return Self.run { send in
             do {
                 let value = try await operation()
@@ -32,8 +34,10 @@ extension Effect {
             }
         }
     }
-    
-    static func task(_ action: @escaping (VoidAppResult) -> Action, operation: @escaping @Sendable () async throws -> Void) -> Self {
+
+    static func task(
+        _ action: @escaping (VoidAppResult) -> Action, operation: @escaping @Sendable () async throws -> Void
+    ) -> Self {
         return Self.run { send in
             do {
                 try await operation()

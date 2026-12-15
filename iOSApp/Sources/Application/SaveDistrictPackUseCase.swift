@@ -22,9 +22,10 @@ struct SaveDistrictPackUseCase: SaveDistrictPackUseCaseProtocol {
         let response = try await dataFetcher.update(district: district, performances: performances)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == response.district.festivalId else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == response.district.festivalId
+            else { return }
             updated.festivalState.replaceDistrict(response.district)
             if updated.districtState?.districtId == response.district.id {
                 updated.districtState?.performances = response.performances

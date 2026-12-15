@@ -22,14 +22,15 @@ struct AdminDistrictMap: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
-        
-        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+
+        let longPress = UILongPressGestureRecognizer(
+            target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         mapView.addGestureRecognizer(longPress)
-        
+
         if let region = region {
             mapView.setRegion(region, animated: false)
         }
-        
+
         return mapView
     }
 
@@ -37,13 +38,13 @@ struct AdminDistrictMap: UIViewRepresentable {
         mapView.removeAnnotations(mapView.annotations)
         mapView.removeOverlays(mapView.overlays)
         guard let coordinates = coordinates else { return }
-        
+
         for coordinate in coordinates {
             let annotation = MKPointAnnotation()
             annotation.coordinate = coordinate.toCL()
             mapView.addAnnotation(annotation)
         }
-        
+
         if isShownPolygon && coordinates.count >= 3 {
             let coordinates = coordinates.map { $0.toCL() }
             let polygonOverlay = MKPolygon(coordinates: coordinates, count: coordinates.count)
@@ -60,12 +61,13 @@ struct AdminDistrictMap: UIViewRepresentable {
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began,
-                  let mapView = gesture.view as? MKMapView else { return }
+                let mapView = gesture.view as? MKMapView
+            else { return }
             let location = gesture.location(in: mapView)
             let coordinate = mapView.convert(location, toCoordinateFrom: mapView)
             parent.onMapLongPress(Coordinate.fromCL(coordinate))
         }
-        
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polygon = overlay as? MKPolygon {
                 let renderer = MKPolygonRenderer(polygon: polygon)
@@ -76,7 +78,7 @@ struct AdminDistrictMap: UIViewRepresentable {
             }
             return MKOverlayRenderer(overlay: overlay)
         }
-        
+
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
             parent.region = mapView.region
         }

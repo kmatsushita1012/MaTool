@@ -15,13 +15,14 @@ struct SponsorshipUsecaseTest {
             makeSponsorship("platinum-b", edition: edition, name: "Beta", plan: .platinum, owner: "private-owner-4"),
             makeSponsorship("platinum-a", edition: edition, name: "Alpha", plan: .platinum, owner: "private-owner-3"),
             makeSponsorship("silver-a", edition: edition, name: "Alpha", plan: .silver),
-            makeSponsorship("revoked", edition: edition, name: "Hidden", plan: .platinum, revoked: true)
+            makeSponsorship("revoked", edition: edition, name: "Hidden", plan: .platinum, revoked: true),
         ]
         let result = try await withUsecase(edition: edition, sponsorships: items) {
             try await $0.publicSponsorships(festivalId: edition.festivalId)
         }
 
-        #expect(result.credits.map(\.id) == ["platinum-a", "platinum-z", "platinum-b", "gold-a", "silver-a", "silver-b"])
+        #expect(
+            result.credits.map(\.id) == ["platinum-a", "platinum-z", "platinum-b", "gold-a", "silver-a", "silver-b"])
         let json = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         #expect(!json.contains("private-owner"))
         #expect(!json.contains("transaction"))
@@ -31,9 +32,14 @@ struct SponsorshipUsecaseTest {
     @Test("募集数は有効なPlatinum広告主数で、20件を超えても全件数を返す")
     func availabilityCountsAllActivePlatinumSponsors() async throws {
         let edition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
-        let sponsors = (0..<23).map {
-            makeSponsorship("sponsor-\($0)", edition: edition, name: "Sponsor \($0)", plan: .platinum, owner: "owner-\($0)")
-        } + [makeSponsorship("revoked", edition: edition, name: "Revoked", plan: .platinum, owner: "old-owner", revoked: true)]
+        let sponsors =
+            (0..<23).map {
+                makeSponsorship(
+                    "sponsor-\($0)", edition: edition, name: "Sponsor \($0)", plan: .platinum, owner: "owner-\($0)")
+            } + [
+                makeSponsorship(
+                    "revoked", edition: edition, name: "Revoked", plan: .platinum, owner: "old-owner", revoked: true)
+            ]
 
         let result = try await withUsecase(edition: edition, sponsorships: sponsors) {
             try await $0.availability(festivalId: edition.festivalId)
@@ -47,9 +53,12 @@ struct SponsorshipUsecaseTest {
     func advertiserSponsorshipsOnlyReturnCurrentEditions() async throws {
         let current = Edition(id: "edition-current", festivalId: "festival-current", year: 2026)
         let old = Edition(id: "edition-old", festivalId: "festival-old", year: 2025)
-        let currentFirst = makeSponsorship("current-a", edition: current, name: "Current A", plan: .gold, owner: "owner")
-        let currentSecond = makeSponsorship("current-b", edition: current, name: "Current B", plan: .gold, owner: "owner")
-        let revoked = makeSponsorship("revoked", edition: current, name: "Revoked", plan: .platinum, owner: "owner", revoked: true)
+        let currentFirst = makeSponsorship(
+            "current-a", edition: current, name: "Current A", plan: .gold, owner: "owner")
+        let currentSecond = makeSponsorship(
+            "current-b", edition: current, name: "Current B", plan: .gold, owner: "owner")
+        let revoked = makeSponsorship(
+            "revoked", edition: current, name: "Revoked", plan: .platinum, owner: "owner", revoked: true)
         let missingEdition = Sponsorship(
             id: "missing-edition", editionId: "edition-missing", ownerId: "owner", name: "Missing",
             plan: .gold, grantedAt: Date(timeIntervalSince1970: 100)
@@ -59,7 +68,7 @@ struct SponsorshipUsecaseTest {
             currentSecond, currentFirst, revoked,
             makeSponsorship("old", edition: old, name: "Old", plan: .platinum, owner: "owner"),
             missingEdition,
-            makeSponsorship("no-active", edition: missingActiveEdition, name: "No active", plan: .gold, owner: "owner")
+            makeSponsorship("no-active", edition: missingActiveEdition, name: "No active", plan: .gold, owner: "owner"),
         ])
         let activeEditions = ActiveEditionRepositorySpy(getHandler: { festivalId in
             switch festivalId {

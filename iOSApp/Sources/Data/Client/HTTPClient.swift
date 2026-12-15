@@ -13,14 +13,14 @@ import Shared
 enum HTTPClientKey: DependencyKey {
     static let liveValue: any HTTPClientProtocol = {
         @Dependency(\.values.apiBaseUrl) var apiBaseUrl
-#if DEBUG
-        @Dependency(UserDefaltsManagerKey.self) var userDefaultsManager
-        let environment = userDefaultsManager.debugAPIEnvironment ?? .dev
-        let customStage = userDefaultsManager.debugAPICustomStage ?? ""
-        let resolvedBaseURL = environment.baseURL(baseURL: apiBaseUrl, customStage: customStage)
-#else
-        let resolvedBaseURL = apiBaseUrl
-#endif
+        #if DEBUG
+            @Dependency(UserDefaltsManagerKey.self) var userDefaultsManager
+            let environment = userDefaultsManager.debugAPIEnvironment ?? .dev
+            let customStage = userDefaultsManager.debugAPICustomStage ?? ""
+            let resolvedBaseURL = environment.baseURL(baseURL: apiBaseUrl, customStage: customStage)
+        #else
+            let resolvedBaseURL = apiBaseUrl
+        #endif
         return HTTPClient.withDefaultTimeout(
             base: resolvedBaseURL
         )
@@ -167,31 +167,49 @@ actor HTTPClient: HTTPClientProtocol {
         accessToken: String? = nil,
         isCache: Bool = false
     ) async throws -> Response {
-        try await request(path: path, method: method, query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: isCache)
+        try await request(
+            path: path, method: method, query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: isCache)
     }
 
-    func get<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil, isCache: Bool = false) async throws -> Response {
-        try await request(path: path, method: "GET", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: isCache)
+    func get<Response: Decodable>(
+        path: String, query: [String: Any] = [:], accessToken: String? = nil, isCache: Bool = false
+    ) async throws -> Response {
+        try await request(
+            path: path, method: "GET", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: isCache)
     }
 
-    func post<Response: Decodable, Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
-        try await request(path: path, method: "POST", query: query, body: body, accessToken: accessToken, isCache: false)
+    func post<Response: Decodable, Body: Encodable>(
+        path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil
+    ) async throws -> Response {
+        try await request(
+            path: path, method: "POST", query: query, body: body, accessToken: accessToken, isCache: false)
     }
 
-    func post<Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil) async throws {
+    func post<Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil)
+        async throws
+    {
         try await sendWithoutResponse(path: path, method: "POST", query: query, body: body, accessToken: accessToken)
     }
 
-    func put<Response: Decodable, Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
+    func put<Response: Decodable, Body: Encodable>(
+        path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil
+    ) async throws -> Response {
         try await request(path: path, method: "PUT", query: query, body: body, accessToken: accessToken, isCache: false)
     }
 
-    func delete<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
-        try await request(path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: false)
+    func delete<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws
+        -> Response
+    {
+        try await request(
+            path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: false)
     }
 
     func delete(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws {
-        try await sendWithoutResponse(path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken)
+        try await sendWithoutResponse(
+            path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken)
     }
 
     private func sendWithoutResponse<Body: Encodable>(
@@ -227,7 +245,8 @@ actor HTTPClient: HTTPClientProtocol {
 
     private func makeHTTPError(statusCode: Int?, data: Data) -> AppError {
         let commonResponse = try? jsonDecoder.decode(ErrorResponse.self, from: data)
-        let message = commonResponse?.localizedDescription
+        let message =
+            commonResponse?.localizedDescription
             ?? Self.messageFromErrorResponse(data)
             ?? "サーバーからエラー応答を受け取りました。"
         return AppError(statusCode: statusCode, message: message)
@@ -243,9 +262,11 @@ actor HTTPClient: HTTPClientProtocol {
             }
         }
 
-        guard let body = String(data: data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !body.isEmpty else {
+        guard
+            let body = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+            !body.isEmpty
+        else {
             return nil
         }
         return String(body.prefix(500))
@@ -272,7 +293,9 @@ actor HTTPClient: HTTPClientProtocol {
         return url
     }
 
-    private func makeRequest(url: URL, method: String, bodyData: Data? = nil, accessToken: String?, isCache: Bool) -> URLRequest {
+    private func makeRequest(url: URL, method: String, bodyData: Data? = nil, accessToken: String?, isCache: Bool)
+        -> URLRequest
+    {
         var request = URLRequest(url: url)
         request.httpMethod = method
         // Public GETs use HTTP response directives. Authenticated requests must revalidate and stay out of caches.

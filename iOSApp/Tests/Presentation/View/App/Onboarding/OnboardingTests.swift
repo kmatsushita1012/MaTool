@@ -4,25 +4,29 @@ import Testing
 @testable import iOSApp
 
 struct OnboardingFeatureTests {
-#if DEBUG
-    @Test("Debugメニューの表示とDismissを処理する")
-    @MainActor
-    func debugMenuPresentation() async {
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .loading), appState: Shared<AppState?>(value: nil)
-        )) {
-            OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+    #if DEBUG
+        @Test("Debugメニューの表示とDismissを処理する")
+        @MainActor
+        func debugMenuPresentation() async {
+            let store = TestStore(
+                initialState: OnboardingFeature.State(
+                    launchState: Shared(value: .loading), appState: Shared<AppState?>(value: nil)
+                )
+            ) {
+                OnboardingFeature()
+            } withDependencies: {
+                $0.installTestSpies()
+            }
 
-        await store.send(.debugMenuTapped) {
-            $0.debugMenu = DebugMenuFeature.State()
+            await store.send(.debugMenuTapped) {
+                $0.debugMenu = DebugMenuFeature.State()
+            }
+            await store.send(.debugMenu(.dismiss)) {
+                $0.debugMenu = nil
+            }
+            await store.finish()
         }
-        await store.send(.debugMenu(.dismiss)) {
-            $0.debugMenu = nil
-        }
-        await store.finish()
-    }
-#endif
+    #endif
 
     @Test("祭典一覧の成功応答を状態へ反映する")
     @MainActor
@@ -33,7 +37,9 @@ struct OnboardingFeatureTests {
         )
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let festival = AppStateFixture.festival()
 
         await store.send(.festivalsLoaded(.success([festival]))) {
@@ -51,7 +57,9 @@ struct OnboardingFeatureTests {
         )
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.festivalsLoaded(.failure(error))) {
@@ -70,7 +78,9 @@ struct OnboardingFeatureTests {
         )
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.externalGuestTapped) {
             $0.festivalErrorMessaage = "祭典を選択してください。"
@@ -88,7 +98,9 @@ struct OnboardingFeatureTests {
         )
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let district = District(id: "district", name: "District", festivalId: "festival")
 
         await store.send(.districtSelected(district)) {
@@ -107,7 +119,9 @@ struct OnboardingFeatureTests {
         state.selectedFestival = AppStateFixture.festival()
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let district = District(id: "foreign", name: "Other", festivalId: "different")
 
         await store.send(.districtSelected(district)) {
@@ -127,7 +141,9 @@ struct OnboardingFeatureTests {
         state.isDistrictLoading = true
         let store = TestStore(initialState: state) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.festivalDidSet(.failure(error))) {
@@ -142,10 +158,14 @@ struct OnboardingFeatureTests {
     @MainActor
     func onAppearFetchesFestivals() async {
         let festival = AppStateFixture.festival()
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .loading),
-            appState: Shared<AppState?>(value: nil)
-        )) { OnboardingFeature() } withDependencies: {
+        let store = TestStore(
+            initialState: OnboardingFeature.State(
+                launchState: Shared(value: .loading),
+                appState: Shared<AppState?>(value: nil)
+            )
+        ) {
+            OnboardingFeature()
+        } withDependencies: {
             $0.installTestSpies()
             $0[FetchFestivalListUseCaseKey.self] = FetchFestivalListUseCaseSpy(festivals: [festival])
         }
@@ -168,7 +188,9 @@ struct OnboardingFeatureTests {
         initial.selectedFestival = AppStateFixture.festival()
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.externalGuestTapped)
@@ -189,7 +211,9 @@ struct OnboardingFeatureTests {
         initial.selectedFestival = AppStateFixture.festival()
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.adminTapped)
@@ -211,7 +235,9 @@ struct OnboardingFeatureTests {
         initial.isDistrictLoading = true
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.districtDidSet(.success("route"))) {
@@ -234,7 +260,9 @@ struct OnboardingFeatureTests {
         initial.festivals = [AppStateFixture.festival()]
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.festivalDidSet(.success)) {
             $0.isFestivalLoading = false
@@ -246,10 +274,14 @@ struct OnboardingFeatureTests {
     @Test("祭典以外のバインディング変更では保存処理を開始しない")
     @MainActor
     func nonFestivalBindingDoesNotStartSelection() async {
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .onboarding),
-            appState: Shared<AppState?>(value: nil)
-        )) { OnboardingFeature() } withDependencies: {
+        let store = TestStore(
+            initialState: OnboardingFeature.State(
+                launchState: Shared(value: .onboarding),
+                appState: Shared<AppState?>(value: nil)
+            )
+        ) {
+            OnboardingFeature()
+        } withDependencies: {
             $0.installTestSpies()
         }
 
@@ -263,10 +295,14 @@ struct OnboardingFeatureTests {
     @Test("親画面からのdelegateアクションは状態を変更しない")
     @MainActor
     func delegateActionDoesNotMutateState() async {
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .onboarding),
-            appState: Shared<AppState?>(value: nil)
-        )) { OnboardingFeature() } withDependencies: {
+        let store = TestStore(
+            initialState: OnboardingFeature.State(
+                launchState: Shared(value: .onboarding),
+                appState: Shared<AppState?>(value: nil)
+            )
+        ) {
+            OnboardingFeature()
+        } withDependencies: {
             $0.installTestSpies()
         }
 
@@ -284,7 +320,9 @@ struct OnboardingFeatureTests {
         initial.selectedFestival = AppStateFixture.festival()
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.selectedFestival, nil))) {
             $0.selectedFestival = nil
@@ -304,7 +342,9 @@ struct OnboardingFeatureTests {
         initial.isDistrictLoading = true
         let store = TestStore(initialState: initial) {
             OnboardingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.districtDidSet(.success(nil))) {
@@ -321,10 +361,14 @@ struct OnboardingFeatureTests {
         let error = AppError.be(.network("festival unavailable"))
         let spy = SelectFestivalUseCaseSpy(error: error)
         let festival = AppStateFixture.festival()
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .onboarding),
-            appState: Shared<AppState?>(value: nil)
-        )) { OnboardingFeature() } withDependencies: {
+        let store = TestStore(
+            initialState: OnboardingFeature.State(
+                launchState: Shared(value: .onboarding),
+                appState: Shared<AppState?>(value: nil)
+            )
+        ) {
+            OnboardingFeature()
+        } withDependencies: {
             $0.installTestSpies()
             $0[SelectFestivalUseCaseKey.self] = spy
         }
@@ -374,10 +418,14 @@ struct OnboardingFeatureTests {
     func selectedFestivalCallsUseCaseSuccessfully() async {
         let festival = AppStateFixture.festival()
         let spy = OnboardingSuccessSelectFestivalSpy()
-        let store = TestStore(initialState: OnboardingFeature.State(
-            launchState: Shared(value: .onboarding),
-            appState: Shared<AppState?>(value: nil)
-        )) { OnboardingFeature() } withDependencies: {
+        let store = TestStore(
+            initialState: OnboardingFeature.State(
+                launchState: Shared(value: .onboarding),
+                appState: Shared<AppState?>(value: nil)
+            )
+        ) {
+            OnboardingFeature()
+        } withDependencies: {
             $0.installTestSpies()
             $0[SelectFestivalUseCaseKey.self] = spy
         }

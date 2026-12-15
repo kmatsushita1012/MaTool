@@ -38,7 +38,7 @@ struct RouteMapCaptionLayoutPlanner {
     }
 
     private let directions: [(dx: CGFloat, dy: CGFloat)] = [
-        (+1, -1), (+1, +1), (-1, +1), (-1, -1)
+        (+1, -1), (+1, +1), (-1, +1), (-1, -1),
     ]
 
     func placeCaptions(inputs: [CaptionInput], occupiedRects: [CGRect]) -> [CaptionPlacement] {
@@ -96,12 +96,13 @@ struct RouteMapCaptionLayoutPlanner {
                     y: canvasSize.height - backgroundSize.height - padding
                 ),
                 size: backgroundSize
-            )
+            ),
         ]
 
-        let backgroundRect = candidates.first { candidate in
-            occupiedRects.allSatisfy { !$0.intersects(candidate) }
-        } ?? candidates[0]
+        let backgroundRect =
+            candidates.first { candidate in
+                occupiedRects.allSatisfy { !$0.intersects(candidate) }
+            } ?? candidates[0]
 
         let textRect = CGRect(
             x: backgroundRect.origin.x + padding,
@@ -148,7 +149,8 @@ struct RouteMapCaptionLayoutPlanner {
 
                 let shouldReplaceBestSafe: Bool
                 if let bestSafe {
-                    shouldReplaceBestSafe = result.safePrefixCount > bestSafe.safePrefixCount
+                    shouldReplaceBestSafe =
+                        result.safePrefixCount > bestSafe.safePrefixCount
                         || (result.safePrefixCount == bestSafe.safePrefixCount
                             && result.overlapArea < bestSafe.overlapArea)
                 } else {
@@ -186,12 +188,13 @@ struct RouteMapCaptionLayoutPlanner {
             return bestSafe
         }
 
-        return bestFallback ?? SearchResult(
-            placements: makeFallbackPlacements(inputs: inputs, index: index),
-            safePrefixCount: 0,
-            overlapArea: .greatestFiniteMagnitude,
-            isComplete: false
-        )
+        return bestFallback
+            ?? SearchResult(
+                placements: makeFallbackPlacements(inputs: inputs, index: index),
+                safePrefixCount: 0,
+                overlapArea: .greatestFiniteMagnitude,
+                isComplete: false
+            )
     }
 
     private func makeFallbackPlacements(
@@ -205,10 +208,11 @@ struct RouteMapCaptionLayoutPlanner {
         guard let fallback = makeCandidates(for: inputs[index]).last else {
             return makeFallbackPlacements(inputs: inputs, index: index + 1)
         }
-        return [fallback] + makeFallbackPlacements(
-            inputs: inputs,
-            index: index + 1
-        )
+        return [fallback]
+            + makeFallbackPlacements(
+                inputs: inputs,
+                index: index + 1
+            )
     }
 
     private func logFinalFallback(
@@ -226,9 +230,9 @@ struct RouteMapCaptionLayoutPlanner {
             "\(placement.text)@(\(Int(placement.rect.origin.x)),\(Int(placement.rect.origin.y)))"
         }.joined(separator: ", ")
         print(
-            "RouteMapCaptionLayoutPlanner: fallback=\(mode), " +
-            "safeCount=\(safeCount), overlapArea=\(Int(overlapArea)), captions=[\(captionSummary)], occupiedRects=\(occupiedRects.count), " +
-            "placements=[\(placementSummary)]"
+            "RouteMapCaptionLayoutPlanner: fallback=\(mode), "
+                + "safeCount=\(safeCount), overlapArea=\(Int(overlapArea)), captions=[\(captionSummary)], occupiedRects=\(occupiedRects.count), "
+                + "placements=[\(placementSummary)]"
         )
     }
 
@@ -282,7 +286,7 @@ struct RouteSnapshotter: Equatable {
     var district: District
     var checkpoints: [Checkpoint]
     var hazardSections: [HazardSection]
-    
+
     init(
         route: Route,
         points: [Point],
@@ -292,7 +296,8 @@ struct RouteSnapshotter: Equatable {
         hazardSections: [HazardSection]
     ) throws {
         guard route.districtId == district.id,
-              route.periodId == period.id else {
+            route.periodId == period.id
+        else {
             throw AppError.export(.notFound("必要な情報の取得に失敗しました。"))
         }
         self.route = route
@@ -302,31 +307,31 @@ struct RouteSnapshotter: Equatable {
         self.checkpoints = checkpoints
         self.hazardSections = hazardSections
     }
-    
+
     private var coordinates: [Coordinate] {
         points.map { $0.coordinate }
     }
-    
+
     func take(path: String? = nil) async throws -> (UIImage, URL) {
         let path = path ?? "\(district.name)_\(period.path).pdf"
         let region = makeRegion(coordinates, ratio: 1.4)
         let (image, url) = try await take(of: region, size: Self.a4size, path: path)
         return (image, url)
     }
-    
+
     func take() async throws -> UIImage {
         let region = makeRegion(coordinates, ratio: 1.4)
         let image = try await take(of: region, size: Self.a4size)
         return image
     }
-    
+
     func take(of region: MKCoordinateRegion, size: CGSize, path: String? = nil) async throws -> (UIImage, URL) {
-        let path =  path ?? "\(district.name)_\(period.path)_Part.pdf"
+        let path = path ?? "\(district.name)_\(period.path)_Part.pdf"
         let image = try await take(of: region, size: size)
         let url = try createPDF(with: image, path: path)
         return (image, url)
     }
-    
+
     private func take(of region: MKCoordinateRegion, size: CGSize) async throws -> UIImage {
         let options = MKMapSnapshotter.Options()
         options.region = region
@@ -335,7 +340,7 @@ struct RouteSnapshotter: Equatable {
         options.traitCollection = UITraitCollection(traitsFrom: [
             UITraitCollection(userInterfaceStyle: .light)
         ])
-        
+
         let image: UIImage = try await withCheckedThrowingContinuation { continuation in
             let snapshotter = MKMapSnapshotter(options: options)
             withExtendedLifetime(snapshotter) {
@@ -348,7 +353,7 @@ struct RouteSnapshotter: Equatable {
                         continuation.resume(throwing: AppError.export(.conflict("Snapshotterサービスが利用できません。")))
                         return
                     }
-                    
+
                     let pinImage = makePinImage()
                     let pointCaptions = makePointCaptionInputs(on: snapshot, pinSize: pinImage.size)
                     let pinRects = pointCaptions.map(\.pinRect)
@@ -359,11 +364,11 @@ struct RouteSnapshotter: Equatable {
                         occupiedRects: pinRects
                     )
                     let titleText = """
-                    \(district.name)
-                    \(period.text(dateFormat: "y年m月d日 (w)"))
-                    開始時刻 \(points.first?.time?.text ?? period.start.text)
-                    終了時刻 \(points.last?.time?.text ?? period.end.text)
-                    """
+                        \(district.name)
+                        \(period.text(dateFormat: "y年m月d日 (w)"))
+                        開始時刻 \(points.first?.time?.text ?? period.start.text)
+                        終了時刻 \(points.last?.time?.text ?? period.end.text)
+                        """
                     let titleAttributes = titleTextAttributes()
                     let titlePlacement = planner.placeTitle(
                         text: titleText,
@@ -387,20 +392,20 @@ struct RouteSnapshotter: Equatable {
                         placement: titlePlacement,
                         attributes: titleAttributes
                     )
-                    
+
                     guard let image = UIGraphicsGetImageFromCurrentImageContext() else {
                         continuation.resume(throwing: AppError.export(.conflict("地図の画像を作成できませんでした。")))
                         return
                     }
-                    
+
                     continuation.resume(returning: image)
                 }
             }
         }
         return image
     }
-    
-    private func drawPolylines(on snapshot: MKMapSnapshotter.Snapshot, color: UIColor, lineWidth: CGFloat ) {
+
+    private func drawPolylines(on snapshot: MKMapSnapshotter.Snapshot, color: UIColor, lineWidth: CGFloat) {
         drawPolyline(on: snapshot, coordinates: coordinates, color: color, lineWidth: lineWidth)
     }
 
@@ -432,8 +437,10 @@ struct RouteSnapshotter: Equatable {
         if !current.isEmpty { result.append(current) }
         return result.filter { $0.count >= 2 }
     }
-    
-    private func drawPolyline(on snapshot: MKMapSnapshotter.Snapshot, coordinates: [Coordinate], color: UIColor, lineWidth: CGFloat ) {
+
+    private func drawPolyline(
+        on snapshot: MKMapSnapshotter.Snapshot, coordinates: [Coordinate], color: UIColor, lineWidth: CGFloat
+    ) {
         guard coordinates.count > 1 else { return }
 
         let path = UIBezierPath()
@@ -469,7 +476,7 @@ struct RouteSnapshotter: Equatable {
         on snapshot: MKMapSnapshotter.Snapshot,
         pinSize: CGSize
     ) -> [(pinRect: CGRect, captionInput: RouteMapCaptionLayoutPlanner.CaptionInput)] {
-        let filtered = points.filter{ $0.checkpointId != nil || $0.anchor != nil }
+        let filtered = points.filter { $0.checkpointId != nil || $0.anchor != nil }
         let attributes = captionTextAttributes()
         return filtered.enumerated().map { index, point in
             let pointInSnapshot = snapshot.point(for: point.coordinate.toCL())
@@ -522,10 +529,11 @@ struct RouteSnapshotter: Equatable {
             )
         }
     }
-    
+
     private func makeTitle(_ point: Point) -> String? {
         if let checkpointId = point.checkpointId,
-           let checkpoint = checkpoints.first(where: { $0.id == checkpointId }) {
+            let checkpoint = checkpoints.first(where: { $0.id == checkpointId })
+        {
             checkpoint.name
         } else if let anchor = point.anchor {
             anchor.text
@@ -566,7 +574,7 @@ struct RouteSnapshotter: Equatable {
     private func captionTextAttributes() -> [NSAttributedString.Key: Any] {
         [
             .font: UIFont.boldSystemFont(ofSize: 8),
-            .foregroundColor: UIColor.black
+            .foregroundColor: UIColor.black,
         ]
     }
 
@@ -578,7 +586,7 @@ struct RouteSnapshotter: Equatable {
         return [
             .font: UIFont.systemFont(ofSize: 10, weight: .bold),
             .paragraphStyle: paragraphStyle,
-            .foregroundColor: UIColor.black
+            .foregroundColor: UIColor.black,
         ]
     }
 
@@ -590,14 +598,14 @@ struct RouteSnapshotter: Equatable {
         UIColor(white: 1.0, alpha: 0.8).setFill()
         let backgroundPath = UIBezierPath(roundedRect: placement.backgroundRect, cornerRadius: 6)
         backgroundPath.fill()
-        
+
         UIColor.black.setStroke()
         backgroundPath.lineWidth = 2
         backgroundPath.stroke()
-        
+
         (text as NSString).draw(in: placement.textRect, withAttributes: attributes)
     }
-    
+
     func createPDF(with image: UIImage, path: String) throws -> URL {
         let renderer = PDFRenderer(path: path)
         renderer.addPage(with: image)
@@ -612,7 +620,7 @@ struct RouteSnapshotter: Equatable {
             drawPolyline(on: snapshot, coordinates: coordinates, color: .orange, lineWidth: 8)
         }
     }
-    
+
     private let captionPadding: CGFloat = 2
     private let captionMargin: CGFloat = 5
     private let titleBlockPadding: CGFloat = 8

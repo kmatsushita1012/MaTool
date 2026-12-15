@@ -16,8 +16,9 @@ struct ImageJPEGProcessingClient: ImageJPEGProcessingClientProtocol {
 
     func makeJPEG(from data: Data) throws -> Data {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetCount(source) > 0,
-              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else {
+            CGImageSourceGetCount(source) > 0,
+            CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+        else {
             throw ImageJPEGProcessingError.invalidImage
         }
 
@@ -47,7 +48,7 @@ struct ImageJPEGProcessingClient: ImageJPEGProcessingClientProtocol {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
         ]
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
@@ -56,7 +57,8 @@ struct ImageJPEGProcessingClient: ImageJPEGProcessingClientProtocol {
         let width = image.width
         let height = image.height
         guard width > 0, height > 0,
-              width <= maximumDimension, height <= maximumDimension else {
+            width <= maximumDimension, height <= maximumDimension
+        else {
             return false
         }
         return Double(max(width, height)) / Double(min(width, height)) <= maximumAspectRatio
@@ -64,12 +66,14 @@ struct ImageJPEGProcessingClient: ImageJPEGProcessingClientProtocol {
 
     private func encode(_ image: CGImage, quality: Double) -> Data? {
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            data,
-            UTType.jpeg.identifier as CFString,
-            1,
-            nil
-        ) else {
+        guard
+            let destination = CGImageDestinationCreateWithData(
+                data,
+                UTType.jpeg.identifier as CFString,
+                1,
+                nil
+            )
+        else {
             return nil
         }
         CGImageDestinationAddImage(

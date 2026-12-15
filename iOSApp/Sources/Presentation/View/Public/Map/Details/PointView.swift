@@ -10,17 +10,17 @@ import Shared
 
 struct PointView: View {
     let entry: PointEntry
-    
+
     var title: String {
         entry.anchor?.text ?? entry.performance?.name ?? "情報なし"
     }
-    
+
     init(_ entry: PointEntry) {
         self.entry = entry
     }
-    
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16){
+        VStack(alignment: .leading, spacing: 16) {
             BulletItem(text: title)
             if let time = entry.time {
                 BulletItem(text: time.text)
@@ -33,6 +33,6 @@ struct PointView: View {
         .safeAreaInset(edge: .top) {
             Color.clear.frame(height: 0)
         }
-        
+
     }
 }

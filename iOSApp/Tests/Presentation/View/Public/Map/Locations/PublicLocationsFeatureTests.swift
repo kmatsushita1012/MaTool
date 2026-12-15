@@ -18,7 +18,9 @@ struct PublicLocationsFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.binding(.set(\.mapRegion, region)))
@@ -31,7 +33,7 @@ struct PublicLocationsFeatureTests {
     func initialStateFitsAllFloatLocations() {
         let fixture = LocationMapFixture(locations: [
             FloatLocation(id: "first", districtId: "first", coordinate: .init(latitude: 35, longitude: 139)),
-            FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 36, longitude: 141))
+            FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 36, longitude: 141)),
         ])
 
         let state = fixture.makeState()
@@ -71,7 +73,7 @@ struct PublicLocationsFeatureTests {
         fixture.appState.withLock { appState in
             appState?.festivalState.replaceFloatLocations(with: [
                 FloatLocation(id: "first", districtId: "first", coordinate: .init(latitude: 34, longitude: 138)),
-                FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 37, longitude: 142))
+                FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 37, longitude: 142)),
             ])
         }
 
@@ -134,7 +136,9 @@ struct PublicLocationsFeatureTests {
         let entry = try #require(state.floats.first)
         let store = TestStore(initialState: state) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.floatFocusSelected(entry))
@@ -147,9 +151,10 @@ struct PublicLocationsFeatureTests {
     @MainActor
     func userFocusUsesLocationProvider() async {
         let fixture = LocationMapFixture(locations: [])
-        let spy = LocationsMapLocationSpy(result: .success(
-            CLLocation(latitude: 35.65, longitude: 139.75)
-        ))
+        let spy = LocationsMapLocationSpy(
+            result: .success(
+                CLLocation(latitude: 35.65, longitude: 139.75)
+            ))
         let store = TestStore(initialState: fixture.makeState()) {
             PublicLocationsFeature()
         } withDependencies: {
@@ -172,7 +177,9 @@ struct PublicLocationsFeatureTests {
         let fixture = LocationMapFixture(locations: [])
         let store = TestStore(initialState: fixture.makeState()) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         store.exhaustivity = .off
 
         let error = AppError.be(.network("offline"))
@@ -210,7 +217,9 @@ struct PublicLocationsFeatureTests {
         let fixture = LocationMapFixture(locations: [])
         let store = TestStore(initialState: fixture.makeState()) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         store.exhaustivity = .off
 
         #expect(store.state.toast != nil)
@@ -254,7 +263,9 @@ struct PublicLocationsFeatureTests {
         let entry = try #require(state.floats.first)
         let store = TestStore(initialState: state) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         let before = store.state.mapRegion
 
         await store.send(.floatTapped(entry))
@@ -301,7 +312,9 @@ struct PublicLocationsFeatureTests {
         let initial = fixture.makeState()
         let store = TestStore(initialState: initial) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         let region = store.state.mapRegion
 
         #expect(store.state.toast == nil)
@@ -321,7 +334,9 @@ struct PublicLocationsFeatureTests {
         fixture.appState.withLock { $0 = nil }
         let store = TestStore(initialState: initial) {
             PublicLocationsFeature()
-        } withDependencies: { $0.installPublicLocationsTestDependencies() }
+        } withDependencies: {
+            $0.installPublicLocationsTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.reloadReceived(.success([])))
@@ -348,17 +363,18 @@ private struct LocationMapFixture {
         let districts = ["first", "second"].map { districtId in
             District(id: districtId, name: districtId, festivalId: festival.id)
         }
-        appState = Shared(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: districts,
-                periods: [],
-                locations: locations,
-                checkpoints: [],
-                hazardSections: []
-            )
-        ))
+        appState = Shared(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: districts,
+                    periods: [],
+                    locations: locations,
+                    checkpoints: [],
+                    hazardSections: []
+                )
+            ))
     }
 
     func makeState() -> PublicLocationsFeature.State {

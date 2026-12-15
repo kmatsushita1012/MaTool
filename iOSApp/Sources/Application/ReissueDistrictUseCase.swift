@@ -22,9 +22,10 @@ struct ReissueDistrictUseCase: ReissueDistrictUseCaseProtocol {
         let response = try await dataFetcher.reissue(districtId: districtId, email: email)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == response.district.festivalId else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == response.district.festivalId
+            else { return }
             updated.festivalState.replaceDistrict(response.district)
             current = updated
         }

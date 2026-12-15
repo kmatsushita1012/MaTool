@@ -55,16 +55,16 @@ extension View {
     ) -> some View {
         LiquidGlassSwitch(base: self, before: before, after: after)
     }
-    
+
     func ifLiquidGlass<Before: View>(
         @ViewBuilder before: @escaping (Self) -> Before
     ) -> some View {
         LiquidGlassSwitch(base: self, before: before, after: { _ in self })
     }
-    
+
     func ifLiquidGlass<After: View>(
         @ViewBuilder after: @escaping (Self) -> After
     ) -> some View {
-        LiquidGlassSwitch(base: self, before: { _ in self}, after: after)
+        LiquidGlassSwitch(base: self, before: { _ in self }, after: after)
     }
 }

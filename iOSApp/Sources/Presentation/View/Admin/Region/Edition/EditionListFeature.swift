@@ -86,12 +86,13 @@ struct EditionListFeature {
                 state.alert = AlertFeature.error("年度一覧を取得できませんでした。\n\(error.message)")
                 return .none
             case .editionTapped(let edition):
-                state.destination = .edit(EditionEditFeature.State(
-                    festivalID: state.festivalID,
-                    edition: edition,
-                    activeEditionID: state.activeEditionID,
-                    appState: state.$appState
-                ))
+                state.destination = .edit(
+                    EditionEditFeature.State(
+                        festivalID: state.festivalID,
+                        edition: edition,
+                        activeEditionID: state.activeEditionID,
+                        appState: state.$appState
+                    ))
                 return .none
             case .addEditionTapped:
                 guard !state.isLoading, !state.isCreating, !state.isActivating else { return .none }
@@ -100,7 +101,8 @@ struct EditionListFeature {
                 return .none
             case .createConfirmed:
                 guard !state.isLoading, !state.isCreating, !state.isActivating,
-                      let year = validateNewEditionYear(&state) else { return .none }
+                    let year = validateNewEditionYear(&state)
+                else { return .none }
                 state.isCreationAlertPresented = false
                 state.isCreating = true
                 return .task(Action.creationReceived) { [festivalID = state.festivalID] in
@@ -111,10 +113,13 @@ struct EditionListFeature {
                 return .none
             case .autoCreateTapped:
                 guard !state.isLoading, !state.isCreating, !state.isActivating,
-                      let year = validateNewEditionYear(&state) else { return .none }
+                    let year = validateNewEditionYear(&state)
+                else { return .none }
                 state.isCreationAlertPresented = false
-                guard let sourceEdition = state.editions.first(where: { $0.id == state.activeEditionID })
-                    ?? state.editions.first else {
+                guard
+                    let sourceEdition = state.editions.first(where: { $0.id == state.activeEditionID })
+                        ?? state.editions.first
+                else {
                     state.alert = AlertFeature.error("コピー元となる年度がありません。")
                     return .none
                 }
@@ -127,12 +132,13 @@ struct EditionListFeature {
                 state.editions.removeAll { $0.id == pack.edition.id || $0.year == pack.edition.year }
                 state.editions.append(pack.edition)
                 state.editions.sort { $0.year > $1.year }
-                state.destination = .edit(EditionEditFeature.State(
-                    festivalID: state.festivalID,
-                    pack: pack,
-                    activeEditionID: state.activeEditionID,
-                    appState: state.$appState
-                ))
+                state.destination = .edit(
+                    EditionEditFeature.State(
+                        festivalID: state.festivalID,
+                        pack: pack,
+                        activeEditionID: state.activeEditionID,
+                        appState: state.$appState
+                    ))
                 return .none
             case .creationReceived(.failure(let error)):
                 state.isCreating = false

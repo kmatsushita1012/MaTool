@@ -25,41 +25,39 @@ struct InfoMapView: UIViewRepresentable {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
         mapView.isScrollEnabled = isMapMovementEnabled
-        
-        
+
         if let region = region {
             mapView.setRegion(region, animated: false)
         }
-        
+
         if let base {
             let annotation = MKPointAnnotation()
             annotation.title = baseTitle
             annotation.coordinate = base.toCL()
             mapView.addAnnotation(annotation)
         }
-        
+
         let coordinates = area.map { $0.toCL() }
         let polygonOverlay = MKPolygon(coordinates: coordinates, count: coordinates.count)
         mapView.addOverlay(polygonOverlay)
-        
+
         return mapView
     }
-    
+
     func updateUIView(_ mapView: MKMapView, context: Context) {
         mapView.isScrollEnabled = isMapMovementEnabled
     }
-    
+
     class Coordinator: NSObject, MKMapViewDelegate {
         var parent: InfoMapView
 
         init(_ parent: InfoMapView) {
             self.parent = parent
         }
-        
-        
+
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation {
-                return nil // 現在地はデフォルトのまま
+                return nil  // 現在地はデフォルトのまま
             }
             let identifier = "AnnotationView"
 
@@ -77,7 +75,7 @@ struct InfoMapView: UIViewRepresentable {
             }
             return annotationView
         }
-        
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polygon = overlay as? MKPolygon {
                 let renderer = MKPolygonRenderer(polygon: polygon)
@@ -88,7 +86,7 @@ struct InfoMapView: UIViewRepresentable {
             }
             return MKOverlayRenderer(overlay: overlay)
         }
-        
+
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
             parent.region = mapView.region
         }

@@ -120,7 +120,8 @@ struct EditionEditFeature {
                 guard !state.isBusy, state.hasLoaded, !state.isActive, !state.isDirty else { return .none }
                 state.isActivating = true
                 let appState = state.$appState
-                return .task(Action.activationReceived) { [festivalID = state.festivalID, editionID = state.edition.id] in
+                return .task(Action.activationReceived) {
+                    [festivalID = state.festivalID, editionID = state.edition.id] in
                     try await activateEditionUseCase(
                         festivalID: festivalID,
                         editionID: editionID,
@@ -190,14 +191,15 @@ struct EditionEditFeature {
     }
 
     private func makeNewPeriod(for edition: Edition) -> PeriodDraftEditFeature.State {
-        .create(Period(
-            id: UUID().uuidString,
-            editionId: edition.id,
-            title: "",
-            date: .now,
-            start: SimpleTime(hour: 9, minute: 0),
-            end: SimpleTime(hour: 12, minute: 0)
-        ), festivalID: edition.festivalId)
+        .create(
+            Period(
+                id: UUID().uuidString,
+                editionId: edition.id,
+                title: "",
+                date: .now,
+                start: SimpleTime(hour: 9, minute: 0),
+                end: SimpleTime(hour: 12, minute: 0)
+            ), festivalID: edition.festivalId)
     }
 
     private func upsert(_ period: Period, in periods: inout [Period]) {

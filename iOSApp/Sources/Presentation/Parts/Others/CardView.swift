@@ -11,7 +11,7 @@ struct CardView: View {
     let title: String
     let foregroundColor: Color
     let backgroundColor: Color
-    
+
     var body: some View {
         VStack {
             Text(title)

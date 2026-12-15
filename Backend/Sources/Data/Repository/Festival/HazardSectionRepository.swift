@@ -34,14 +34,16 @@ struct HazardSectionRepository: HazardSectionRepositoryProtocol {
 
     func get(id: String) async throws -> HazardSection? {
         let keys = HSRecord.makeKeys(id)
-        let record = try await store.query(indexName: keys.indexName, queryConditions: [ keys.pk, keys.sk ], as: HSRecord.self).first
+        let record = try await store.query(
+            indexName: keys.indexName, queryConditions: [keys.pk, keys.sk], as: HSRecord.self
+        ).first
         return record?.content
     }
 
     func query(by festivalId: String) async throws -> [HazardSection] {
         let keys = HSRecord.makeKeys(festivalId: festivalId)
         let records = try await store.query(
-            queryConditions: [ keys.pk, keys.sk ],
+            queryConditions: [keys.pk, keys.sk],
             as: HSRecord.self
         )
         return records.map { $0.content }
@@ -70,7 +72,7 @@ fileprivate extension Record where Content == HazardSection {
         let keys = Self.makeKeys(item.id, festivalId: item.festivalId)
         self.init(pk: keys.pk, sk: keys.sk, content: item)
     }
-    
+
     static func makeKeys(_ id: String, festivalId: String) -> (pk: String, sk: String) {
         return (pk: "\(pkPrefix)\(festivalId)", sk: "\(skPrefix)\(id)")
     }
@@ -78,8 +80,8 @@ fileprivate extension Record where Content == HazardSection {
     static func makeKeys(_ id: String) -> (indexName: String, pk: QueryCondition, sk: QueryCondition) {
         return (indexName: indexName, pk: .equals("type", "\(type)"), sk: .equals("sk", "\(skPrefix)\(id)"))
     }
-    
-    static func makeKeys(festivalId : String) -> (pk: QueryCondition, sk: QueryCondition) {
+
+    static func makeKeys(festivalId: String) -> (pk: QueryCondition, sk: QueryCondition) {
         return (pk: .equals("pk", "\(pkPrefix)\(festivalId)"), sk: .beginsWith("sk", skPrefix))
     }
 
@@ -88,4 +90,3 @@ fileprivate extension Record where Content == HazardSection {
     static let type = String(describing: HazardSection.self).uppercased()
     static let indexName = "index-TYPE"
 }
-

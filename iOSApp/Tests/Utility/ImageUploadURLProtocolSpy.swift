@@ -14,12 +14,14 @@ final class ImageUploadURLProtocolSpy: URLProtocol {
         guard let url = request.url else { return }
         let body = request.httpBody ?? readBody(from: request.httpBodyStream)
         let statusCode = Self.state.record(request, body: body)
-        guard let response = HTTPURLResponse(
-            url: url,
-            statusCode: statusCode,
-            httpVersion: nil,
-            headerFields: nil
-        ) else { return }
+        guard
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: nil
+            )
+        else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data())
         client?.urlProtocolDidFinishLoading(self)

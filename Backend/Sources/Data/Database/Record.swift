@@ -10,7 +10,7 @@ import Shared
 // MARK: - RecordProtocol
 protocol RecordProtocol: Entity {
     associatedtype Content: Entity
-    
+
     var pk: String { get }
     var sk: String { get }
     var type: String { get }
@@ -27,7 +27,7 @@ struct Record<Content: Entity>: RecordProtocol {
     init(
         pk: String,
         sk: String,
-        type: String? = nil, // デフォルトは Content の型名大文字
+        type: String? = nil,  // デフォルトは Content の型名大文字
         content: Content
     ) {
         self.pk = pk
@@ -38,7 +38,7 @@ struct Record<Content: Entity>: RecordProtocol {
 }
 // TODO: マイグレーション後に削除
 extension Record where Content: Identifiable {
-    init(_ content: Content){
+    init(_ content: Content) {
         self.init(pk: content.id as! String, sk: "", content: content)
     }
 }

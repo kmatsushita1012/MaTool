@@ -18,11 +18,22 @@ protocol PurchaseRepositoryProtocol: Sendable {
     func series(originalTransactionId: String) async throws -> [PurchaseRecord]
     func history(storeId: Store.ID) async throws -> [PurchaseHistoryItem]
     func advertiserHistory(ownerId: String) async throws -> [PurchaseHistoryItem]
-    func saveSponsorshipPurchase(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, sponsorship: Sponsorship, replacingSponsorship: Sponsorship?, history: PurchaseHistoryItem, bindsTransactionSeries: Bool) async throws -> Bool
-    func saveSponsorshipNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, expectedPurchaseSources: [PurchaseRecord], expectedSponsorships: [Sponsorship], sponsorships: [Sponsorship]) async throws -> Bool
-    func grant(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int, newLastPurchasedAt: Date) async throws -> Bool
+    func saveSponsorshipPurchase(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, sponsorship: Sponsorship,
+        replacingSponsorship: Sponsorship?, history: PurchaseHistoryItem, bindsTransactionSeries: Bool
+    ) async throws -> Bool
+    func saveSponsorshipNotification(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, expectedPurchaseSources: [PurchaseRecord],
+        expectedSponsorships: [Sponsorship], sponsorships: [Sponsorship]
+    ) async throws -> Bool
+    func grant(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int,
+        newLastPurchasedAt: Date
+    ) async throws -> Bool
     func createRefundMarker(_ record: PurchaseRecord) async throws -> Bool
-    func applyNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord, credit: CreditAccount?, newBalance: Int?) async throws -> Bool
+    func applyNotification(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord, credit: CreditAccount?, newBalance: Int?
+    ) async throws -> Bool
 }
 
 struct PurchaseRepository: PurchaseRepositoryProtocol {
@@ -36,7 +47,9 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     }
 
     func get(transactionId: String) async throws -> PurchaseRecord? {
-        try await store.get(pk: "PURCHASE#\(transactionId)", sk: "METADATA", consistentRead: true, as: PurchaseRecordRecord.self)?.content
+        try await store.get(
+            pk: "PURCHASE#\(transactionId)", sk: "METADATA", consistentRead: true, as: PurchaseRecordRecord.self)?
+            .content
     }
 
     func series(originalTransactionId: String) async throws -> [PurchaseRecord] {
@@ -44,7 +57,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             indexName: nil,
             keyConditions: [
                 .equals("pk", "PURCHASESERIES#\(originalTransactionId)"),
-                .beginsWith("sk", "TRANSACTION#")
+                .beginsWith("sk", "TRANSACTION#"),
             ],
             filterConditions: [],
             limit: nil,
@@ -96,40 +109,54 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         let purchaseWrite: DynamoDBTransactionOperation
         if let oldRecord {
             let condition = try sponsorshipNotificationCondition(oldRecord)
-            purchaseWrite = try putOperation(PurchaseRecordRecord(record), condition: condition.expression, names: condition.names, values: condition.values)
+            purchaseWrite = try putOperation(
+                PurchaseRecordRecord(record), condition: condition.expression, names: condition.names,
+                values: condition.values)
         } else {
-            purchaseWrite = try putOperation(PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
+            purchaseWrite = try putOperation(
+                PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
         }
         var writes = [purchaseWrite]
-        if oldRecord == nil { writes.append(try putOperation(PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"], values: [:])) }
-        if bindsTransactionSeries {
-            writes.append(try putOperation(
-                PurchaseSeriesBindingRecord(binding: record), condition: "attribute_not_exists(#sk)",
-                names: ["#sk": "sk"], values: [:]
-            ))
+        if oldRecord == nil {
+            writes.append(
+                try putOperation(
+                    PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"],
+                    values: [:]))
         }
-        writes.append(try putOperation(
-            SponsorshipRecord(sponsorship),
-            condition: sponsorshipRevisionCondition(replacingSponsorship),
-            names: sponsorshipRevisionNames(replacingSponsorship),
-            values: try sponsorshipRevisionValues(replacingSponsorship)
-        ))
-        if let ownerId = sponsorship.ownerId {
-            writes.append(try putOperation(
-                SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship),
+        if bindsTransactionSeries {
+            writes.append(
+                try putOperation(
+                    PurchaseSeriesBindingRecord(binding: record), condition: "attribute_not_exists(#sk)",
+                    names: ["#sk": "sk"], values: [:]
+                ))
+        }
+        writes.append(
+            try putOperation(
+                SponsorshipRecord(sponsorship),
                 condition: sponsorshipRevisionCondition(replacingSponsorship),
                 names: sponsorshipRevisionNames(replacingSponsorship),
                 values: try sponsorshipRevisionValues(replacingSponsorship)
             ))
-            writes.append(try putOperation(
-                PurchaseHistoryRecord(ownerId: ownerId, item: history),
-                condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
-            ))
+        if let ownerId = sponsorship.ownerId {
+            writes.append(
+                try putOperation(
+                    SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship),
+                    condition: sponsorshipRevisionCondition(replacingSponsorship),
+                    names: sponsorshipRevisionNames(replacingSponsorship),
+                    values: try sponsorshipRevisionValues(replacingSponsorship)
+                ))
+            writes.append(
+                try putOperation(
+                    PurchaseHistoryRecord(ownerId: ownerId, item: history),
+                    condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
+                ))
         } else if replacingSponsorship == nil {
-            writes.append(try putOperation(
-                SilverSponsorshipUniqueRecord(editionId: sponsorship.editionId, originalTransactionId: record.originalTransactionId),
-                condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
-            ))
+            writes.append(
+                try putOperation(
+                    SilverSponsorshipUniqueRecord(
+                        editionId: sponsorship.editionId, originalTransactionId: record.originalTransactionId),
+                    condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
+                ))
         }
         writes.append(contentsOf: try sponsorshipSourceWrites(for: [sponsorship]))
         do {
@@ -147,25 +174,28 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                 if latest?.revision != replacingSponsorship.revision { return false }
             } else {
                 if let ownerId = sponsorship.ownerId,
-                   try await store.get(
-                    pk: "USER#\(ownerId)", sk: "SPONSORSHIP#\(sponsorship.editionId)",
-                    consistentRead: true, as: SponsorshipOwnerRecord.self
-                   ) != nil {
+                    try await store.get(
+                        pk: "USER#\(ownerId)", sk: "SPONSORSHIP#\(sponsorship.editionId)",
+                        consistentRead: true, as: SponsorshipOwnerRecord.self
+                    ) != nil
+                {
                     return false
                 }
                 if sponsorship.ownerId == nil,
-                   try await store.get(
-                    pk: "EDITION#\(sponsorship.editionId)",
-                    sk: "SILVER_SPONSORSHIP#\(record.originalTransactionId)",
-                    consistentRead: true, as: SilverSponsorshipUniqueRecord.self
-                   ) != nil {
+                    try await store.get(
+                        pk: "EDITION#\(sponsorship.editionId)",
+                        sk: "SILVER_SPONSORSHIP#\(record.originalTransactionId)",
+                        consistentRead: true, as: SilverSponsorshipUniqueRecord.self
+                    ) != nil
+                {
                     return false
                 }
                 if bindsTransactionSeries,
-                   try await store.get(
-                    pk: "PURCHASESERIES#\(record.originalTransactionId)", sk: "BINDING",
-                    consistentRead: true, as: PurchaseSeriesRecord.self
-                   ) != nil {
+                    try await store.get(
+                        pk: "PURCHASESERIES#\(record.originalTransactionId)", sk: "BINDING",
+                        consistentRead: true, as: PurchaseSeriesRecord.self
+                    ) != nil
+                {
                     return false
                 }
             }
@@ -185,21 +215,32 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         let recordWrite: DynamoDBTransactionOperation
         if let oldRecord {
             let condition = try sponsorshipNotificationCondition(oldRecord)
-            recordWrite = try putOperation(PurchaseRecordRecord(record), condition: condition.expression, names: condition.names, values: condition.values)
+            recordWrite = try putOperation(
+                PurchaseRecordRecord(record), condition: condition.expression, names: condition.names,
+                values: condition.values)
         } else {
-            recordWrite = try putOperation(PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
+            recordWrite = try putOperation(
+                PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
         }
         var writes = [recordWrite]
-        writes.append(contentsOf: try expectedPurchaseSources
-            .filter { $0.transactionId != record.transactionId }
-            .sorted { $0.transactionId < $1.transactionId }
-            .map(purchaseSourceConditionCheck))
-        if oldRecord == nil { writes.append(try putOperation(PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"], values: [:])) }
+        writes.append(
+            contentsOf:
+                try expectedPurchaseSources
+                .filter { $0.transactionId != record.transactionId }
+                .sorted { $0.transactionId < $1.transactionId }
+                .map(purchaseSourceConditionCheck))
+        if oldRecord == nil {
+            writes.append(
+                try putOperation(
+                    PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"],
+                    values: [:]))
+        }
         if (oldRecord?.festivalId == nil),
-           let ownerId = record.ownerId,
-           let festivalId = record.festivalId,
-           let editionId = record.editionId,
-           let plan = record.plan {
+            let ownerId = record.ownerId,
+            let festivalId = record.festivalId,
+            let editionId = record.editionId,
+            let plan = record.plan
+        {
             let history = PurchaseHistoryItem(
                 transactionId: record.transactionId,
                 productId: record.productId,
@@ -208,34 +249,38 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                 festivalId: festivalId,
                 editionId: editionId
             )
-            writes.append(try putOperation(
-                PurchaseHistoryRecord(ownerId: ownerId, item: history),
-                condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
-            ))
+            writes.append(
+                try putOperation(
+                    PurchaseHistoryRecord(ownerId: ownerId, item: history),
+                    condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:]
+                ))
         }
         guard expectedSponsorships.count == updatedSponsorships.count else {
             throw Error.internalServerError("協賛資格の更新対象が一致しません。")
         }
-        let expectedByKey = Dictionary(uniqueKeysWithValues: expectedSponsorships.map {
-            ("\($0.editionId)#\($0.id)", $0)
-        })
+        let expectedByKey = Dictionary(
+            uniqueKeysWithValues: expectedSponsorships.map {
+                ("\($0.editionId)#\($0.id)", $0)
+            })
         for sponsorship in updatedSponsorships {
             guard let expected = expectedByKey["\(sponsorship.editionId)#\(sponsorship.id)"] else {
                 throw Error.internalServerError("協賛資格の更新元が見つかりません。")
             }
-            writes.append(try putOperation(
-                SponsorshipRecord(sponsorship),
-                condition: sponsorshipRevisionCondition(expected),
-                names: sponsorshipRevisionNames(expected),
-                values: try sponsorshipRevisionValues(expected)
-            ))
-            if let ownerId = sponsorship.ownerId {
-                writes.append(try putOperation(
-                    SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship),
+            writes.append(
+                try putOperation(
+                    SponsorshipRecord(sponsorship),
                     condition: sponsorshipRevisionCondition(expected),
                     names: sponsorshipRevisionNames(expected),
                     values: try sponsorshipRevisionValues(expected)
                 ))
+            if let ownerId = sponsorship.ownerId {
+                writes.append(
+                    try putOperation(
+                        SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship),
+                        condition: sponsorshipRevisionCondition(expected),
+                        names: sponsorshipRevisionNames(expected),
+                        values: try sponsorshipRevisionValues(expected)
+                    ))
             }
         }
         writes.append(contentsOf: try sponsorshipSourceWrites(for: updatedSponsorships))
@@ -269,17 +314,22 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     ) async throws -> Bool {
         guard let storeId = record.storeId else { throw Error.internalServerError("購入記録に店舗IDがありません。") }
         let condition = try purchaseCondition(replacing: oldRecord)
-        let purchaseWrite = try putOperation(PurchaseRecordRecord(record), condition: condition.expression, names: condition.names, values: condition.values)
+        let purchaseWrite = try putOperation(
+            PurchaseRecordRecord(record), condition: condition.expression, names: condition.names,
+            values: condition.values)
         let history = PurchaseHistoryItem(
             transactionId: record.transactionId,
             productId: record.productId,
             creditedAmount: record.creditedAmount,
             purchasedAt: record.purchasedAt
         )
-        let historyKey = PurchaseHistoryRecord.keys(storeId: storeId, purchasedAt: record.purchasedAt, transactionId: record.transactionId)
+        let historyKey = PurchaseHistoryRecord.keys(
+            storeId: storeId, purchasedAt: record.purchasedAt, transactionId: record.transactionId)
         let historyRecord = PurchaseHistoryRecord(pk: historyKey.pk, sk: historyKey.sk, content: history)
-        let historyWrite = try putOperation(historyRecord, condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
-        let balanceWrite = try CreditRepository.balanceUpdate(storeId: storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: newLastPurchasedAt)
+        let historyWrite = try putOperation(
+            historyRecord, condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
+        let balanceWrite = try CreditRepository.balanceUpdate(
+            storeId: storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: newLastPurchasedAt)
 
         do {
             try await store.transactWrite([purchaseWrite, historyWrite, balanceWrite])
@@ -293,7 +343,8 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     }
 
     func createRefundMarker(_ record: PurchaseRecord) async throws -> Bool {
-        let write = try putOperation(PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
+        let write = try putOperation(
+            PurchaseRecordRecord(record), condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
         do {
             try await store.transactWrite([write])
             return true
@@ -310,10 +361,14 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         newBalance: Int?
     ) async throws -> Bool {
         let condition = try latestRefundEventCondition(oldRecord)
-        let purchaseWrite = try putOperation(PurchaseRecordRecord(record), condition: condition.expression, names: condition.names, values: condition.values)
+        let purchaseWrite = try putOperation(
+            PurchaseRecordRecord(record), condition: condition.expression, names: condition.names,
+            values: condition.values)
         var writes = [purchaseWrite]
         if let credit, let newBalance, credit.balance != newBalance {
-            writes.append(try CreditRepository.balanceUpdate(storeId: credit.storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: nil))
+            writes.append(
+                try CreditRepository.balanceUpdate(
+                    storeId: credit.storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: nil))
         }
 
         do {
@@ -322,23 +377,31 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         } catch {
             let latestPurchase = try await get(transactionId: record.transactionId)
             if latestPurchase != oldRecord { return false }
-            if let credit, let latestCredit = try await credits.get(storeId: credit.storeId), latestCredit != credit { return false }
+            if let credit, let latestCredit = try await credits.get(storeId: credit.storeId), latestCredit != credit {
+                return false
+            }
             throw error
         }
     }
 
-    private func purchaseCondition(replacing oldRecord: PurchaseRecord?) throws -> (expression: String, names: [String: String], values: [String: DynamoDBAttribute]) {
+    private func purchaseCondition(replacing oldRecord: PurchaseRecord?) throws -> (
+        expression: String, names: [String: String], values: [String: DynamoDBAttribute]
+    ) {
         guard let oldRecord else {
             return ("attribute_not_exists(#pk)", ["#pk": "pk"], [:])
         }
-        let names = ["#pk": "pk", "#content": "content", "#creditGranted": "credit_granted", "#refundStatus": "refund_status", "#refundDeducted": "refund_deducted_credits", "#lastRefundDate": "last_refund_event_signed_date"]
+        let names = [
+            "#pk": "pk", "#content": "content", "#creditGranted": "credit_granted", "#refundStatus": "refund_status",
+            "#refundDeducted": "refund_deducted_credits", "#lastRefundDate": "last_refund_event_signed_date",
+        ]
         var values: [String: DynamoDBAttribute] = [
             ":creditGranted": try encoder.encodeValue(false),
             ":refundStatus": try encoder.encodeValue(oldRecord.refundStatus),
             ":refundDeducted": try encoder.encodeValue(oldRecord.refundDeductedCredits),
-            ":nullType": try encoder.encodeValue("NULL")
+            ":nullType": try encoder.encodeValue("NULL"),
         ]
-        var condition = "attribute_exists(#pk) AND #content.#creditGranted = :creditGranted AND #content.#refundStatus = :refundStatus AND #content.#refundDeducted = :refundDeducted"
+        var condition =
+            "attribute_exists(#pk) AND #content.#creditGranted = :creditGranted AND #content.#refundStatus = :refundStatus AND #content.#refundDeducted = :refundDeducted"
         if let lastDate = oldRecord.lastRefundEventSignedDate {
             values[":lastRefundDate"] = try encoder.encodeValue(lastDate)
             condition += " AND #content.#lastRefundDate = :lastRefundDate"
@@ -348,16 +411,20 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         return (condition, names, values)
     }
 
-    private func latestRefundEventCondition(_ oldRecord: PurchaseRecord) throws -> (expression: String, names: [String: String], values: [String: DynamoDBAttribute]) {
+    private func latestRefundEventCondition(_ oldRecord: PurchaseRecord) throws -> (
+        expression: String, names: [String: String], values: [String: DynamoDBAttribute]
+    ) {
         let names = [
             "#pk": "pk", "#content": "content", "#lastRefundDate": "last_refund_event_signed_date",
-            "#creditGranted": "credit_granted", "#refundStatus": "refund_status", "#refundDeducted": "refund_deducted_credits"
+            "#creditGranted": "credit_granted", "#refundStatus": "refund_status",
+            "#refundDeducted": "refund_deducted_credits",
         ]
         var values: [String: DynamoDBAttribute] = [":nullType": try encoder.encodeValue("NULL")]
         values[":creditGranted"] = try encoder.encodeValue(oldRecord.creditGranted)
         values[":refundStatus"] = try encoder.encodeValue(oldRecord.refundStatus)
         values[":refundDeducted"] = try encoder.encodeValue(oldRecord.refundDeductedCredits)
-        var condition = "attribute_exists(#pk) AND #content.#creditGranted = :creditGranted AND #content.#refundStatus = :refundStatus AND #content.#refundDeducted = :refundDeducted"
+        var condition =
+            "attribute_exists(#pk) AND #content.#creditGranted = :creditGranted AND #content.#refundStatus = :refundStatus AND #content.#refundDeducted = :refundDeducted"
         if let lastDate = oldRecord.lastRefundEventSignedDate {
             values[":lastRefundDate"] = try encoder.encodeValue(lastDate)
             condition += " AND #content.#lastRefundDate = :lastRefundDate"
@@ -367,11 +434,16 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         return (condition, names, values)
     }
 
-    private func sponsorshipNotificationCondition(_ oldRecord: PurchaseRecord) throws -> (expression: String, names: [String: String], values: [String: DynamoDBAttribute]) {
-        var names = ["#pk": "pk", "#content": "content", "#refundStatus": "refund_status", "#lastRefundDate": "last_refund_event_signed_date"]
+    private func sponsorshipNotificationCondition(_ oldRecord: PurchaseRecord) throws -> (
+        expression: String, names: [String: String], values: [String: DynamoDBAttribute]
+    ) {
+        var names = [
+            "#pk": "pk", "#content": "content", "#refundStatus": "refund_status",
+            "#lastRefundDate": "last_refund_event_signed_date",
+        ]
         var values: [String: DynamoDBAttribute] = [
             ":refundStatus": try encoder.encodeValue(oldRecord.refundStatus),
-            ":nullType": try encoder.encodeValue("NULL")
+            ":nullType": try encoder.encodeValue("NULL"),
         ]
         var expression = "attribute_exists(#pk) AND #content.#refundStatus = :refundStatus"
         names["#originalTransactionId"] = "original_transaction_id"
@@ -393,8 +465,10 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             }
         }
         try appendNullableCondition("#ownerId", attribute: "owner_id", parameter: ":ownerId", value: oldRecord.ownerId)
-        try appendNullableCondition("#festivalId", attribute: "festival_id", parameter: ":festivalId", value: oldRecord.festivalId)
-        try appendNullableCondition("#editionId", attribute: "edition_id", parameter: ":editionId", value: oldRecord.editionId)
+        try appendNullableCondition(
+            "#festivalId", attribute: "festival_id", parameter: ":festivalId", value: oldRecord.festivalId)
+        try appendNullableCondition(
+            "#editionId", attribute: "edition_id", parameter: ":editionId", value: oldRecord.editionId)
         try appendNullableCondition("#plan", attribute: "plan", parameter: ":plan", value: oldRecord.plan)
         if let eventDate = oldRecord.lastRefundEventSignedDate {
             values[":lastRefundDate"] = try encoder.encodeValue(eventDate)
@@ -411,13 +485,14 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             "#content": "content",
             "#originalTransactionId": "original_transaction_id",
             "#refundStatus": "refund_status",
-            "#lastRefundDate": "last_refund_event_signed_date"
+            "#lastRefundDate": "last_refund_event_signed_date",
         ]
         var values: [String: DynamoDBAttribute] = [
             ":originalTransactionId": try encoder.encodeValue(expected.originalTransactionId),
-            ":refundStatus": try encoder.encodeValue(expected.refundStatus)
+            ":refundStatus": try encoder.encodeValue(expected.refundStatus),
         ]
-        var condition = "attribute_exists(#pk) AND #content.#originalTransactionId = :originalTransactionId AND #content.#refundStatus = :refundStatus"
+        var condition =
+            "attribute_exists(#pk) AND #content.#originalTransactionId = :originalTransactionId AND #content.#refundStatus = :refundStatus"
         if let signedDate = expected.lastRefundEventSignedDate {
             values[":lastRefundDate"] = try encoder.encodeValue(signedDate)
             condition += " AND #content.#lastRefundDate = :lastRefundDate"
@@ -539,7 +614,9 @@ private extension Record where Content == PurchaseHistoryItem {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        self.init(pk: "USER#\(ownerId)", sk: "PURCHASE#\(formatter.string(from: item.purchasedAt))#\(item.transactionId)", content: item)
+        self.init(
+            pk: "USER#\(ownerId)", sk: "PURCHASE#\(formatter.string(from: item.purchasedAt))#\(item.transactionId)",
+            content: item)
     }
 
     static func keys(storeId: Store.ID, purchasedAt: Date, transactionId: String) -> (pk: String, sk: String) {

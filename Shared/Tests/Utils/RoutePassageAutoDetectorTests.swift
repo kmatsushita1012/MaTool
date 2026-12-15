@@ -7,7 +7,7 @@ struct RoutePassageAutoDetectorTests {
         let routeId = "route-1"
         let points = [
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 0),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 1)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 1),
         ]
         let districts = [
             District(
@@ -18,7 +18,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 1),
                     .init(latitude: 1, longitude: 1),
                     .init(latitude: 1, longitude: 3),
-                    .init(latitude: -1, longitude: 3)
+                    .init(latitude: -1, longitude: 3),
                 ]
             ),
             District(
@@ -29,9 +29,9 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 5),
                     .init(latitude: 1, longitude: 5),
                     .init(latitude: 1, longitude: 7),
-                    .init(latitude: -1, longitude: 7)
+                    .init(latitude: -1, longitude: 7),
                 ]
-            )
+            ),
         ]
 
         let detector = RoutePassageAutoDetector(mode: .includeTouch)
@@ -48,7 +48,7 @@ struct RoutePassageAutoDetectorTests {
         let routeId = "route-1"
         let points = [
             Point(routeId: routeId, coordinate: .init(latitude: 1.0, longitude: 0.0), index: 0),
-            Point(routeId: routeId, coordinate: .init(latitude: 1.0, longitude: 2.0), index: 1)
+            Point(routeId: routeId, coordinate: .init(latitude: 1.0, longitude: 2.0), index: 1),
         ]
         let districts = [
             District(
@@ -59,7 +59,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: 0, longitude: 0),
                     .init(latitude: 1, longitude: 0),
                     .init(latitude: 1, longitude: 2),
-                    .init(latitude: 0, longitude: 2)
+                    .init(latitude: 0, longitude: 2),
                 ]
             )
         ]
@@ -84,7 +84,7 @@ struct RoutePassageAutoDetectorTests {
                 festivalId: "festival",
                 area: [
                     .init(latitude: 0, longitude: 0),
-                    .init(latitude: 1, longitude: 1)
+                    .init(latitude: 1, longitude: 1),
                 ]
             )
         ]
@@ -100,7 +100,7 @@ struct RoutePassageAutoDetectorTests {
         let routeId = "route-1"
         let points = [
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 0),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 0)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 0),
         ]
         let districts = [
             District(
@@ -111,7 +111,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 1),
                     .init(latitude: 1, longitude: 1),
                     .init(latitude: 1, longitude: 3),
-                    .init(latitude: -1, longitude: 3)
+                    .init(latitude: -1, longitude: 3),
                 ]
             )
         ]
@@ -127,7 +127,7 @@ struct RoutePassageAutoDetectorTests {
         let routeId = "route-1"
         let points = [
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 0),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.2), index: 1)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.2), index: 1),
         ]
         let districts = [
             District(
@@ -138,7 +138,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: -1),
                     .init(latitude: 1, longitude: -1),
                     .init(latitude: 1, longitude: 1),
-                    .init(latitude: -1, longitude: 1)
+                    .init(latitude: -1, longitude: 1),
                 ]
             )
         ]
@@ -157,7 +157,7 @@ struct RoutePassageAutoDetectorTests {
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 2.0), index: 1),
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 4.0), index: 2),
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 2.0), index: 3),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 4)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 4),
         ]
         let districts = [
             District(
@@ -168,7 +168,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 1),
                     .init(latitude: 1, longitude: 1),
                     .init(latitude: 1, longitude: 3),
-                    .init(latitude: -1, longitude: 3)
+                    .init(latitude: -1, longitude: 3),
                 ]
             )
         ]
@@ -187,7 +187,7 @@ struct RoutePassageAutoDetectorTests {
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 0),
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 2.0), index: 1),
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 6.0), index: 2),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 2.0), index: 3)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 2.0), index: 3),
         ]
         let districts = [
             District(
@@ -198,7 +198,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 1),
                     .init(latitude: 1, longitude: 1),
                     .init(latitude: 1, longitude: 3),
-                    .init(latitude: -1, longitude: 3)
+                    .init(latitude: -1, longitude: 3),
                 ]
             ),
             District(
@@ -209,9 +209,9 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 4),
                     .init(latitude: 1, longitude: 4),
                     .init(latitude: 1, longitude: 7),
-                    .init(latitude: -1, longitude: 7)
+                    .init(latitude: -1, longitude: 7),
                 ]
-            )
+            ),
         ]
 
         let detector = RoutePassageAutoDetector(mode: .includeTouch)
@@ -225,7 +225,7 @@ struct RoutePassageAutoDetectorTests {
         let routeId = "route-1"
         let points = [
             Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 0.0), index: 0),
-            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 1)
+            Point(routeId: routeId, coordinate: .init(latitude: 0.0, longitude: 10.0), index: 1),
         ]
         let districts = [
             District(
@@ -236,7 +236,7 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 1),
                     .init(latitude: 1, longitude: 1),
                     .init(latitude: 1, longitude: 4),
-                    .init(latitude: -1, longitude: 4)
+                    .init(latitude: -1, longitude: 4),
                 ]
             ),
             District(
@@ -247,9 +247,9 @@ struct RoutePassageAutoDetectorTests {
                     .init(latitude: -1, longitude: 6),
                     .init(latitude: 1, longitude: 6),
                     .init(latitude: 1, longitude: 9),
-                    .init(latitude: -1, longitude: 9)
+                    .init(latitude: -1, longitude: 9),
                 ]
-            )
+            ),
         ]
 
         let detector = RoutePassageAutoDetector(mode: .includeTouch)

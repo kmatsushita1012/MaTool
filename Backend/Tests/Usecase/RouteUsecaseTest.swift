@@ -20,11 +20,14 @@ struct RouteUsecaseTest {
             }),
             periodRepository: .init(queryByEditionHandler: { _ in [period] }),
             districtRepository: .init(getHandler: { _ in district }),
-            editionRepository: EditionRepositorySpy(getHandler: { _ in current }, queryHandler: { _ in [future, old, current] })
+            editionRepository: EditionRepositorySpy(
+                getHandler: { _ in current }, queryHandler: { _ in [future, old, current] })
         )
 
-        let result = try await subject.history(districtId: district.id, before: current.id, user: .district(district.id))
-        #expect(result.editions == [EditionRouteGroup(edition: old, entries: [RouteEntry(period: period, route: route)])])
+        let result = try await subject.history(
+            districtId: district.id, before: current.id, user: .district(district.id))
+        #expect(
+            result.editions == [EditionRouteGroup(edition: old, entries: [RouteEntry(period: period, route: route)])])
     }
 
     @Test("履歴は別地区から参照できない")
@@ -39,7 +42,9 @@ struct RouteUsecaseTest {
     func history_別祭典のEditionは拒否() async {
         let district = District.mock(id: "district-1", festivalId: "festival-1")
         let other = Edition(id: "other", festivalId: "festival-2", year: 2026)
-        let subject = make(districtRepository: .init(getHandler: { _ in district }), editionRepository: EditionRepositorySpy(getHandler: { _ in other }))
+        let subject = make(
+            districtRepository: .init(getHandler: { _ in district }),
+            editionRepository: EditionRepositorySpy(getHandler: { _ in other }))
         await #expect(throws: Error.notFound("指定されたEditionが見つかりません。")) {
             _ = try await subject.history(districtId: district.id, before: other.id, user: .district(district.id))
         }
@@ -136,7 +141,8 @@ struct RouteUsecaseTest {
             districtRepository: .init(getHandler: { _ in district })
         )
 
-        let result = try await subject.query(by: district.id, type: .all, now: .init(year: 2026, month: 1, day: 1), user: .guest)
+        let result = try await subject.query(
+            by: district.id, type: .all, now: .init(year: 2026, month: 1, day: 1), user: .guest)
 
         #expect(result == routes)
         #expect(repository.queryCallCount == 1)
@@ -157,7 +163,8 @@ struct RouteUsecaseTest {
             districtRepository: .init(getHandler: { _ in district })
         )
 
-        let result = try await subject.query(by: district.id, type: .year(2027), now: .init(year: 2026, month: 1, day: 1), user: .guest)
+        let result = try await subject.query(
+            by: district.id, type: .year(2027), now: .init(year: 2026, month: 1, day: 1), user: .guest)
 
         #expect(result == routes)
         #expect(repository.queryByYearCallCount == 1)
@@ -185,7 +192,8 @@ struct RouteUsecaseTest {
             editionRepository: EditionRepositorySpy(getHandler: { _ in edition })
         )
 
-        let result = try await subject.query(by: district.id, type: .latest, now: .init(year: 2026, month: 1, day: 1), user: .guest)
+        let result = try await subject.query(
+            by: district.id, type: .latest, now: .init(year: 2026, month: 1, day: 1), user: .guest)
 
         #expect(result == [activeRoute])
         #expect(repository.queryByEditionCallCount == 1)
@@ -232,7 +240,8 @@ struct RouteUsecaseTest {
             editionRepository: EditionRepositorySpy(getHandler: { _ in foreignEdition })
         )
 
-        let result = try await subject.query(by: district.id, type: .latest, now: .init(year: 2026, month: 1, day: 1), user: .guest)
+        let result = try await subject.query(
+            by: district.id, type: .latest, now: .init(year: 2026, month: 1, day: 1), user: .guest)
 
         #expect(result.isEmpty)
         #expect(repository.queryByEditionCallCount == 0)
@@ -254,7 +263,7 @@ struct RouteUsecaseTest {
         var district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end),
         ]
         let passages = [RoutePassage.mock(id: "pa-1", routeId: route.id, districtId: route.districtId, order: 0)]
         let pack = RoutePack.mock(route: route, points: points, passages: passages)
@@ -324,7 +333,7 @@ struct RouteUsecaseTest {
         var district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end),
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let routeRepository = RouteRepositoryMock(getHandler: { _ in route }, putHandler: { $0 })
@@ -352,7 +361,7 @@ struct RouteUsecaseTest {
         let district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start)
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start),
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let subject = make(
@@ -370,7 +379,7 @@ struct RouteUsecaseTest {
         let district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start)
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start),
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let subject = make(

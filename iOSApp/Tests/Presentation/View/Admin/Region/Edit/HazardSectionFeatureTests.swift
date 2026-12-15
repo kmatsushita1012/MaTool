@@ -50,9 +50,11 @@ struct HazardSectionFeatureTests {
     @Test("通常モードで地図を長押しすると順番通りに地点を追記する")
     @MainActor
     func longPressAppendsCoordinates() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.mapLongPressed(first))
@@ -67,9 +69,11 @@ struct HazardSectionFeatureTests {
     @Test("先頭の前へ挿入するモードで長押しすると新地点が先頭に入る")
     @MainActor
     func insertsBeforeSelectedCoordinate() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.insertBeforeTapped(first))
@@ -84,9 +88,11 @@ struct HazardSectionFeatureTests {
     @Test("最後の地点の後に新地点を挿入する")
     @MainActor
     func insertsAfterSelectedCoordinate() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.insertAfterTapped(second))
@@ -101,9 +107,11 @@ struct HazardSectionFeatureTests {
     @Test("リストにない地点の挿入メニューを押してもモードは変わらない")
     @MainActor
     func unknownCoordinateIsNotAnInsertionAnchor() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
 
         await store.send(.insertBeforeTapped(middle))
         await store.send(.insertAfterTapped(middle))
@@ -115,9 +123,11 @@ struct HazardSectionFeatureTests {
     @Test("同じ地点が複数回含まれていても削除はすべて除去する")
     @MainActor
     func removeDeletesAllMatchingCoordinates() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second, first]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second, first]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.removeTapped(first))
@@ -130,9 +140,11 @@ struct HazardSectionFeatureTests {
     @Test("UndoとRedoは直近の操作を取消・復元する")
     @MainActor
     func undoAndRedoRestorePreviousCoordinates() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.mapLongPressed(second))
@@ -148,9 +160,11 @@ struct HazardSectionFeatureTests {
     @Test("一括クリアは全座標と挿入モードを解除する")
     @MainActor
     func clearRemovesAllCoordinates() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
         store.exhaustivity = .off
 
         await store.send(.insertAfterTapped(first))
@@ -164,9 +178,11 @@ struct HazardSectionFeatureTests {
     @Test("ピン選択は対応する地点を保持しメニュー終了で解除する")
     @MainActor
     func selectedPinIsClearedWhenMenuCloses() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first, second]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first, second]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
 
         await store.send(.pinSelected(second)) {
             $0.selectedPin = second
@@ -180,9 +196,11 @@ struct HazardSectionFeatureTests {
     @Test("タイトルまたは地点不足の完了は詳細なバリデーションアラートを提示する")
     @MainActor
     func invalidDonePresentsValidationMessage() async {
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            item(coordinates: [first]), mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                item(coordinates: [first]), mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
 
         await store.send(.doneTapped) {
             $0.alert = AlertFeature.error(
@@ -196,9 +214,11 @@ struct HazardSectionFeatureTests {
     @MainActor
     func validDoneRetainsModel() async {
         let completed = item(coordinates: [first, second])
-        let store = TestStore(initialState: HazardSectionFeature.State(
-            completed, mapRegion: map()
-        )) { HazardSectionFeature() }
+        let store = TestStore(
+            initialState: HazardSectionFeature.State(
+                completed, mapRegion: map()
+            )
+        ) { HazardSectionFeature() }
 
         await store.send(.doneTapped)
         await store.send(.deleteTapped)

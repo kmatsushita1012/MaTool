@@ -17,7 +17,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let returned = try await useCase(districtId: "district", appState: state)
 
@@ -39,7 +41,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         _ = try await useCase(districtId: "unknown", periodId: nil, appState: state)
 
@@ -58,7 +62,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let protocolUseCase: any LoadDistrictStateUseCaseProtocol = useCase
         _ = try await protocolUseCase(districtId: "district", appState: state)

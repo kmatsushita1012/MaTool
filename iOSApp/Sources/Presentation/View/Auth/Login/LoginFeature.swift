@@ -18,13 +18,13 @@ private enum LoginCancellationID {
 
 @Reducer
 struct LoginFeature {
-    
+
     @Reducer
     enum Destination {
         case confirmSignIn(ConfirmSignInFeature)
         case resetPassword(ResetPasswordFeature)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         var id: String = ""
@@ -48,13 +48,13 @@ struct LoginFeature {
         case resetPasswordTapped
         case destination(PresentationAction<Destination.Action>)
     }
-    
+
     @Dependency(SignInUseCaseKey.self) var signInUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<LoginFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding(_):
                 return .none
@@ -62,7 +62,8 @@ struct LoginFeature {
                 guard !state.isLoading else { return .none }
                 loginLogger.info("signInTapped: starting sign-in effect")
                 state.isLoading = true
-                return .task(Action.received) { [id = state.id, password = state.password, appState = state.$appState] in
+                return .task(Action.received) {
+                    [id = state.id, password = state.password, appState = state.$appState] in
                     try await signInUseCase(username: id, password: password, appState: appState)
                 }
                 .cancellable(id: LoginCancellationID.signIn, cancelInFlight: true)

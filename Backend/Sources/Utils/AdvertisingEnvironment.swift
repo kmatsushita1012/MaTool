@@ -42,7 +42,8 @@ struct AdvertisingEnvironment: Sendable {
         appStoreAPIKeyId = environment["APP_STORE_API_KEY_ID"] ?? ""
         appStoreAPIIssuerId = environment["APP_STORE_API_ISSUER_ID"] ?? ""
         appStoreAPIPrivateKeyBase64 = environment["APP_STORE_API_PRIVATE_KEY_BASE64"] ?? ""
-        appStoreEnvironment = environment["APP_STORE_ENVIRONMENT"]?.lowercased() == "production" ? .production : .sandbox
+        appStoreEnvironment =
+            environment["APP_STORE_ENVIRONMENT"]?.lowercased() == "production" ? .production : .sandbox
         appleRootCertificates = (environment["APPLE_ROOT_CA_CERTIFICATES_BASE64"] ?? "")
             .split(separator: ",")
             .compactMap { Data(base64Encoded: String($0).trimmingCharacters(in: .whitespacesAndNewlines)) }

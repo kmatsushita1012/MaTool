@@ -56,7 +56,7 @@ struct SponsorshipRepository: SponsorshipRepositoryProtocol {
             indexName: nil,
             keyConditions: [
                 .equals("pk", "PURCHASESOURCE#\(sourceTransactionId)"),
-                .beginsWith("sk", "SPONSORSHIP#")
+                .beginsWith("sk", "SPONSORSHIP#"),
             ],
             filterConditions: [],
             limit: nil,
@@ -72,10 +72,11 @@ struct SponsorshipRepository: SponsorshipRepositoryProtocol {
             try await store.put(SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship))
         }
         for sourceTransactionId in sponsorship.sourceTransactionIds.sorted() {
-            try await store.put(SponsorshipSourceRecord(
-                transactionId: sourceTransactionId,
-                sponsorship: sponsorship
-            ))
+            try await store.put(
+                SponsorshipSourceRecord(
+                    transactionId: sourceTransactionId,
+                    sponsorship: sponsorship
+                ))
         }
     }
 }

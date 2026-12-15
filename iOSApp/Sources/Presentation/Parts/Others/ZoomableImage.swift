@@ -10,7 +10,7 @@ import UIKit
 
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
-    @Binding var isZooming: Bool   // ← 追加
+    @Binding var isZooming: Bool  // ← 追加
 
     func makeCoordinator() -> Coordinator {
         Coordinator(isZooming: $isZooming)
@@ -41,7 +41,7 @@ struct ZoomableImage: UIViewRepresentable {
             imageView.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             imageView.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             imageView.widthAnchor.constraint(equalTo: scrollView.widthAnchor),
-            imageView.heightAnchor.constraint(equalTo: scrollView.heightAnchor)
+            imageView.heightAnchor.constraint(equalTo: scrollView.heightAnchor),
         ])
 
         return scrollView

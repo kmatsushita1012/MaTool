@@ -13,7 +13,7 @@ struct LocationTrackingView: View {
     @SwiftUI.Bindable var store: StoreOf<LocationTrackingFeature>
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isLiquidGlassDisabled) private var isLiquidGlassDisabled
-    
+
     var body: some View {
         List {
             Section(
@@ -33,18 +33,18 @@ struct LocationTrackingView: View {
             AdminLocationMap(
                 showsUserLocation: store.showsUserLocation
             )
-                .frame(height: UIScreen.main.bounds.height * 0.3)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(UIColor.secondarySystemGroupedBackground))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color(UIColor.separator), lineWidth: 0.5)
-                )
-                .padding(0)
-            if !store.history.isEmpty{
+            .frame(height: UIScreen.main.bounds.height * 0.3)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color(UIColor.secondarySystemGroupedBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(Color(UIColor.separator), lineWidth: 0.5)
+            )
+            .padding(0)
+            if !store.history.isEmpty {
                 Section(
                     header: Text("履歴（最新10件）"),
                     footer: Text("送信失敗が続く場合は、アプリの再起動や再ログインをお試しください。")
@@ -79,7 +79,7 @@ struct LocationTrackingView: View {
                 onProceed: { store.send(.locationPermissionProceedTapped) }
             )
         }
-        .onAppear(){
+        .onAppear() {
             store.send(.onAppear)
         }
     }
@@ -111,7 +111,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 4,
                     text: "配信スイッチをオンにします。"
-                )
+                ),
             ]
         case .requestAlways:
             [
@@ -126,7 +126,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 3,
                     text: "配信スイッチをオンにします。"
-                )
+                ),
             ]
         case .settings:
             [
@@ -145,7 +145,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 4,
                     text: "「閉じる」を押して配信スイッチをオンにします。"
-                )
+                ),
             ]
         }
     }
@@ -210,20 +210,20 @@ private struct LocationPermissionExplanationView: View {
                 Text(actionTitle)
                     .frame(maxWidth: .infinity)
             }
-                .frame(maxWidth: .infinity)
-                .buttonBorderShape(.capsule)
-                .controlSize(.extraLarge)
-                .buttonStyle(.glassProminent)
-                .padding()
+            .frame(maxWidth: .infinity)
+            .buttonBorderShape(.capsule)
+            .controlSize(.extraLarge)
+            .buttonStyle(.glassProminent)
+            .padding()
         } else {
             Button(action: primaryAction) {
                 Text(actionTitle)
                     .frame(maxWidth: .infinity)
             }
-                .frame(maxWidth: .infinity)
-                .buttonBorderShape(.capsule)
-                .buttonStyle(.borderedProminent)
-                .padding()
+            .frame(maxWidth: .infinity)
+            .buttonBorderShape(.capsule)
+            .buttonStyle(.borderedProminent)
+            .padding()
         }
     }
 
@@ -236,11 +236,11 @@ private struct LocationPermissionExplanationView: View {
                 Text("閉じる")
                     .frame(maxWidth: .infinity)
             }
-                .frame(maxWidth: .infinity)
-                .buttonBorderShape(.capsule)
-                .controlSize(.extraLarge)
-                .buttonStyle(.glass)
-                .padding()
+            .frame(maxWidth: .infinity)
+            .buttonBorderShape(.capsule)
+            .controlSize(.extraLarge)
+            .buttonStyle(.glass)
+            .padding()
         } else {
             Button {
                 dismiss()
@@ -248,10 +248,10 @@ private struct LocationPermissionExplanationView: View {
                 Text("閉じる")
                     .frame(maxWidth: .infinity)
             }
-                .frame(maxWidth: .infinity)
-                .buttonBorderShape(.capsule)
-                .buttonStyle(.bordered)
-                .padding()
+            .frame(maxWidth: .infinity)
+            .buttonBorderShape(.capsule)
+            .buttonStyle(.bordered)
+            .padding()
         }
     }
 

@@ -73,11 +73,12 @@ actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
     func handleDistrictSelectionResult(
         userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool
     ) async {
-        selections.append(.init(
-            userRole: userRole,
-            districtId: districtId,
-            hasDisplayableContent: hasDisplayableContent
-        ))
+        selections.append(
+            .init(
+                userRole: userRole,
+                districtId: districtId,
+                hasDisplayableContent: hasDisplayableContent
+            ))
     }
 }
 
@@ -143,7 +144,9 @@ struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
         throw CancellationError()
     }
 
-    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws -> RoutePack {
+    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws
+        -> RoutePack
+    {
         throw CancellationError()
     }
 
@@ -151,7 +154,6 @@ struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
         throw CancellationError()
     }
 }
-
 
 // Default use-case spies record unexpected work without reaching live services.
 actor LaunchSceneUseCaseSpy: LaunchSceneUseCaseProtocol {
@@ -223,7 +225,6 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
     }
 }
 
-
 actor ConfirmSignInUseCaseSpy: ConfirmSignInUseCaseProtocol {
     private(set) var passwords: [String] = []
     private let result: Result<UserRole, AppError>
@@ -237,7 +238,6 @@ actor ConfirmSignInUseCaseSpy: ConfirmSignInUseCaseProtocol {
         return try result.get()
     }
 }
-
 
 actor CreateDistrictUseCaseSpy: CreateDistrictUseCaseProtocol {
     struct Call: Equatable, Sendable {
@@ -306,7 +306,6 @@ actor SelectDistrictUseCaseSpy: SelectDistrictUseCaseProtocol {
         throw error
     }
 }
-
 
 actor SignInUseCaseSpy: SignInUseCaseProtocol {
     struct Call: Equatable, Sendable {

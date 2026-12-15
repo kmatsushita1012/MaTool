@@ -42,9 +42,11 @@ extension AppStateTests {
         let state = AppStateFixture.state(routes: [original])
 
         #expect(state.routeSlots(for: "district").first?.route == original)
-        #expect(state.routeSlots(for: "district", routeOverrides: ["unrelated": replacement])
-            .first?.route == original)
-        #expect(state.routeSlots(for: "district", routeOverrides: [original.id: replacement])
-            .first?.route == replacement)
+        #expect(
+            state.routeSlots(for: "district", routeOverrides: ["unrelated": replacement])
+                .first?.route == original)
+        #expect(
+            state.routeSlots(for: "district", routeOverrides: [original.id: replacement])
+                .first?.route == replacement)
     }
 }

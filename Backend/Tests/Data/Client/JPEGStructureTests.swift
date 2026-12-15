@@ -7,9 +7,10 @@ struct JPEGStructureTests {
     func acceptsValidMarkers() {
         let data = validJPEG()
         #expect(JPEGStructure(data: data).isValid)
-        #expect(UploadedJPEGValidator.isValid(
-            contentType: "image/jpeg", contentLength: data.count, data: data
-        ))
+        #expect(
+            UploadedJPEGValidator.isValid(
+                contentType: "image/jpeg", contentLength: data.count, data: data
+            ))
     }
 
     @Test("SOIまたはEOIを欠くデータ、末尾にデータを追加した画像を拒否する")
@@ -18,7 +19,7 @@ struct JPEGStructureTests {
         let variants = [
             Data(), Data([0xFF, 0xD8, 0xFF]),
             Data(base.dropFirst()), Data(base.dropLast()),
-            base + Data([0x00]), Data([0xFF, 0xD8, 0xFF, 0xD9])
+            base + Data([0x00]), Data([0xFF, 0xD8, 0xFF, 0xD9]),
         ]
         for data in variants {
             #expect(!JPEGStructure(data: data).isValid)
@@ -29,7 +30,7 @@ struct JPEGStructureTests {
     func rejectsInvalidMarkerBoundaries() {
         for (offset, value) in [
             (2, 0x00), (3, 0xD8), (3, 0xD0),
-            (4, 0x01), (5, 0x00), (5, 0xFF)
+            (4, 0x01), (5, 0x00), (5, 0xFF),
         ] {
             var data = validJPEG()
             data[offset] = UInt8(value)
@@ -41,7 +42,7 @@ struct JPEGStructureTests {
     func rejectsMalformedFrameHeader() {
         for (offset, value) in [
             (5, 0x07), (7, 0x01), (8, 0), (9, 0x01), (10, 0),
-            (11, 0), (11, 2)
+            (11, 0), (11, 2),
         ] {
             var data = validJPEG()
             data[offset] = UInt8(value)
@@ -54,7 +55,7 @@ struct JPEGStructureTests {
         for (width, height) in [
             (0, 1), (1, 0), (10_001, 1),
             (1, 10_001), (1_001, 100),
-            (8_000, 6_000)
+            (8_000, 6_000),
         ] {
             let data = validJPEG(width: UInt16(width), height: UInt16(height))
             #expect(!JPEGStructure(data: data).isValid)
@@ -67,7 +68,7 @@ struct JPEGStructureTests {
     func rejectsInvalidFrameComponents() {
         for (offset, value) in [
             (13, 0x01), (13, 0x10), (13, 0x51),
-            (13, 0x15), (14, 0x04)
+            (13, 0x15), (14, 0x04),
         ] {
             var data = validJPEG()
             data[offset] = UInt8(value)
@@ -79,7 +80,7 @@ struct JPEGStructureTests {
             0xFF, 0xC0, 0x00, 0x0E, 0x08, 0, 1, 0, 1,
             0x02, 0x01, 0x11, 0x00, 0x01, 0x11, 0x00,
             0xFF, 0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F, 0x00,
-            0x00, 0xFF, 0xD9
+            0x00, 0xFF, 0xD9,
         ])
         #expect(!JPEGStructure(data: frameWithDuplicateIDs).isValid)
     }
@@ -101,7 +102,7 @@ struct JPEGStructureTests {
 
         for (offset, value) in [
             (18, 0x05), (19, 0), (19, 2),
-            (20, 2), (21, 0x40), (21, 0x04)
+            (20, 2), (21, 0x40), (21, 0x04),
         ] {
             var data = base
             data[offset] = UInt8(value)
@@ -112,10 +113,12 @@ struct JPEGStructureTests {
     @Test("スキャン内のFF00エスケープとRestart markerは有効と判定する")
     func acceptsEntropyEscapesAndRestartMarkers() {
         let base = validJPEG()
-        let data = Data(base.prefix(25)) + Data([
-            0xFF, 0x00, 0x12, 0xFF, 0xD0, 0x34,
-            0xFF, 0xD1, 0x00
-        ]) + Data(base.suffix(2))
+        let data =
+            Data(base.prefix(25))
+            + Data([
+                0xFF, 0x00, 0x12, 0xFF, 0xD0, 0x34,
+                0xFF, 0xD1, 0x00,
+            ]) + Data(base.suffix(2))
 
         #expect(JPEGStructure(data: data).isValid)
     }
@@ -127,9 +130,7 @@ struct JPEGStructureTests {
         progressive[3] = 0xC2
         #expect(JPEGStructure(data: progressive).isValid)
 
-        let withAPP = Data(base.prefix(2)) +
-            Data([0xFF, 0xE1, 0x00, 0x04, 0x11, 0x22]) +
-            Data(base.dropFirst(2))
+        let withAPP = Data(base.prefix(2)) + Data([0xFF, 0xE1, 0x00, 0x04, 0x11, 0x22]) + Data(base.dropFirst(2))
         #expect(JPEGStructure(data: withAPP).isValid)
     }
 
@@ -140,16 +141,18 @@ struct JPEGStructureTests {
         #expect(!UploadedJPEGValidator.isValid(contentType: nil, contentLength: data.count, data: data))
         #expect(!UploadedJPEGValidator.isValid(contentType: "image/jpeg", contentLength: nil, data: data))
         #expect(!UploadedJPEGValidator.isValid(contentType: "image/jpeg", contentLength: 0, data: data))
-        #expect(!UploadedJPEGValidator.isValid(
-            contentType: "image/jpeg",
-            contentLength: UploadedJPEGValidator.maximumBytes + 1,
-            data: data
-        ))
-        #expect(!UploadedJPEGValidator.isValid(
-            contentType: "image/jpeg",
-            contentLength: data.count - 1,
-            data: data
-        ))
+        #expect(
+            !UploadedJPEGValidator.isValid(
+                contentType: "image/jpeg",
+                contentLength: UploadedJPEGValidator.maximumBytes + 1,
+                data: data
+            ))
+        #expect(
+            !UploadedJPEGValidator.isValid(
+                contentType: "image/jpeg",
+                contentLength: data.count - 1,
+                data: data
+            ))
     }
 
     private func validJPEG(width: UInt16 = 1, height: UInt16 = 1) -> Data {
@@ -162,7 +165,7 @@ struct JPEGStructureTests {
             0xFF, 0xDA, 0x00, 0x08,
             0x01, 0x01, 0x00, 0x00, 0x3F, 0x00,
             0x00,
-            0xFF, 0xD9
+            0xFF, 0xD9,
         ])
     }
 }

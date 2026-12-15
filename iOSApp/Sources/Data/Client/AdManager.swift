@@ -10,7 +10,7 @@ import Foundation
 import UIKit
 
 #if canImport(GoogleMobileAds)
-import GoogleMobileAds
+    import GoogleMobileAds
 #endif
 
 enum AdManagerKey: DependencyKey {
@@ -64,8 +64,8 @@ final class AdManager: NSObject, AdManagerProtocol, @unchecked Sendable {
     private var isConfigured = false
 
     #if canImport(GoogleMobileAds)
-    private var interstitials: [AdPlacement: InterstitialAd] = [:]
-    private var placementsByAd: [ObjectIdentifier: AdPlacement] = [:]
+        private var interstitials: [AdPlacement: InterstitialAd] = [:]
+        private var placementsByAd: [ObjectIdentifier: AdPlacement] = [:]
     #endif
 
     init(configuration: Configuration) {
@@ -79,8 +79,8 @@ final class AdManager: NSObject, AdManagerProtocol, @unchecked Sendable {
         isConfigured = true
 
         #if canImport(GoogleMobileAds)
-        guard configuration.appID?.isEmpty == false else { return }
-        MobileAds.shared.start(completionHandler: nil)
+            guard configuration.appID?.isEmpty == false else { return }
+            MobileAds.shared.start(completionHandler: nil)
         #endif
     }
 
@@ -90,15 +90,15 @@ final class AdManager: NSObject, AdManagerProtocol, @unchecked Sendable {
         configureIfNeeded()
 
         #if canImport(GoogleMobileAds)
-        guard interstitials[placement] == nil else { return }
-        guard let unitID = interstitialUnitID(for: placement), !unitID.isEmpty else { return }
+            guard interstitials[placement] == nil else { return }
+            guard let unitID = interstitialUnitID(for: placement), !unitID.isEmpty else { return }
 
-        InterstitialAd.load(with: unitID, request: Request()) { [weak self] ad, _ in
-            guard let self, let ad else { return }
-            ad.fullScreenContentDelegate = self
-            self.interstitials[placement] = ad
-            self.placementsByAd[ObjectIdentifier(ad)] = placement
-        }
+            InterstitialAd.load(with: unitID, request: Request()) { [weak self] ad, _ in
+                guard let self, let ad else { return }
+                ad.fullScreenContentDelegate = self
+                self.interstitials[placement] = ad
+                self.placementsByAd[ObjectIdentifier(ad)] = placement
+            }
         #endif
     }
 
@@ -108,16 +108,16 @@ final class AdManager: NSObject, AdManagerProtocol, @unchecked Sendable {
         configureIfNeeded()
 
         #if canImport(GoogleMobileAds)
-        guard let ad = interstitials[placement] else {
-            preloadInterstitial(for: placement)
-            return
-        }
-        guard let rootViewController = UIApplication.shared.topViewController() else {
-            return
-        }
+            guard let ad = interstitials[placement] else {
+                preloadInterstitial(for: placement)
+                return
+            }
+            guard let rootViewController = UIApplication.shared.topViewController() else {
+                return
+            }
 
-        interstitials[placement] = nil
-        ad.present(from: rootViewController)
+            interstitials[placement] = nil
+            ad.present(from: rootViewController)
         #endif
     }
 
@@ -130,23 +130,23 @@ final class AdManager: NSObject, AdManagerProtocol, @unchecked Sendable {
 }
 
 #if canImport(GoogleMobileAds)
-extension AdManager: FullScreenContentDelegate {
-    func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
-        guard let ad = ad as? InterstitialAd else { return }
-        let identifier = ObjectIdentifier(ad)
-        guard let placement = placementsByAd.removeValue(forKey: identifier) else { return }
-        interstitials[placement] = nil
-        preloadInterstitial(for: placement)
-    }
+    extension AdManager: FullScreenContentDelegate {
+        func adDidDismissFullScreenContent(_ ad: any FullScreenPresentingAd) {
+            guard let ad = ad as? InterstitialAd else { return }
+            let identifier = ObjectIdentifier(ad)
+            guard let placement = placementsByAd.removeValue(forKey: identifier) else { return }
+            interstitials[placement] = nil
+            preloadInterstitial(for: placement)
+        }
 
-    func ad(_ ad: any FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: any Error) {
-        guard let ad = ad as? InterstitialAd else { return }
-        let identifier = ObjectIdentifier(ad)
-        guard let placement = placementsByAd.removeValue(forKey: identifier) else { return }
-        interstitials[placement] = nil
-        preloadInterstitial(for: placement)
+        func ad(_ ad: any FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: any Error) {
+            guard let ad = ad as? InterstitialAd else { return }
+            let identifier = ObjectIdentifier(ad)
+            guard let placement = placementsByAd.removeValue(forKey: identifier) else { return }
+            interstitials[placement] = nil
+            preloadInterstitial(for: placement)
+        }
     }
-}
 #endif
 
 private extension UIApplication {
@@ -161,7 +161,8 @@ private extension UIApplication {
             return topViewController(base: navigationController.visibleViewController)
         }
         if let tabBarController = base as? UITabBarController,
-           let selected = tabBarController.selectedViewController {
+            let selected = tabBarController.selectedViewController
+        {
             return topViewController(base: selected)
         }
         if let presented = base?.presentedViewController {

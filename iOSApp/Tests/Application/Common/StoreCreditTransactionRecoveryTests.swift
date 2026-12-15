@@ -27,8 +27,10 @@ struct StoreCreditTransactionRecoveryTests {
     func ignoresTransactionsWithoutMatchingStore() async {
         let store = makeStore()
         let transactions = [
-            StoreKitTransactionInfo(transactionId: "no-token", signedTransactionInfo: "a", appAccountToken: nil, productId: "credit-500"),
-            StoreKitTransactionInfo(transactionId: "unknown", signedTransactionInfo: "b", appAccountToken: UUID(), productId: "credit-500")
+            StoreKitTransactionInfo(
+                transactionId: "no-token", signedTransactionInfo: "a", appAccountToken: nil, productId: "credit-500"),
+            StoreKitTransactionInfo(
+                transactionId: "unknown", signedTransactionInfo: "b", appAccountToken: UUID(), productId: "credit-500"),
         ]
         let storeKit = StoreKitClientSpy(transactions: transactions)
         let credit = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0))
@@ -50,7 +52,8 @@ struct StoreCreditTransactionRecoveryTests {
             productId: "credit-500"
         )
         let storeKit = StoreKitClientSpy(transactions: [transaction])
-        let credit = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0), failure: .be(.network("offline")))
+        let credit = CreditDataFetcherSpy(
+            balance: CreditAccount(storeId: store.id, balance: 0), failure: .be(.network("offline")))
 
         await recoverUnfinishedStoreCreditPurchases(
             for: [store], storeKitClient: storeKit, creditDataFetcher: credit,

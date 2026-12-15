@@ -43,7 +43,8 @@ struct StoreUsecaseTest {
         }
 
         #expect(response.statusCode == 200)
-        let responseObject = try #require(JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
+        let responseObject = try #require(
+            JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
         #expect(responseObject["address"] is NSNull)
         #expect(responseObject["coordinate"] is NSNull)
 
@@ -104,7 +105,8 @@ struct StoreUsecaseTest {
             businessHours: ""
         )
         let repository = StoreRepositorySpy(store: existing)
-        var requestObject = try #require(JSONSerialization.jsonObject(with: Data(existing.toString().utf8)) as? [String: Any])
+        var requestObject = try #require(
+            JSONSerialization.jsonObject(with: Data(existing.toString().utf8)) as? [String: Any])
         requestObject.removeValue(forKey: "address")
         requestObject.removeValue(forKey: "coordinate")
         requestObject["createdAt"] = existing.createdAt.timeIntervalSince1970 + 1
@@ -129,7 +131,8 @@ struct StoreUsecaseTest {
         }
 
         #expect(response.statusCode == 200)
-        let responseObject = try #require(JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
+        let responseObject = try #require(
+            JSONSerialization.jsonObject(with: Data(response.body.utf8)) as? [String: Any])
         #expect(responseObject["address"] is NSNull)
         #expect(responseObject["coordinate"] is NSNull)
 
@@ -268,7 +271,6 @@ struct StoreUsecaseTest {
         #expect(await repo.snapshot()?.id == stored.id)
     }
 
-
     @Test("本人の店舗は直接取得でき、他人の店舗IDは存在を漏らさない")
     func getStoreChecksAuthenticatedOwner() async throws {
         let stored = Store(
@@ -357,10 +359,12 @@ struct StoreUsecaseTest {
             $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { _ in
                 Edition(id: "edition-1", festivalId: pausedPlatinumStore.festivalId, year: 2026)
             })
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [Sponsorship(
-                id: "sponsor-1", editionId: "edition-1", ownerId: pausedPlatinumStore.ownerId,
-                name: "Sponsor", plan: .platinum, grantedAt: .now
-            )])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                Sponsorship(
+                    id: "sponsor-1", editionId: "edition-1", ownerId: pausedPlatinumStore.ownerId,
+                    name: "Sponsor", plan: .platinum, grantedAt: .now
+                )
+            ])
         } operation: {
             try await StoreUsecase().publicStores(in: pausedPlatinumStore.festivalId)
         }
@@ -404,16 +408,26 @@ struct StoreUsecaseTest {
         })
         let result = try await withDependencies {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [
-                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore
+                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore,
             ])
             $0[ActiveEditionRepositoryKey.self] = active
             $0[EditionRepositoryKey.self] = edition
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
-                Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
-                Sponsorship(id: "platinum", editionId: "edition-1", ownerId: "platinum-owner", name: "Platinum", plan: .platinum, grantedAt: .now),
-                Sponsorship(id: "silver", editionId: "edition-1", ownerId: "unqualified-owner", name: "Silver", plan: .silver, grantedAt: .now),
-                Sponsorship(id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum, grantedAt: .now, revokedAt: .now),
-                Sponsorship(id: "old", editionId: "edition-old", ownerId: "unqualified-owner", name: "Old", plan: .gold, grantedAt: .now)
+                Sponsorship(
+                    id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold,
+                    grantedAt: .now),
+                Sponsorship(
+                    id: "platinum", editionId: "edition-1", ownerId: "platinum-owner", name: "Platinum",
+                    plan: .platinum, grantedAt: .now),
+                Sponsorship(
+                    id: "silver", editionId: "edition-1", ownerId: "unqualified-owner", name: "Silver", plan: .silver,
+                    grantedAt: .now),
+                Sponsorship(
+                    id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum,
+                    grantedAt: .now, revokedAt: .now),
+                Sponsorship(
+                    id: "old", editionId: "edition-old", ownerId: "unqualified-owner", name: "Old", plan: .gold,
+                    grantedAt: .now),
             ])
         } operation: {
             try await StoreUsecase().publicStores(in: "festival-1")

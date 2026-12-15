@@ -7,7 +7,7 @@
 
 import Foundation
 
-public extension Point{
+public extension Point {
     enum Error: LocalizedError {
         case multiplePointRelations(Point)
         case missingTimeForCheckpoint(Point)
@@ -18,7 +18,7 @@ public extension Point{
         case endAnchorNotLast
         case nonMonotonicTime
         case unknown(String)
-        
+
         public var errorDescription: String? {
             switch self {
             case .multiplePointRelations(let point):
@@ -49,7 +49,7 @@ public extension Point {
         let relations = [
             checkpointId != nil,
             performanceId != nil,
-            anchor != nil
+            anchor != nil,
         ].filter { $0 }.count
 
         if relations > 1 {
@@ -76,7 +76,7 @@ public extension Array where Element == Point {
         let anchors = compactMap(\.anchor)
 
         let startAnchors = anchors.filter { $0 == .start }
-        let endAnchors   = anchors.filter { $0 == .end }
+        let endAnchors = anchors.filter { $0 == .end }
 
         if startAnchors.count > 1 {
             throw Point.Error.multipleStartAnchors
@@ -87,15 +87,15 @@ public extension Array where Element == Point {
         }
 
         // ③ 位置制約
-        if (startAnchors.count == 1 &&
-           first?.anchor != .start)
-            || startAnchors.count == 0 {
+        if (startAnchors.count == 1 && first?.anchor != .start)
+            || startAnchors.count == 0
+        {
             throw Point.Error.startAnchorNotFirst
         }
 
-        if (endAnchors.count == 1 &&
-           last?.anchor != .end)
-            || endAnchors.count == 0 {
+        if (endAnchors.count == 1 && last?.anchor != .end)
+            || endAnchors.count == 0
+        {
             throw Point.Error.endAnchorNotLast
         }
 
@@ -104,7 +104,7 @@ public extension Array where Element == Point {
         if times != times.sorted() {
             throw Point.Error.nonMonotonicTime
         }
-        
+
         return
     }
 }

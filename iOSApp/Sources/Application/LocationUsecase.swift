@@ -44,7 +44,7 @@ extension DependencyValues {
     var locationUsecase: any LocationUsecaseProtocol {
         get { self[LocationUsecaseKey.self] }
         set { self[LocationUsecaseKey.self] = newValue }
-  }
+    }
 }
 
 // MARK: - LocationUsecaseProtocol
@@ -65,7 +65,7 @@ protocol LocationUsecaseProtocol: Sendable {
 
 // MARK: - LocationUsecase
 actor LocationUsecase: LocationUsecaseProtocol {
-    
+
     @Dependency(\.broadcastLocationProvider) var broadcastLocationProvider
     @Dependency(UserDefaltsManagerKey.self) var userDefaults
 
@@ -86,11 +86,11 @@ actor LocationUsecase: LocationUsecaseProtocol {
             permissionState: await locationPermissionState()
         )
     }
-    
+
     func getLocationHistory() async -> [Status] {
         locationHistory
     }
-    
+
     func historyStream() async -> AsyncStream<[Status]> {
         AsyncStream { continuation in
             // 最新 continuation に置き換える
@@ -136,7 +136,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         self.interval = interval
         lastSentAt = nil
         isTracking = true
-        
+
         await broadcastLocationProvider.startTracking { result in
             await self.sendIfNeeded(id: id, result: result)
         }
@@ -157,7 +157,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         trackingTask = nil
         isTracking = false
         lastSentAt = nil
-        
+
         await broadcastLocationProvider.stopTracking()
     }
 
@@ -185,7 +185,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
     func recordLocationError(_ error: AppError) async {
         appendHistory(.apiError(Date(), error))
     }
-    
+
     private func sendIfNeeded(id: String, result: AsyncValue<CLLocation>) async {
         guard let interval else { return }
         let now = Date()
@@ -219,7 +219,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
             locationUpdateContinuation?.yield(location)
         }
     }
-    
+
     private func clearContinuation() {
         continuation = nil
     }
@@ -233,16 +233,16 @@ actor LocationUsecase: LocationUsecaseProtocol {
     }
 
     private func locationErrorDetail(_ error: Error) -> String {
-#if DEBUG
-        let localizedDescription = error.localizedDescription
-        let reflectedDescription = String(reflecting: error)
-        if localizedDescription == reflectedDescription {
-            return reflectedDescription
-        }
-        return "\(localizedDescription)\n\(reflectedDescription)"
-#else
-        return ""
-#endif
+        #if DEBUG
+            let localizedDescription = error.localizedDescription
+            let reflectedDescription = String(reflecting: error)
+            if localizedDescription == reflectedDescription {
+                return reflectedDescription
+            }
+            return "\(localizedDescription)\n\(reflectedDescription)"
+        #else
+            return ""
+        #endif
     }
 
     private func appendHistory(_ status: Status) {

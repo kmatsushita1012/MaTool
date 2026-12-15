@@ -9,7 +9,7 @@ struct StoreAdImpressionQueueClientTests {
     func retriesTransientFailureWithSameRequest() async {
         let fetcher = StoreAdDataFetcherSpy(impressionOutcomes: [
             .failure(AppError(statusCode: 503, message: "Unavailable")),
-            .success
+            .success,
         ])
         let clock = ContinuousClock()
         let request = ImpressionReportRequest(impressionId: "impression-1", impressionToken: "token-1")
@@ -42,7 +42,7 @@ struct StoreAdImpressionQueueClientTests {
             .failure(AppError(statusCode: 503, message: "Unavailable")),
             .failure(AppError(statusCode: 503, message: "Unavailable")),
             .success,
-            .success
+            .success,
         ])
         let clock = ContinuousClock()
         let first = ImpressionReportRequest(impressionId: "impression-1", impressionToken: "token-1")
@@ -70,14 +70,15 @@ struct StoreAdImpressionQueueClientTests {
         }
 
         let reports = await fetcher.reportedImpressions
-        #expect(reports.map(\.impressionId) == [
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            second.impressionId
-        ])
+        #expect(
+            reports.map(\.impressionId) == [
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                second.impressionId,
+            ])
         #expect(reports[4].impressionToken == first.impressionToken)
         #expect(reports[5].impressionToken == second.impressionToken)
     }
@@ -112,7 +113,7 @@ struct StoreAdImpressionQueueClientTests {
     func dropsPermanentFailureAndContinuesWithNextRequest() async {
         let fetcher = StoreAdDataFetcherSpy(impressionOutcomes: [
             .failure(AppError(statusCode: 400, message: "Invalid token")),
-            .success
+            .success,
         ])
         let first = ImpressionReportRequest(impressionId: "impression-invalid", impressionToken: "expired-token")
         let second = ImpressionReportRequest(impressionId: "impression-next", impressionToken: "valid-token")

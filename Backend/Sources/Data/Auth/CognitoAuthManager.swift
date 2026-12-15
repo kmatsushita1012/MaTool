@@ -118,13 +118,13 @@ struct CognitoAuthManager: AuthManager {
         )
         _ = try await service.delete(deleteInput)
     }
-    
+
     func get(accessToken: String) async throws -> UserRole {
         let input = GetUserInput(
             accessToken: accessToken
         )
         let response = try await service.getByToken(input)
-        
+
         let user = try parseUserRole(attributes: response.userAttributes, id: response.username)
         return user
     }
@@ -135,7 +135,7 @@ struct CognitoAuthManager: AuthManager {
             username: username
         )
         let response = try await service.getByUsername(input)
-        
+
         let user = try parseUserRole(attributes: response.userAttributes, id: response.username)
         return user
     }
@@ -147,10 +147,11 @@ struct CognitoAuthManager: AuthManager {
         let input = SignUpInput(
             clientId: advertiserAppClientId,
             password: password,
-            secretHash: secretHash(username: email, clientId: advertiserAppClientId, clientSecret: advertiserAppClientSecret),
+            secretHash: secretHash(
+                username: email, clientId: advertiserAppClientId, clientSecret: advertiserAppClientSecret),
             userAttributes: [
                 .init(name: "email", value: email),
-                .init(name: "custom:role", value: "advertiser")
+                .init(name: "custom:role", value: "advertiser"),
             ],
             username: email
         )
@@ -184,7 +185,8 @@ struct CognitoAuthManager: AuthManager {
         let input = ConfirmSignUpInput(
             clientId: advertiserAppClientId,
             confirmationCode: confirmationCode,
-            secretHash: secretHash(username: email, clientId: advertiserAppClientId, clientSecret: advertiserAppClientSecret),
+            secretHash: secretHash(
+                username: email, clientId: advertiserAppClientId, clientSecret: advertiserAppClientSecret),
             username: email
         )
 
@@ -222,7 +224,7 @@ struct CognitoAuthManager: AuthManager {
             userAttributes: [
                 .init(name: "email", value: email),
                 .init(name: "email_verified", value: "true"),
-                .init(name: "custom:role", value: "district")
+                .init(name: "custom:role", value: "district"),
             ],
             userPoolId: userPoolId,
             username: username
@@ -237,8 +239,10 @@ struct CognitoAuthManager: AuthManager {
         guard let id, role?.value == "district" else { throw Error.unauthorized() }
         return .district(id)
     }
-    
-    private func parseUserRole(attributes: [CognitoIdentityProviderClientTypes.AttributeType]?, id: String?) throws -> UserRole {
+
+    private func parseUserRole(attributes: [CognitoIdentityProviderClientTypes.AttributeType]?, id: String?) throws
+        -> UserRole
+    {
         let role = attributes?.first { $0.name == "custom:role" }?.value
         let sub = attributes?.first { $0.name == "sub" }?.value
         switch role {
@@ -250,7 +254,8 @@ struct CognitoAuthManager: AuthManager {
             return .headquarter(id)
         case .some("advertiser"):
             guard let sub, !sub.isEmpty,
-                  attributes?.first(where: { $0.name == "email_verified" })?.value == "true" else {
+                attributes?.first(where: { $0.name == "email_verified" })?.value == "true"
+            else {
                 throw Error.unauthorized()
             }
             return .advertiser(sub)

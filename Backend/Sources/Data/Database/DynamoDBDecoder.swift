@@ -25,11 +25,11 @@ struct DynamoDBDecoder {
         as type: T.Type
     ) throws -> T {
 
-        let dict = decodeAttributesToJSONObject(item)   // snake_case keys のまま
+        let dict = decodeAttributesToJSONObject(item)  // snake_case keys のまま
         let data = try JSONSerialization.data(withJSONObject: dict, options: [])
         return try jsonDecoder.decode(T.self, from: data)
     }
-    
+
     // MARK: - AttributeValue -> JSON object graph
 
     private func decodeAttributesToJSONObject(
@@ -44,7 +44,7 @@ struct DynamoDBDecoder {
         }
         return dict
     }
-    
+
     private func decodeAttributeToAny(_ value: DynamoDBClientTypes.AttributeValue) -> Any {
         switch value {
         case .s(let s):

@@ -54,16 +54,17 @@ struct DistrictIntroductionRootFeature {
                 return .run { [festival = state.festival] send in
                     await imageCacheClient.preload(paths: [
                         festival.image.light,
-                        festival.image.dark
+                        festival.image.dark,
                     ])
                     await send(.festivalImagePreloaded)
                 }
             case .festivalImagePreloaded:
                 state.isLoading = false
-                state.destination = .festival(FestivalInfoFeature.State(
-                    state.festival,
-                    appState: state.$appState
-                ))
+                state.destination = .festival(
+                    FestivalInfoFeature.State(
+                        state.festival,
+                        appState: state.$appState
+                    ))
                 return .none
             case .district, .destination:
                 return .none

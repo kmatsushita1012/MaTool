@@ -27,13 +27,14 @@ struct SelectDistrictUseCase: SelectDistrictUseCaseProtocol {
         )
         guard festivalPack.districts.contains(where: { $0.id == districtId }) else { return nil }
         if let appState, let context,
-           !applyConsistentLaunchResponses(
-            festivalPack: festivalPack,
-            districtPack: pack,
-            districtId: districtId,
-            context: context,
-            to: appState
-           ) {
+            !applyConsistentLaunchResponses(
+                festivalPack: festivalPack,
+                districtPack: pack,
+                districtId: districtId,
+                context: context,
+                to: appState
+            )
+        {
             return nil
         }
         userDefaults.saveDefaultDistrictId(districtId)

@@ -15,7 +15,8 @@ struct LocationControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/districts/district-1/locations", parameters: ["districtId": "district-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/districts/district-1/locations", parameters: ["districtId": "district-1"])
         let response = try await subject.get(request, next: next)
         let actual = try FloatLocation?.from(response.body)
 
@@ -34,7 +35,8 @@ struct LocationControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/festivals/festival-1/locations", parameters: ["festivalId": "festival-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/festivals/festival-1/locations", parameters: ["festivalId": "festival-1"])
         let response = try await subject.query(request, next: next)
         let actual = try [FloatLocation].from(response.body)
 
@@ -49,7 +51,8 @@ struct LocationControllerTest {
         let mock = LocationUsecaseMock(putHandler: { item, _ in item })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .put, path: "/districts/district-1/locations", body: try location.toString())
+        let request = Application.Request.make(
+            method: .put, path: "/districts/district-1/locations", body: try location.toString())
         let response = try await subject.put(request, next: next)
         let actual = try FloatLocation.from(response.body)
 
@@ -73,8 +76,8 @@ struct LocationControllerTest {
             method: .put,
             path: "/districts/district-1/locations",
             body: """
-            {"id":"loc-1","districtId":"district-1","coordinate":{"latitude":35,"longitude":139},"timestamp":1700000000}
-            """
+                {"id":"loc-1","districtId":"district-1","coordinate":{"latitude":35,"longitude":139},"timestamp":1700000000}
+                """
         )
 
         let response = await app.handle(request)

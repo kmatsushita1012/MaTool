@@ -11,7 +11,7 @@ import SwiftUI
 import UIKit
 
 #if canImport(GoogleMobileAds)
-import GoogleMobileAds
+    import GoogleMobileAds
 #endif
 
 struct PublicMapBannerAdSection: View {
@@ -20,13 +20,14 @@ struct PublicMapBannerAdSection: View {
 
     var body: some View {
         if adManager.isEnabled,
-           let unitID = values.publicMapBannerAdUnitId,
-           !unitID.isEmpty {
+            let unitID = values.publicMapBannerAdUnitId,
+            !unitID.isEmpty
+        {
             #if canImport(GoogleMobileAds)
-            let adSize = AdMobBannerView.currentAdSize
-            AdMobBannerView(unitID: unitID, adSize: adSize, adManager: adManager)
-                .frame(width: adSize.size.width, height: adSize.size.height)
-                .frame(maxWidth: .infinity)
+                let adSize = AdMobBannerView.currentAdSize
+                AdMobBannerView(unitID: unitID, adSize: adSize, adManager: adManager)
+                    .frame(width: adSize.size.width, height: adSize.size.height)
+                    .frame(maxWidth: .infinity)
             #endif
         }
     }
@@ -46,30 +47,30 @@ private struct AdMobBannerView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UIView {
         #if canImport(GoogleMobileAds)
-        let container = UIView(frame: .zero)
-        let bannerView = BannerView(adSize: adSize)
-        bannerView.translatesAutoresizingMaskIntoConstraints = false
-        bannerView.adUnitID = unitID
-        bannerView.delegate = context.coordinator
+            let container = UIView(frame: .zero)
+            let bannerView = BannerView(adSize: adSize)
+            bannerView.translatesAutoresizingMaskIntoConstraints = false
+            bannerView.adUnitID = unitID
+            bannerView.delegate = context.coordinator
 
-        container.addSubview(bannerView)
-        NSLayoutConstraint.activate([
-            bannerView.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            bannerView.topAnchor.constraint(equalTo: container.topAnchor),
-            bannerView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-        context.coordinator.bannerView = bannerView
-        context.coordinator.loadIfPossible(adManager: adManager)
-        return container
+            container.addSubview(bannerView)
+            NSLayoutConstraint.activate([
+                bannerView.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+                bannerView.topAnchor.constraint(equalTo: container.topAnchor),
+                bannerView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            ])
+            context.coordinator.bannerView = bannerView
+            context.coordinator.loadIfPossible(adManager: adManager)
+            return container
         #else
-        return UIView(frame: .zero)
+            return UIView(frame: .zero)
         #endif
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
         #if canImport(GoogleMobileAds)
-        context.coordinator.bannerView?.adSize = adSize
-        context.coordinator.loadIfPossible(adManager: adManager)
+            context.coordinator.bannerView?.adSize = adSize
+            context.coordinator.loadIfPossible(adManager: adManager)
         #endif
     }
 
@@ -79,36 +80,38 @@ private struct AdMobBannerView: UIViewRepresentable {
 
     final class Coordinator: NSObject {
         #if canImport(GoogleMobileAds)
-        var bannerView: BannerView?
-        private var didLoadRequest = false
+            var bannerView: BannerView?
+            private var didLoadRequest = false
 
-        @MainActor
-        func loadIfPossible(adManager: any AdManagerProtocol) {
-            guard !didLoadRequest,
-                  let bannerView,
-                  let rootViewController = UIApplication.shared.topViewController() else {
-                return
+            @MainActor
+            func loadIfPossible(adManager: any AdManagerProtocol) {
+                guard !didLoadRequest,
+                    let bannerView,
+                    let rootViewController = UIApplication.shared.topViewController()
+                else {
+                    return
+                }
+
+                adManager.configureIfNeeded()
+                bannerView.rootViewController = rootViewController
+                bannerView.load(Request())
+                didLoadRequest = true
             }
 
-            adManager.configureIfNeeded()
-            bannerView.rootViewController = rootViewController
-            bannerView.load(Request())
-            didLoadRequest = true
-        }
+            func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+                AdMobBannerView.logger.debug("Banner ad loaded")
+            }
 
-        func bannerViewDidReceiveAd(_ bannerView: BannerView) {
-            AdMobBannerView.logger.debug("Banner ad loaded")
-        }
-
-        func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
-            AdMobBannerView.logger.error("Banner ad failed to load: \(error.localizedDescription, privacy: .public)")
-        }
+            func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+                AdMobBannerView.logger.error(
+                    "Banner ad failed to load: \(error.localizedDescription, privacy: .public)")
+            }
         #endif
     }
 }
 
 #if canImport(GoogleMobileAds)
-extension AdMobBannerView.Coordinator: BannerViewDelegate {}
+    extension AdMobBannerView.Coordinator: BannerViewDelegate {}
 #endif
 
 private extension UIApplication {
@@ -123,7 +126,8 @@ private extension UIApplication {
             return topViewController(base: navigationController.visibleViewController)
         }
         if let tabBarController = base as? UITabBarController,
-           let selected = tabBarController.selectedViewController {
+            let selected = tabBarController.selectedViewController
+        {
             return topViewController(base: selected)
         }
         if let presented = base?.presentedViewController {

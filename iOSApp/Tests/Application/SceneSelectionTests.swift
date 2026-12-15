@@ -18,8 +18,7 @@ struct SceneSelectionTests {
         #expect(FestivalSelectionResult.unchanged == .unchanged)
         #expect(FestivalSelectionResult.changed(.guest) == .changed(.guest))
         #expect(FestivalSelectionResult.changed(.district("district")) != .unchanged)
-        #expect(FestivalSelectionResult.changed(.district("district")) !=
-            .changed(.headquarter("festival")))
+        #expect(FestivalSelectionResult.changed(.district("district")) != .changed(.headquarter("festival")))
     }
     @Test("祭典のみ・地区のみ・未選択をそれぞれ独立して保持する")
     func selectionPreservesPartialIdentifiers() {

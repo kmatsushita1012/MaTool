@@ -10,17 +10,17 @@ import SwiftUI
 struct AppStatusModal: View {
     let result: StatusCheckResult
     let canDismiss: Bool
-    
-    init(_ result: StatusCheckResult, canDismiss: Bool = true){
+
+    init(_ result: StatusCheckResult, canDismiss: Bool = true) {
         self.result = result
         self.canDismiss = canDismiss
     }
-    
+
     @Environment(\.dismiss) var dismiss
     @Environment(\.openURL) var openURL
 
     var body: some View {
-        ZStack{
+        ZStack {
             Image("OnboardingBackground")
                 .resizable()
                 .scaledToFill()
@@ -64,7 +64,7 @@ struct AppStatusModal: View {
                     }
                     .buttonStyle(SecondaryButtonStyle(foregroundColor: .launch, borderColor: .launch))
                 }
-                
+
             }
             .padding()
         }

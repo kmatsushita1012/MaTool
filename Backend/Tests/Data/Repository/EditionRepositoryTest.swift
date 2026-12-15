@@ -78,7 +78,8 @@ private extension EditionRepositoryTest {
 
     func isEquals(_ condition: QueryCondition, field: String, value: String) -> Bool {
         guard case let .equals(actualField, actualValue) = condition,
-              let actualValue = actualValue as? String else { return false }
+            let actualValue = actualValue as? String
+        else { return false }
         return actualField == field && actualValue == value
     }
 

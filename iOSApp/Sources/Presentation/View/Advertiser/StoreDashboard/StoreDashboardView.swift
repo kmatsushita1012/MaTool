@@ -44,26 +44,32 @@ private struct StoreDashboardDestinations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $store.scope(
-                state: \.destination?.storeEdit,
-                action: \.destination.storeEdit
-            )) { editStore in
+            .fullScreenCover(
+                item: $store.scope(
+                    state: \.destination?.storeEdit,
+                    action: \.destination.storeEdit
+                )
+            ) { editStore in
                 NavigationStack {
                     StoreEditScreen(store: editStore)
                 }
             }
-            .fullScreenCover(item: $store.scope(
-                state: \.destination?.storeAdImage,
-                action: \.destination.storeAdImage
-            )) { imageStore in
+            .fullScreenCover(
+                item: $store.scope(
+                    state: \.destination?.storeAdImage,
+                    action: \.destination.storeAdImage
+                )
+            ) { imageStore in
                 NavigationStack {
                     ImageEditScreen(store: imageStore)
                 }
             }
-            .navigationDestination(item: $store.scope(
-                state: \.destination?.credit,
-                action: \.destination.credit
-            )) { creditStore in
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.credit,
+                    action: \.destination.credit
+                )
+            ) { creditStore in
                 StoreCreditScreen(store: creditStore)
             }
     }
@@ -91,10 +97,10 @@ struct StoreDashboardContentView: View {
                     showsNextStepLabel: showsNextStepLabel,
                     action: onCreditTapped
                 )
-                    .disabled(isBalanceLoading || isPauseUpdating || creditBalance == nil)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                .disabled(isBalanceLoading || isPauseUpdating || creditBalance == nil)
+                .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
 
             if #unavailable(iOS 26.0) {

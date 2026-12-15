@@ -7,4 +7,4 @@
 import Testing
 import DependenciesTestSupport
 
-@Suite(.dependencies) struct RepositoryTest{}
+@Suite(.dependencies) struct RepositoryTest {}

@@ -11,9 +11,10 @@ struct AdvertiserDashboardFeatureTests {
     func loadsDashboard() async {
         let stores = [makeStore(id: "z", name: "zeta"), makeStore(id: "a", name: "Alpha")]
         let festivals = [festival()]
-        let spy = AdvertiserDashboardUsecaseSpy(preparation: .init(
-            stores: .success(stores), festivals: .success(festivals)
-        ))
+        let spy = AdvertiserDashboardUsecaseSpy(
+            preparation: .init(
+                stores: .success(stores), festivals: .success(festivals)
+            ))
         let store = makeTestStore(initial: makeState()) {
             $0.advertiserDashboardUsecase = spy
         }
@@ -35,9 +36,10 @@ struct AdvertiserDashboardFeatureTests {
     func ignoresAppearWhileLoading() async {
         var initial = makeState()
         initial.isLoading = true
-        let spy = AdvertiserDashboardUsecaseSpy(preparation: .init(
-            stores: .success([]), festivals: .success([])
-        ))
+        let spy = AdvertiserDashboardUsecaseSpy(
+            preparation: .init(
+                stores: .success([]), festivals: .success([])
+            ))
         let store = makeTestStore(initial: initial) {
             $0.advertiserDashboardUsecase = spy
         }
@@ -111,9 +113,10 @@ struct AdvertiserDashboardFeatureTests {
         await dashboard.send(.settingsTapped) { $0.isSettingsLoading = true }
         await dashboard.receive(.settingsPrepared(.success(.init(festivals: [festival()], selection: selection)))) {
             $0.isSettingsLoading = false
-            $0.destination = .settings(SettingsFeature.State(
-                selection: selection, festivals: [festival()], userRole: .advertiser("owner"), appState: appState
-            ))
+            $0.destination = .settings(
+                SettingsFeature.State(
+                    selection: selection, festivals: [festival()], userRole: .advertiser("owner"), appState: appState
+                ))
         }
         #expect(await selectionSpy.callCount == 1)
         await dashboard.finish()
@@ -138,9 +141,13 @@ struct AdvertiserDashboardFeatureTests {
         let createdDashboard = StoreDashboardFeature.State(
             store: created, festivals: [festival()], storeCreditCatalog: creating.$storeCreditCatalog
         )
-        await creationStore.send(.destination(.presented(.storeCreate(
-            .saveReceived(.success(.created(created)))
-        )))) {
+        await creationStore.send(
+            .destination(
+                .presented(
+                    .storeCreate(
+                        .saveReceived(.success(.created(created)))
+                    )))
+        ) {
             $0.stores = [created]
             $0.destination = .storeDashboard(createdDashboard)
         }
@@ -204,9 +211,16 @@ struct AdvertiserDashboardFeatureTests {
         child.destination = .storeEdit(StoreEditFeature.State(store: original, festivals: [festival()]))
         initial.destination = .storeDashboard(child)
         let store = makeTestStore(initial: initial)
-        await store.send(.destination(.presented(.storeDashboard(.destination(.presented(.storeEdit(
-            .saveReceived(.success(.updated(updated)))
-        ))))))) {
+        await store.send(
+            .destination(
+                .presented(
+                    .storeDashboard(
+                        .destination(
+                            .presented(
+                                .storeEdit(
+                                    .saveReceived(.success(.updated(updated)))
+                                ))))))
+        ) {
             var updatedChild = child
             updatedChild.store = updated
             updatedChild.destination = nil

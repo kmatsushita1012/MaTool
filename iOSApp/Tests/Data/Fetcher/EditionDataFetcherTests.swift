@@ -94,7 +94,9 @@ struct EditionDataFetcherTests {
         let call = try #require(await client.calls().first)
         #expect(call.method == "PUT")
         #expect(call.path == "/v1/festivals/festival/active-edition")
-        #expect(try JSONDecoder().decode(ActiveEditionUpdateForm.self, from: try #require(call.body)).editionId == "edition")
+        #expect(
+            try JSONDecoder().decode(ActiveEditionUpdateForm.self, from: try #require(call.body)).editionId == "edition"
+        )
     }
 
     private func makeEdition() -> Edition {

@@ -9,7 +9,7 @@
 import Shared
 
 final class AuthManagerMock: AuthManager, @unchecked Sendable {
-    
+
     init(
         createHandler: ((String, String) throws -> UserRole)? = nil,
         deleteHandler: ((String) throws -> Void)? = nil,
@@ -21,11 +21,11 @@ final class AuthManagerMock: AuthManager, @unchecked Sendable {
         self.getAccessTokenHandler = getAccessTokenHandler
         self.getUserNameHandler = getUserNameHandler
     }
-    
+
     var createCallCount: Int = 0
     var createHandler: ((String, String) throws -> UserRole)?
     func create(username: String, email: String) async throws -> UserRole {
-        createCallCount+=1
+        createCallCount += 1
         guard let createHandler else { throw TestError.unimplemented }
         return try createHandler(username, email)
     }
@@ -37,20 +37,19 @@ final class AuthManagerMock: AuthManager, @unchecked Sendable {
         guard let deleteHandler else { throw TestError.unimplemented }
         try deleteHandler(username)
     }
-    
+
     var getAccessTokenCallCount: Int = 0
     var getAccessTokenHandler: ((String) throws -> UserRole)?
     func get(accessToken: String) async throws -> UserRole {
-        getAccessTokenCallCount+=1
+        getAccessTokenCallCount += 1
         guard let getAccessTokenHandler else { throw TestError.unimplemented }
         return try getAccessTokenHandler(accessToken)
     }
-    
-    
+
     var getUserNameCallCount: Int = 0
     var getUserNameHandler: ((String) throws -> UserRole)?
     func get(username: String) async throws -> UserRole {
-        getUserNameCallCount+=1
+        getUserNameCallCount += 1
         guard let getUserNameHandler else { throw TestError.unimplemented }
         return try getUserNameHandler(username)
     }
@@ -62,6 +61,5 @@ final class AuthManagerMock: AuthManager, @unchecked Sendable {
     func confirmSignUp(email: String, confirmationCode: String) async throws {
         throw TestError.unimplemented
     }
-    
-    
+
 }

@@ -82,10 +82,11 @@ struct SponsorshipDTOTests {
     func availabilityRoundTrips() throws {
         let availability = SponsorshipAvailabilityResponse(editionId: "edition-2027", platinumCount: 20)
 
-        #expect(try JSONDecoder().decode(
-            SponsorshipAvailabilityResponse.self,
-            from: JSONEncoder().encode(availability)
-        ) == availability)
+        #expect(
+            try JSONDecoder().decode(
+                SponsorshipAvailabilityResponse.self,
+                from: JSONEncoder().encode(availability)
+            ) == availability)
     }
 
     @Test("広告主本人向けDTOはFestivalと年度資格を組で返す")
@@ -110,7 +111,9 @@ struct SponsorshipDTOTests {
         let responseData = try JSONEncoder().encode(response)
         let responseObject = try #require(JSONSerialization.jsonObject(with: responseData) as? [String: Any])
 
-        #expect(try JSONDecoder().decode(SponsorshipEntitlementRequest.self, from: JSONEncoder().encode(request)) == request)
+        #expect(
+            try JSONDecoder().decode(SponsorshipEntitlementRequest.self, from: JSONEncoder().encode(request)) == request
+        )
         #expect(responseObject["plan"] is NSNull)
         #expect(try JSONDecoder().decode(SponsorshipEntitlementResponse.self, from: responseData) == response)
     }

@@ -161,7 +161,9 @@ struct StoreAdBannerFeatureTests {
         dismissible.isDismissEnabled = true
         let dismissStore = TestStore(initialState: dismissible) {
             StoreAdBannerFeature()
-        } withDependencies: { $0.continuousClock = TestClock() }
+        } withDependencies: {
+            $0.continuousClock = TestClock()
+        }
 
         await dismissStore.send(.dismissTapped(candidate.impressionId)) {
             $0.candidate = nil

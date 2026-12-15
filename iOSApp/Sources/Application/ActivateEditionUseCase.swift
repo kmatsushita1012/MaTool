@@ -46,7 +46,8 @@ struct ActivateEditionUseCase: ActivateEditionUseCaseProtocol {
 
     private func reloadCurrentSceneState(_ appState: Shared<AppState?>) async throws {
         let requestID = await sessionCoordinator.beginSession()
-        let selection = appState.withLock { current -> (festivalID: Festival.ID, districtID: District.ID?, sessionID: UUID)? in
+        let selection = appState.withLock {
+            current -> (festivalID: Festival.ID, districtID: District.ID?, sessionID: UUID)? in
             guard let existing = current else { return nil }
             return (
                 existing.festivalState.festival.id,

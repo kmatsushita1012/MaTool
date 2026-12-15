@@ -7,7 +7,7 @@
 
 @main
 struct MaToolAPI: APIGateway {
-    static let app = Application{
+    static let app = Application {
         AuthMiddleware(path: "/")
         AdvertiserAuthRouter()
         ImageRouter()

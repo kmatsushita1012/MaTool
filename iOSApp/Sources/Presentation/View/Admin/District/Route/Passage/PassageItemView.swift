@@ -41,7 +41,7 @@ struct PassageItemView: View {
         self.onMoveDown = onMoveDown
         self.onDelete = onDelete
     }
-    
+
     private var title: String {
         if let district {
             return district.name

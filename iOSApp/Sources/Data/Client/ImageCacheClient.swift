@@ -10,12 +10,14 @@ protocol ImageCacheClientProtocol: Sendable {
 actor ImageCacheClient: ImageCacheClientProtocol {
     private let retrieve: @Sendable (URL) async throws -> Void
 
-    init(retrieve: @escaping @Sendable (URL) async throws -> Void = { url in
-        _ = try await KingfisherManager.shared.retrieveImage(
-            with: url,
-            options: [.cacheOriginalImage]
-        )
-    }) {
+    init(
+        retrieve: @escaping @Sendable (URL) async throws -> Void = { url in
+            _ = try await KingfisherManager.shared.retrieveImage(
+                with: url,
+                options: [.cacheOriginalImage]
+            )
+        }
+    ) {
         self.retrieve = retrieve
     }
 
@@ -28,9 +30,10 @@ actor ImageCacheClient: ImageCacheClientProtocol {
 
     func preload(path: String) async throws {
         guard let url = URL(string: path),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              url.host != nil else {
+            let scheme = url.scheme?.lowercased(),
+            ["http", "https"].contains(scheme),
+            url.host != nil
+        else {
             throw ImageCacheClientError.invalidURL
         }
         try await retrieve(url)
@@ -38,8 +41,9 @@ actor ImageCacheClient: ImageCacheClientProtocol {
 
     private static func url(from path: String?) -> URL? {
         guard let path,
-              let url = URL(string: path),
-              url.scheme != nil else {
+            let url = URL(string: path),
+            url.scheme != nil
+        else {
             return nil
         }
         return url

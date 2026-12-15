@@ -15,13 +15,13 @@ struct HeadquarterDistrictDetailFeature {
         case submission
         case table
     }
-    
+
     @Reducer
     enum Destination {
         case route(RouteEditFeature)
         case reissue(DistrictReissueFeature)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         @Shared fileprivate var appState: AppState?
@@ -31,12 +31,12 @@ struct HeadquarterDistrictDetailFeature {
         var routes: [RouteSlot] {
             appState?.routeSlots(for: district.id, routeOverrides: routeDrafts.mapValues(\.route)) ?? []
         }
-        
+
         var isEditable: Bool = false
         var isLoading: Bool = false
         var isSaving: Bool = false
         var activeExportKind: ExportKind? = nil
-        
+
         @Presents var destination: Destination.State?
         @Presents var alert: AlertFeature.State?
         var url: URL? = nil
@@ -46,7 +46,7 @@ struct HeadquarterDistrictDetailFeature {
             self.district = district
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -63,12 +63,12 @@ struct HeadquarterDistrictDetailFeature {
         case destination(PresentationAction<Destination.Action>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(SaveDistrictUseCaseKey.self) var saveDistrictUseCase
     @Dependency(\.dismiss) private var dismiss
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
     @Dependency(LoadRouteStateUseCaseKey.self) var loadRouteStateUseCase
-    
+
     var body: some ReducerOf<HeadquarterDistrictDetailFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -97,7 +97,9 @@ struct HeadquarterDistrictDetailFeature {
             case .routeSelected(let slot):
                 guard let route = slot.route else { return .none }
                 if let draft = state.routeDrafts[route.id] {
-                    state.destination = try? { .route(try .init(mode: .preview, draft: draft, appState: state.$appState)) }()
+                    state.destination = try? {
+                        .route(try .init(mode: .preview, draft: draft, appState: state.$appState))
+                    }()
                     return .none
                 }
                 state.isLoading = true
@@ -109,7 +111,8 @@ struct HeadquarterDistrictDetailFeature {
                 return exportEffect(state: state, path: state.district.pdfFileName(), includesRouteMap: true)
             case .tableExportTapped:
                 state.activeExportKind = .table
-                return exportEffect(state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
+                return exportEffect(
+                    state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
             case .resetDraftsTapped:
                 guard !state.routeDrafts.isEmpty else { return .none }
                 state.routeDrafts = [:]
@@ -160,7 +163,7 @@ struct HeadquarterDistrictDetailFeature {
         .ifLet(\.$destination, action: \.destination)
         .ifLet(\.$alert, action: \.alert)
     }
-    
+
     func exportEffect(state: State, path: String, includesRouteMap: Bool) -> Effect<Action> {
         .task(Action.batchExportReceived) {
             //非同期並列にするとBEでアクセス過多
@@ -192,17 +195,18 @@ struct HeadquarterDistrictDetailFeature {
             let appState = state.appState
             for route in routes {
                 guard let pack = routePacks.first(where: { $0.route.id == route.id }),
-                      let appState,
-                      let period = appState.period(id: pack.route.periodId),
-                      let snapshotter = try? await RouteSnapshotter(
+                    let appState,
+                    let period = appState.period(id: pack.route.periodId),
+                    let snapshotter = try? await RouteSnapshotter(
                         route: pack.route,
                         points: pack.points,
                         district: state.district,
                         period: period,
                         checkpoints: appState.festivalState.checkpoints,
                         hazardSections: appState.festivalState.hazardSections
-                      ),
-                      let image = try? await snapshotter.take() else { continue }
+                    ),
+                    let image = try? await snapshotter.take()
+                else { continue }
                 await renderer.addPage(with: image)
             }
             let url = await renderer.finalize()
@@ -215,11 +219,11 @@ extension HeadquarterDistrictDetailFeature.State {
     var isExportLoading: Bool {
         activeExportKind != nil
     }
-    
+
     var isSubmissionExportLoading: Bool {
         activeExportKind == .submission
     }
-    
+
     var isTableExportLoading: Bool {
         activeExportKind == .table
     }

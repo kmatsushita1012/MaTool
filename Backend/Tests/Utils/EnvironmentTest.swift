@@ -15,7 +15,7 @@ struct EnvironmentTest {
         let variables = Environment.resolvedVariables(
             processEnvironment: [
                 "AWS_LAMBDA_FUNCTION_NAME": "MaToolAPIv2",
-                "COGNITO_USER_POOL_ID": "lambda-pool"
+                "COGNITO_USER_POOL_ID": "lambda-pool",
             ],
             currentDirectoryPath: directory.path
         )

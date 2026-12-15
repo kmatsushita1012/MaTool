@@ -2,11 +2,11 @@ import Foundation
 
 extension Date {
     var locationTimestampText: String {
-#if DEBUG
-        text(of: "M/d H:mm:ss")
-#else
-        text(of: "M/d H:mm")
-#endif
+        #if DEBUG
+            text(of: "M/d H:mm:ss")
+        #else
+            text(of: "M/d H:mm")
+        #endif
     }
 
     func text(year: Bool) -> String {

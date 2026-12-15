@@ -64,4 +64,3 @@ struct DistrictReissueContentView: View {
         onReissueTapped: {}
     )
 }
-

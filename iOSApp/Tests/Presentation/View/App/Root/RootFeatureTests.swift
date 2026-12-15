@@ -59,7 +59,9 @@ struct RootFeatureTests {
         initial.map = initial.makeMapState(userRole: role)
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.map(.delegate(.settingsOrAdminTapped)))
@@ -97,9 +99,14 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(.destination(.presented(
-            .advertiserAuth(.received(.success(advertiser)))
-        ))))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .destination(
+                            .presented(
+                                .advertiserAuth(.received(.success(advertiser)))
+                            ))))))
         #expect(store.state.launchState == .festival(advertiser))
         #expect(store.state.destination?.advertiserDashboard?.userRole == advertiser)
 
@@ -117,12 +124,19 @@ struct RootFeatureTests {
         guestInitial.destination = .settings(guestSettings)
         let guestStore = TestStore(initialState: guestInitial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         guestStore.exhaustivity = .off
 
-        await guestStore.send(.destination(.presented(.settings(.destination(.presented(
-            .advertiserAuth(.received(.success(.guest)))
-        ))))))
+        await guestStore.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .destination(
+                            .presented(
+                                .advertiserAuth(.received(.success(.guest)))
+                            ))))))
         #expect(guestStore.state.alert == .error("広告主としてログインできませんでした"))
         #expect(guestStore.state.destination?.settings != nil)
         let emailBinding = AdvertiserAuthFeature.Action.binding(.set(\.email, "owner@example.com"))
@@ -155,7 +169,9 @@ struct RootFeatureTests {
         initial.destination = .settings(settings)
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         let authResult = AdvertiserAuthFeature.Action.received(.success(role))
@@ -178,10 +194,11 @@ struct RootFeatureTests {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0[LoadDistrictStateUseCaseKey.self] = DistrictLoadSpy(response: LaunchDistrictPack(
-                editionId: nil,
-                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
-            ))
+            $0[LoadDistrictStateUseCaseKey.self] = DistrictLoadSpy(
+                response: LaunchDistrictPack(
+                    editionId: nil,
+                    performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+                ))
         }
         store.exhaustivity = .off
 
@@ -203,7 +220,9 @@ struct RootFeatureTests {
         expectedDashboard.destination = .changePassword(ChangePasswordFeature.State())
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.destination(.presented(.advertiserDashboard(.changePasswordTapped)))) {
             $0.destination = .advertiserDashboard(expectedDashboard)
@@ -229,9 +248,11 @@ struct RootFeatureTests {
     @MainActor
     func onboardingLaunchLoadsFestivalOptions() async {
         let fixture = RootFeatureFixture()
-        let store = TestStore(initialState: RootFeature.State(
-            appState: Shared<AppState?>(value: fixture.appState)
-        )) {
+        let store = TestStore(
+            initialState: RootFeature.State(
+                appState: Shared<AppState?>(value: fixture.appState)
+            )
+        ) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -258,17 +279,18 @@ struct RootFeatureTests {
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(.guest) }
         initial.map = initial.makeMapState(userRole: .guest)
-        initial.destination = .settings(withDependencies {
-            $0.installTestSpies()
-            $0.values = rootTestConstantValues()
-        } operation: {
-            SettingsFeature.State(
-                selection: .init(festivalId: fixture.festival.id, districtId: nil),
-                festivals: [fixture.festival],
-                userRole: .guest,
-                appState: appState
-            )
-        })
+        initial.destination = .settings(
+            withDependencies {
+                $0.installTestSpies()
+                $0.values = rootTestConstantValues()
+            } operation: {
+                SettingsFeature.State(
+                    selection: .init(festivalId: fixture.festival.id, districtId: nil),
+                    festivals: [fixture.festival],
+                    userRole: .guest,
+                    appState: appState
+                )
+            })
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
@@ -278,9 +300,12 @@ struct RootFeatureTests {
         store.exhaustivity = .off
 
         let role = UserRole.district(fixture.district.id)
-        await store.send(.destination(.presented(.settings(
-            .delegate(.sceneSelectionChanged(role, "route"))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .delegate(.sceneSelectionChanged(role, "route"))
+                    ))))
         #expect(store.state.launchState == .district(role, "route"))
         #expect(store.state.map?.userRole == role)
         #expect(store.state.map?.selectedContent == .route(fixture.district))
@@ -304,9 +329,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.adminFestival(
-            .signOutReceived(.success(.district(.guest, "route")))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .adminFestival(
+                        .signOutReceived(.success(.district(.guest, "route")))
+                    ))))
         #expect(store.state.launchState == .district(.guest, "route"))
         #expect(store.state.map?.selectedContent == .route(fixture.district))
         #expect(store.state.map?.userRole == .guest)
@@ -340,9 +368,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .signOutReceived(.success(.festival(.guest)))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .signOutReceived(.success(.festival(.guest)))
+                    ))))
 
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
@@ -378,9 +409,14 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.adminFestival(.destination(.presented(
-            .settings(.signOutReceived(.success(.festival(.guest))))
-        ))))))
+        await store.send(
+            .destination(
+                .presented(
+                    .adminFestival(
+                        .destination(
+                            .presented(
+                                .settings(.signOutReceived(.success(.festival(.guest))))
+                            ))))))
 
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
@@ -396,17 +432,18 @@ struct RootFeatureTests {
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(.guest) }
         initial.map = initial.makeMapState(userRole: .guest)
-        initial.destination = .settings(withDependencies {
-            $0.installTestSpies()
-            $0.values = rootTestConstantValues()
-        } operation: {
-            SettingsFeature.State(
-                selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
-                festivals: [fixture.festival],
-                userRole: .guest,
-                appState: appState
-            )
-        })
+        initial.destination = .settings(
+            withDependencies {
+                $0.installTestSpies()
+                $0.values = rootTestConstantValues()
+            } operation: {
+                SettingsFeature.State(
+                    selection: SceneSelection(festivalId: fixture.festival.id, districtId: nil),
+                    festivals: [fixture.festival],
+                    userRole: .guest,
+                    appState: appState
+                )
+            })
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
@@ -429,7 +466,9 @@ struct RootFeatureTests {
         initial.onboarding = initial.makeOnboardingState()
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         let error = AppError.be(.network("offline"))
@@ -474,9 +513,12 @@ struct RootFeatureTests {
         )
         #expect(store.state.map?.destination?.route != nil)
         await store.send(.map(.destination(.presented(.route(.locationTapped(entry))))))
-        await store.receive(.introductionPrepared(.success(.district(
-            fixture.festival, pack, entry.floatLocation.timestamp
-        ))))
+        await store.receive(
+            .introductionPrepared(
+                .success(
+                    .district(
+                        fixture.festival, pack, entry.floatLocation.timestamp
+                    ))))
         #expect(store.state.sheet?.district != nil)
         #expect(store.state.map?.selectedContent == .route(fixture.district))
         await store.finish()
@@ -494,7 +536,9 @@ struct RootFeatureTests {
         initial.destination = .adminFestival(.init(fixture.festival, appState: appState))
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.adminFestival(.districtsTapped))))
@@ -509,9 +553,11 @@ struct RootFeatureTests {
     func firstLaunchFetchesSceneExactlyOnce() async {
         let fixture = RootFeatureFixture()
         let launchSpy = RootLaunchSuccessSpy(result: .festival(.guest))
-        let store = TestStore(initialState: RootFeature.State(
-            appState: Shared<AppState?>(value: fixture.appState)
-        )) {
+        let store = TestStore(
+            initialState: RootFeature.State(
+                appState: Shared<AppState?>(value: fixture.appState)
+            )
+        ) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -553,10 +599,13 @@ struct RootFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.map(.delegate(.settingsOrAdminTapped)))
-        await store.receive(.settingsPrepared(.success(SettingsPreparation(
-            festivals: [fixture.festival],
-            selection: selection
-        ))))
+        await store.receive(
+            .settingsPrepared(
+                .success(
+                    SettingsPreparation(
+                        festivals: [fixture.festival],
+                        selection: selection
+                    ))))
 
         #expect(store.state.destination?.settings != nil)
         await store.finish()
@@ -614,9 +663,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .destination(.presented(.login(.received(.success(.signedIn(role))))))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .destination(.presented(.login(.received(.success(.signedIn(role))))))
+                    ))))
 
         #expect(store.state.launchState == .festival(role))
         #expect(store.state.map?.userRole == role)
@@ -655,9 +707,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .destination(.presented(.login(.received(.success(.signedIn(role))))))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .destination(.presented(.login(.received(.success(.signedIn(role))))))
+                    ))))
         #expect(store.state.launchState == .district(role, nil))
         #expect(store.state.map?.userRole == role)
         #expect(store.state.destination?.adminDistrict != nil)
@@ -693,9 +748,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .destination(.presented(.login(.received(.success(.signedIn(.guest))))))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .destination(.presented(.login(.received(.success(.signedIn(.guest))))))
+                    ))))
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.destination?.adminDistrict == nil)
         #expect(store.state.destination?.adminFestival == nil)
@@ -818,10 +876,11 @@ struct RootFeatureTests {
         }
         await store.receive(.introductionPrepared(.success(.festival(fixture.festival)))) {
             $0.isIntroductionLoading = false
-            $0.sheet = .festival(FestivalInfoFeature.State(
-                fixture.festival,
-                appState: appState
-            ))
+            $0.sheet = .festival(
+                FestivalInfoFeature.State(
+                    fixture.festival,
+                    appState: appState
+                ))
         }
         #expect(store.state.sheet?.festival != nil)
 
@@ -857,11 +916,12 @@ struct RootFeatureTests {
         }
         await routeStore.receive(.introductionPrepared(.success(.district(fixture.festival, pack, nil)))) {
             $0.isIntroductionLoading = false
-            $0.sheet = .district(DistrictIntroductionRootFeature.State(
-                pack,
-                festival: fixture.festival,
-                appState: routeAppState
-            ))
+            $0.sheet = .district(
+                DistrictIntroductionRootFeature.State(
+                    pack,
+                    festival: fixture.festival,
+                    appState: routeAppState
+                ))
         }
         #expect(routeStore.state.sheet?.district != nil)
         #expect(routeStore.state.sheet?.festival == nil)
@@ -899,16 +959,21 @@ struct RootFeatureTests {
         await store.send(.map(.destination(.presented(.locations(.floatTapped(entry)))))) {
             $0.isIntroductionLoading = true
         }
-        await store.receive(.introductionPrepared(.success(.district(
-            fixture.festival, pack, entry.floatLocation.timestamp
-        )))) {
+        await store.receive(
+            .introductionPrepared(
+                .success(
+                    .district(
+                        fixture.festival, pack, entry.floatLocation.timestamp
+                    )))
+        ) {
             $0.isIntroductionLoading = false
-            $0.sheet = .district(DistrictIntroductionRootFeature.State(
-                pack,
-                festival: fixture.festival,
-                locationTimestamp: entry.floatLocation.timestamp,
-                appState: appState
-            ))
+            $0.sheet = .district(
+                DistrictIntroductionRootFeature.State(
+                    pack,
+                    festival: fixture.festival,
+                    locationTimestamp: entry.floatLocation.timestamp,
+                    appState: appState
+                ))
         }
 
         #expect(store.state.sheet?.district != nil)
@@ -1068,7 +1133,9 @@ struct RootFeatureTests {
         state.status = .maintenance(message: "maintenance", until: Date(timeIntervalSince1970: 2_000_000_000))
         let store = TestStore(initialState: state) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.statusDismissed) {
             $0.status = nil
@@ -1086,7 +1153,9 @@ struct RootFeatureTests {
         state.isIntroductionLoading = true
         let store = TestStore(initialState: state) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.introductionPrepared(.failure(error))) {
             $0.isIntroductionLoading = false
@@ -1103,12 +1172,18 @@ struct RootFeatureTests {
         state.isDestinationLoading = true
         let store = TestStore(initialState: state) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.settingsPrepared(.success(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: SceneSelection(festivalId: "festival", districtId: nil)
-        )))) {
+        await store.send(
+            .settingsPrepared(
+                .success(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: SceneSelection(festivalId: "festival", districtId: nil)
+                    )))
+        ) {
             $0.isDestinationLoading = false
         }
         #expect(store.state.destination == nil)
@@ -1125,7 +1200,9 @@ struct RootFeatureTests {
         state.isEmergencySignOutLoading = true
         let store = TestStore(initialState: state) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.emergencySignOutReceived(.failure(error))) {
@@ -1171,7 +1248,9 @@ struct RootFeatureTests {
         state.map = state.makeMapState(userRole: .guest)
         let store = TestStore(initialState: state) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.launchFinished(.error("offline"), nil))
@@ -1339,7 +1418,9 @@ struct RootFeatureTests {
         initial.sheet = .festival(.init(fixture.festival, appState: appState))
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.currentLocationTapped)
@@ -1404,17 +1485,18 @@ struct RootFeatureTests {
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
-        initial.destination = .settings(withDependencies {
-            $0.installTestSpies()
-            $0.values = rootTestConstantValues()
-        } operation: {
-            SettingsFeature.State(
-                selection: .init(festivalId: fixture.festival.id, districtId: nil),
-                festivals: [fixture.festival],
-                userRole: role,
-                appState: appState
-            )
-        })
+        initial.destination = .settings(
+            withDependencies {
+                $0.installTestSpies()
+                $0.values = rootTestConstantValues()
+            } operation: {
+                SettingsFeature.State(
+                    selection: .init(festivalId: fixture.festival.id, districtId: nil),
+                    festivals: [fixture.festival],
+                    userRole: role,
+                    appState: appState
+                )
+            })
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
@@ -1423,9 +1505,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .delegate(.sceneSelectionChanged(.guest, nil))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .delegate(.sceneSelectionChanged(.guest, nil))
+                    ))))
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
@@ -1445,15 +1530,16 @@ struct RootFeatureTests {
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(role) }
         initial.map = initial.makeMapState(userRole: role)
-        initial.destination = .settings(withDependencies {
-            $0.installTestSpies()
-            $0.values = rootTestConstantValues()
-        } operation: {
-            SettingsFeature.State(
-                selection: selection, festivals: [fixture.festival],
-                userRole: role, appState: appState
-            )
-        })
+        initial.destination = .settings(
+            withDependencies {
+                $0.installTestSpies()
+                $0.values = rootTestConstantValues()
+            } operation: {
+                SettingsFeature.State(
+                    selection: selection, festivals: [fixture.festival],
+                    userRole: role, appState: appState
+                )
+            })
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
@@ -1462,9 +1548,12 @@ struct RootFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.settings(
-            .delegate(.participationChanged(preparation))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .settings(
+                        .delegate(.participationChanged(preparation))
+                    ))))
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination?.settings?.userRole == .guest)
@@ -1498,7 +1587,9 @@ struct RootFeatureTests {
         initial.onboarding = initial.makeOnboardingState()
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onboarding(.delegate(.continueAsGuest)))
@@ -1516,12 +1607,15 @@ struct RootFeatureTests {
         var initial = RootFeature.State(appState: appState)
         initial.$launchState.withLock { $0 = .festival(.guest) }
         initial.map = initial.makeMapState(userRole: .guest)
-        initial.sheet = .festival(FestivalInfoFeature.State(
-            fixture.festival, appState: appState
-        ))
+        initial.sheet = .festival(
+            FestivalInfoFeature.State(
+                fixture.festival, appState: appState
+            ))
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routeTapped("unknown-district"))
@@ -1530,14 +1624,15 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-
     @Test("権限に対応する町がない地区管理者は操作から管理画面を開けない")
     @MainActor
     func staleDistrictAdminRoleFallsBackToMap() async {
         let fixture = RootFeatureFixture()
-        let store = TestStore(initialState: RootFeature.State(
-            appState: Shared<AppState?>(value: fixture.appState)
-        )) {
+        let store = TestStore(
+            initialState: RootFeature.State(
+                appState: Shared<AppState?>(value: fixture.appState)
+            )
+        ) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -1562,7 +1657,9 @@ struct RootFeatureTests {
         initial.onboarding = initial.makeOnboardingState()
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onboarding(.delegate(.districtSelected("selected-route"))))
@@ -1571,7 +1668,6 @@ struct RootFeatureTests {
         #expect(store.state.scene == .map)
         await store.finish()
     }
-
 
 }
 
@@ -1618,9 +1714,12 @@ private struct RootFeatureFixture {
         }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.adminDistrict(
-            .signOutReceived(.success(.festival(.guest)))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .adminDistrict(
+                        .signOutReceived(.success(.festival(.guest)))
+                    ))))
         #expect(store.state.launchState == .festival(.guest))
         #expect(store.state.map?.userRole == .guest)
         #expect(store.state.destination == nil)
@@ -1637,7 +1736,9 @@ private struct RootFeatureFixture {
         initial.alert = .error("接続が切断されました")
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.alert(.dismiss))
@@ -1657,7 +1758,9 @@ private struct RootFeatureFixture {
         initial.alert = .error("サーバーに接続できませんでした")
         let store = TestStore(initialState: initial) {
             RootFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.alert(.presented(.okTapped)))
@@ -1686,8 +1789,6 @@ private func rootTestConstantValues() -> ConstantValues {
         storeCreditProductId1000: nil
     )
 }
-
-
 
 private actor RootDistrictFetchFailureSpy: FetchDistrictUseCaseProtocol {
     let error: AppError

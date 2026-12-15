@@ -24,9 +24,10 @@ struct CreateDistrictUseCase: CreateDistrictUseCaseProtocol {
         let response = try await dataFetcher.create(name: name, email: email, festivalId: festivalId)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == response.district.festivalId else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == response.district.festivalId
+            else { return }
             updated.festivalState.upsertDistrict(response.district)
             current = updated
         }

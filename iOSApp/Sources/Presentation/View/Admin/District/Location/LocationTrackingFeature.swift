@@ -34,10 +34,10 @@ enum LocationPermissionSheetMode: Equatable {
 }
 
 @Reducer
-struct LocationTrackingFeature{
-    
+struct LocationTrackingFeature {
+
     @ObservableState
-    struct State:Equatable{
+    struct State: Equatable {
         let id: String
         @Shared fileprivate var appState: AppState?
         var isTracking: Bool
@@ -50,14 +50,14 @@ struct LocationTrackingFeature{
         var shouldRequestLocationPermission = false
         var showsUserLocation = false
         var isAlwaysLocationAuthorized = false
-        
+
         var isPickerEnabled: Bool {
             !isTracking
         }
     }
-    
+
     @CasePathable
-    enum Action:BindableAction, Equatable{
+    enum Action: BindableAction, Equatable {
         case onAppear
         case binding(BindingAction<State>)
         case locationPermissionButtonTapped
@@ -70,16 +70,16 @@ struct LocationTrackingFeature{
         case locationUpdateRequested(FloatLocation)
         case dismissTapped
     }
-    
+
     @Dependency(\.locationUsecase) var locationUsecase
     @Dependency(SaveLocationUseCaseKey.self) var saveLocationUseCase
     @Dependency(DeleteLocationUseCaseKey.self) var deleteLocationUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<LocationTrackingFeature> {
         BindingReducer()
-        Reduce{state, action in
-            switch action{
+        Reduce { state, action in
+            switch action {
             case .onAppear:
                 return .merge(
                     .run { send in
@@ -169,12 +169,13 @@ struct LocationTrackingFeature{
             case .binding(\.isTracking):
                 let id = state.id
                 let isTracking = state.isTracking
-                return .run { [
-                    id,
-                    isTracking,
-                    interval = state.selectedInterval,
-                    appState = state.$appState
-                ] send in
+                return .run {
+                    [
+                        id,
+                        isTracking,
+                        interval = state.selectedInterval,
+                        appState = state.$appState
+                    ] send in
                     await send(.locationPermissionStateRefreshed(await locationUsecase.locationPermissionState()))
                     if !isTracking {
                         await locationUsecase.stop(id: id)
@@ -235,7 +236,6 @@ extension LocationTrackingFeature.State {
     }
 }
 
-
 struct Interval: Equatable, Hashable {
     let label: String
     let value: Int
@@ -250,6 +250,6 @@ extension Interval {
         Interval(label: "3分", value: 180),
         Interval(label: "5分", value: 300),
         Interval(label: "10分", value: 600),
-        Interval(label: "15分", value: 900)
+        Interval(label: "15分", value: 900),
     ]
 }

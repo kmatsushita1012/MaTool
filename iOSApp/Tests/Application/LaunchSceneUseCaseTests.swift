@@ -62,7 +62,9 @@ struct LaunchSceneUseCaseTests {
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = defaults
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (launchState, status) = await useCase(appState: state)
 
@@ -89,7 +91,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (launchState, _) = await useCase(appState: state)
 
@@ -115,7 +119,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (launchState, _) = await useCase(appState: state)
 
@@ -143,7 +149,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "district")
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (result, _) = await useCase(appState: state)
 
@@ -160,7 +168,9 @@ struct LaunchSceneUseCaseTests {
         auth.initialize = {}
         auth.getUserRole = { .guest }
         let fetcher = LaunchPairSequenceDataFetcherSpy(
-            festivalResponses: [festivalPack(edition: Edition(id: "festival-edition", festivalId: "festival", year: 2026))],
+            festivalResponses: [
+                festivalPack(edition: Edition(id: "festival-edition", festivalId: "festival", year: 2026))
+            ],
             districtResponses: [districtPack(editionID: "district-edition")]
         )
         let state = Shared<AppState?>(value: nil)
@@ -170,7 +180,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "district")
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (result, _) = await useCase(appState: state)
 
@@ -196,7 +208,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy(festivalId: "festival")
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (result, _) = await useCase(appState: nil)
 
@@ -215,7 +229,9 @@ struct LaunchSceneUseCaseTests {
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy(festivalId: "festival")
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (result, _) = await useCase(appState: state)
 
@@ -240,7 +256,9 @@ struct LaunchSceneUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneDataFetcherKey.self] = fetcher
             $0[AppStatusClientKey.self] = AppStatusClientSpy()
-        } operation: { LaunchSceneUseCase() }
+        } operation: {
+            LaunchSceneUseCase()
+        }
 
         let (result, _) = await useCase(appState: nil)
 

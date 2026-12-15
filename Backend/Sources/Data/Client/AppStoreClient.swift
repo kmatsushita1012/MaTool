@@ -94,7 +94,8 @@ struct AppStoreClient: AppStoreClientProtocol {
         let apiClient = try makeAppStoreServerAPIClient(environment: config.appStoreEnvironment, config: config)
         let result = await apiClient.getTransactionInfo(transactionId: transactionId)
         guard case .success(let response) = result,
-              let signedTransactionInfo = response.signedTransactionInfo else {
+            let signedTransactionInfo = response.signedTransactionInfo
+        else {
             throw Error.internalServerError("Apple から現在の購入状態を取得できませんでした。")
         }
 
@@ -106,9 +107,10 @@ struct AppStoreClient: AppStoreClientProtocol {
         }
         let purchase = try verifiedPurchase(from: decoded)
         guard isSupportedTransaction(decoded, productId: purchase.productId, config: advertisingEnvironment),
-              purchase.transactionId == transactionId,
-              purchase.environment == environment,
-              decoded.quantity == 1 else {
+            purchase.transactionId == transactionId,
+            purchase.environment == environment,
+            decoded.quantity == 1
+        else {
             throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
         }
         return purchase
@@ -122,7 +124,8 @@ struct AppStoreClient: AppStoreClientProtocol {
         case .invalid: throw Error.badRequest("Apple の通知署名を検証できませんでした。")
         }
         guard let signedDate = notification.signedDate,
-              let notificationType = notification.notificationType else {
+            let notificationType = notification.notificationType
+        else {
             throw Error.badRequest("Apple 通知の内容が不正です。")
         }
 
@@ -151,7 +154,8 @@ struct AppStoreClient: AppStoreClientProtocol {
         case .valid(let transaction):
             let config = advertisingEnvironment
             guard let productId = transaction.productId,
-                  isSupportedTransaction(transaction, productId: productId, config: config) else {
+                isSupportedTransaction(transaction, productId: productId, config: config)
+            else {
                 return VerifiedPurchaseNotification(
                     notificationUUID: notification.notificationUUID,
                     type: .other,
@@ -160,7 +164,8 @@ struct AppStoreClient: AppStoreClientProtocol {
                 )
             }
             if (type == .subscribed || type == .didRenew),
-               config.sponsorshipProducts[productId]?.kind != .annual {
+                config.sponsorshipProducts[productId]?.kind != .annual
+            {
                 return VerifiedPurchaseNotification(
                     notificationUUID: notification.notificationUUID,
                     type: .other,
@@ -169,9 +174,10 @@ struct AppStoreClient: AppStoreClientProtocol {
                 )
             }
             guard let transactionId = transaction.transactionId, !transactionId.isEmpty,
-                  let originalTransactionId = transaction.originalTransactionId,
-                  let purchasedAt = transaction.purchaseDate,
-                  transaction.environment != nil else {
+                let originalTransactionId = transaction.originalTransactionId,
+                let purchasedAt = transaction.purchaseDate,
+                transaction.environment != nil
+            else {
                 throw Error.badRequest("Apple 通知の取引情報が不完全です。")
             }
             purchase = VerifiedPurchase(
@@ -212,10 +218,11 @@ struct AppStoreClient: AppStoreClientProtocol {
 
     private func verifiedPurchase(from transaction: JWSTransactionDecodedPayload) throws -> VerifiedPurchase {
         guard let transactionId = transaction.transactionId, !transactionId.isEmpty,
-              let productId = transaction.productId, !productId.isEmpty,
-              let originalTransactionId = transaction.originalTransactionId,
-              let purchasedAt = transaction.purchaseDate,
-              let environment = transaction.environment else {
+            let productId = transaction.productId, !productId.isEmpty,
+            let originalTransactionId = transaction.originalTransactionId,
+            let purchasedAt = transaction.purchaseDate,
+            let environment = transaction.environment
+        else {
             throw Error.badRequest("購入取引の内容が不正です。")
         }
         return VerifiedPurchase(
@@ -245,12 +252,15 @@ struct AppStoreClient: AppStoreClientProtocol {
     }
 }
 
-func makeAppStoreServerAPIClient(environment: AppStoreEnvironment, config: AdvertisingEnvironment) throws -> AppStoreServerAPIClient {
+func makeAppStoreServerAPIClient(environment: AppStoreEnvironment, config: AdvertisingEnvironment) throws
+    -> AppStoreServerAPIClient
+{
     guard !config.appStoreAPIKeyId.isEmpty,
-          !config.appStoreAPIIssuerId.isEmpty,
-          let keyData = Data(base64Encoded: config.appStoreAPIPrivateKeyBase64),
-          let privateKey = String(data: keyData, encoding: .utf8),
-          !privateKey.isEmpty else {
+        !config.appStoreAPIIssuerId.isEmpty,
+        let keyData = Data(base64Encoded: config.appStoreAPIPrivateKeyBase64),
+        let privateKey = String(data: keyData, encoding: .utf8),
+        !privateKey.isEmpty
+    else {
         throw Error.internalServerError("App Store Server API の認証設定が不足しています。")
     }
     return try AppStoreServerAPIClient(

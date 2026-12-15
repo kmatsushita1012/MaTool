@@ -16,7 +16,9 @@ struct SaveDistrictPackUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { SaveDistrictPackUseCase() }
+        } operation: {
+            SaveDistrictPackUseCase()
+        }
 
         let result = try await useCase(
             district: AppStateFixture.district(name: "Submitted"),
@@ -43,7 +45,9 @@ struct SaveDistrictPackUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { SaveDistrictPackUseCase() }
+        } operation: {
+            SaveDistrictPackUseCase()
+        }
 
         _ = try await useCase(district: other, performances: [], appState: state)
 
@@ -62,7 +66,9 @@ struct SaveDistrictPackUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { SaveDistrictPackUseCase() }
+        } operation: {
+            SaveDistrictPackUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(

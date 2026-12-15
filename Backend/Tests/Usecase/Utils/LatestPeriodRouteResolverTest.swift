@@ -191,7 +191,7 @@ struct LatestPeriodRouteResolverTest {
             case 2027:
                 return [
                     makePeriod(id: "period-2027-a", year: 2027),
-                    makePeriod(id: "period-2027-b", year: 2027)
+                    makePeriod(id: "period-2027-b", year: 2027),
                 ]
             default:
                 return []

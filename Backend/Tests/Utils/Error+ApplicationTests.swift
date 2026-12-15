@@ -47,9 +47,10 @@ struct ApplicationErrorTests {
             .decodingError(localizedDescription: "decodingError"),
         ]
 
-        #expect(cases.map(\.localizedDescription) == [
-            "notFound", "badRequest", "forbidden", "internalServerError",
-            "unauthorized", "conflict", "encodingError", "decodingError",
-        ])
+        #expect(
+            cases.map(\.localizedDescription) == [
+                "notFound", "badRequest", "forbidden", "internalServerError",
+                "unauthorized", "conflict", "encodingError", "decodingError",
+            ])
     }
 }

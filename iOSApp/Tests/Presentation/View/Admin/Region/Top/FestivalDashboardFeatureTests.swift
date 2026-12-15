@@ -29,7 +29,9 @@ struct FestivalDashboardFeatureTests {
     func credentialsNavigation() async {
         let passwordStore = TestStore(initialState: makeState()) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await passwordStore.send(.changePasswordTapped) {
             $0.destination = .changePassword(ChangePasswordFeature.State())
         }
@@ -37,7 +39,9 @@ struct FestivalDashboardFeatureTests {
 
         let emailStore = TestStore(initialState: makeState()) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await emailStore.send(.updateEmailTapped) {
             $0.destination = .updateEmail(UpdateEmailFeature.State())
         }
@@ -52,7 +56,9 @@ struct FestivalDashboardFeatureTests {
         state.isSettingsLoading = true
         let store = TestStore(initialState: state) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.settingsPrepared(.failure(error))) {
             $0.isSettingsLoading = false
@@ -70,7 +76,9 @@ struct FestivalDashboardFeatureTests {
         state.isAuthLoading = true
         let failureStore = TestStore(initialState: state) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await failureStore.send(.signOutReceived(.failure(error))) {
             $0.isAuthLoading = false
@@ -80,7 +88,9 @@ struct FestivalDashboardFeatureTests {
 
         let successStore = TestStore(initialState: state) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await successStore.send(.signOutReceived(.success(.onboarding))) {
             $0.isAuthLoading = false
         }
@@ -92,7 +102,9 @@ struct FestivalDashboardFeatureTests {
     func bindingOnlyChangesState() async {
         let store = TestStore(initialState: makeState()) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.binding(.set(\.isExportLoading, true))) {
             $0.isExportLoading = true
         }
@@ -105,7 +117,9 @@ struct FestivalDashboardFeatureTests {
     func festivalAndDistrictNavigation() async {
         let editing = TestStore(initialState: makeState()) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         editing.exhaustivity = .off
         await editing.send(.onEdit)
         #expect(editing.state.destination?.edit?.festival.id == "festival")
@@ -113,7 +127,9 @@ struct FestivalDashboardFeatureTests {
 
         let listing = TestStore(initialState: makeState()) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         listing.exhaustivity = .off
         await listing.send(.districtsTapped)
         #expect(listing.state.destination?.districts != nil)
@@ -124,12 +140,16 @@ struct FestivalDashboardFeatureTests {
     @MainActor
     func editionNavigation() async {
         let appState = Shared<AppState?>(value: AppStateFixture.state())
-        let store = TestStore(initialState: FestivalDashboardFeature.State(
-            AppStateFixture.festival(),
-            appState: appState
-        )) {
+        let store = TestStore(
+            initialState: FestivalDashboardFeature.State(
+                AppStateFixture.festival(),
+                appState: appState
+            )
+        ) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.editionsTapped) {
             $0.destination = .editionList(EditionListFeature.State(festivalID: "festival", appState: appState))
@@ -144,13 +164,18 @@ struct FestivalDashboardFeatureTests {
         initial.isSettingsLoading = true
         let store = TestStore(initialState: initial) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
-        await store.send(.settingsPrepared(.success(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: SceneSelection(festivalId: "festival", districtId: nil)
-        ))))
+        await store.send(
+            .settingsPrepared(
+                .success(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: SceneSelection(festivalId: "festival", districtId: nil)
+                    ))))
         #expect(!store.state.isSettingsLoading)
         #expect(store.state.destination?.settings?.userRole == .headquarter("festival"))
         await store.finish()
@@ -163,7 +188,9 @@ struct FestivalDashboardFeatureTests {
         initial.destination = .changePassword(.init())
         let store = TestStore(initialState: initial) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.destination(.presented(.changePassword(.received(.success))))) {
             $0.destination = nil
@@ -192,9 +219,12 @@ struct FestivalDashboardFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.settingsTapped)
-        await store.receive(.settingsPrepared(.success(SettingsPreparation(
-            festivals: [festival], selection: selection
-        ))))
+        await store.receive(
+            .settingsPrepared(
+                .success(
+                    SettingsPreparation(
+                        festivals: [festival], selection: selection
+                    ))))
         #expect(await festivalSpy.calls == 1)
         #expect(sceneSpy.callCount == 1)
         #expect(store.state.destination?.settings?.userRole == .headquarter("festival"))
@@ -229,7 +259,9 @@ struct FestivalDashboardFeatureTests {
         initial.destination = .edit(FestivalEditFeature.State(fixture, appState: appState))
         let store = TestStore(initialState: initial) {
             FestivalDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.edit(.putReceived(.success)))))
@@ -242,10 +274,12 @@ struct FestivalDashboardFeatureTests {
     @MainActor
     func dismissOnlyClosesDashboard() async {
         let spy = FestivalDashboardSignOutSpy()
-        let store = TestStore(initialState: FestivalDashboardFeature.State(
-            AppStateFixture.festival(),
-            appState: Shared<AppState?>(value: AppStateFixture.state())
-        )) {
+        let store = TestStore(
+            initialState: FestivalDashboardFeature.State(
+                AppStateFixture.festival(),
+                appState: Shared<AppState?>(value: AppStateFixture.state())
+            )
+        ) {
             FestivalDashboardFeature()
         } withDependencies: {
             $0.installTestSpies()

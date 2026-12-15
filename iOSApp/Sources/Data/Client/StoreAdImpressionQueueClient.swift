@@ -70,7 +70,9 @@ actor StoreAdImpressionQueueClient: StoreAdImpressionQueueClientProtocol {
                             for: Self.retryDelay(consecutiveFailureCount: queuedRequest.consecutiveFailureCount)
                         )
                     } catch {
-                        logger.error("Impression retry cancelled impressionId=\(queuedRequest.request.impressionId, privacy: .public)")
+                        logger.error(
+                            "Impression retry cancelled impressionId=\(queuedRequest.request.impressionId, privacy: .public)"
+                        )
                         return
                     }
                 }
@@ -79,23 +81,31 @@ actor StoreAdImpressionQueueClient: StoreAdImpressionQueueClientProtocol {
                 do {
                     try await dataFetcher.reportImpression(queuedRequest.request)
                     pending.removeFirst()
-                    logger.info("Impression report succeeded impressionId=\(queuedRequest.request.impressionId, privacy: .public)")
+                    logger.info(
+                        "Impression report succeeded impressionId=\(queuedRequest.request.impressionId, privacy: .public)"
+                    )
                     continue pendingLoop
                 } catch {
                     guard Self.isRetryable(error) else {
                         pending.removeFirst()
-                        logger.error("Impression report dropped impressionId=\(queuedRequest.request.impressionId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                        logger.error(
+                            "Impression report dropped impressionId=\(queuedRequest.request.impressionId, privacy: .public): \(error.localizedDescription, privacy: .public)"
+                        )
                         continue pendingLoop
                     }
 
                     pending[0].consecutiveFailureCount += 1
                     let failureCount = pending[0].consecutiveFailureCount
                     if attempts == Self.maximumAttemptsPerFlush {
-                        logger.warning("Impression report deferred until the next enqueue impressionId=\(queuedRequest.request.impressionId, privacy: .public) failures=\(failureCount)")
+                        logger.warning(
+                            "Impression report deferred until the next enqueue impressionId=\(queuedRequest.request.impressionId, privacy: .public) failures=\(failureCount)"
+                        )
                         return
                     }
 
-                    logger.warning("Retrying impression report impressionId=\(queuedRequest.request.impressionId, privacy: .public) failure=\(failureCount)")
+                    logger.warning(
+                        "Retrying impression report impressionId=\(queuedRequest.request.impressionId, privacy: .public) failure=\(failureCount)"
+                    )
                 }
             }
         }

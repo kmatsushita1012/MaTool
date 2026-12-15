@@ -12,7 +12,7 @@ import Shared
 struct PublicMapView: View {
     @SwiftUI.Bindable var store: StoreOf<PublicMapFeature>
     var isNavigationDisabled = false
-    
+
     var body: some View {
         Group {
             if let routeStore = store.scope(state: \.destination?.route, action: \.destination.route) {
@@ -29,7 +29,7 @@ struct PublicMapView: View {
                     PublicRouteMapView(
                         store: routeStore
                     )
-                        .id(routeStore.district.id)
+                    .id(routeStore.district.id)
                 }
             } else if let locationsStore = store.scope(
                 state: \.destination?.locations,

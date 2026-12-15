@@ -17,7 +17,7 @@ extension Visibility {
             return "全て公開"
         }
     }
-    
+
     var isTimeHidden: Bool {
         switch self {
         case .admin, .route:

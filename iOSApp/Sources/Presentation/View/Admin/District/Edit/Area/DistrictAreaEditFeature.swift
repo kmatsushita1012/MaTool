@@ -10,32 +10,32 @@ import MapKit
 import Shared
 
 @Reducer
-struct DistrictAreaEditFeature{
+struct DistrictAreaEditFeature {
     @ObservableState
-    struct State:Equatable {
+    struct State: Equatable {
         var coordinates: [Coordinate]
         var region: MKCoordinateRegion?
-        init(coordinates: [Coordinate], origin: Coordinate){
+        init(coordinates: [Coordinate], origin: Coordinate) {
             self.coordinates = coordinates
             region = makeRegion(origin: origin, spanDelta: spanDelta)
         }
     }
-    
+
     @CasePathable
-    enum Action: Equatable, BindableAction{
+    enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case mapTapped(Coordinate)
         case dismissTapped
         case doneTapped
         case undoTapped
     }
-    
+
     @Dependency(\.dismiss) var dismiss
-    
-    var body: some ReducerOf<DistrictAreaEditFeature>{
+
+    var body: some ReducerOf<DistrictAreaEditFeature> {
         BindingReducer()
         Reduce { state, action in
-            switch(action){
+            switch (action) {
             case .binding:
                 return .none
             case .mapTapped(let coordinate):
@@ -46,7 +46,7 @@ struct DistrictAreaEditFeature{
             case .dismissTapped:
                 return .dismiss
             case .undoTapped:
-                if(!state.coordinates.isEmpty){
+                if (!state.coordinates.isEmpty) {
                     state.coordinates.removeLast()
                 }
                 return .none

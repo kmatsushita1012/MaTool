@@ -14,9 +14,10 @@ struct SaveLocationUseCase: SaveLocationUseCaseProtocol {
         let response = try await dataFetcher.update(location)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.containsDistrict(id: response.districtId) else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.containsDistrict(id: response.districtId)
+            else { return }
             updated.festivalState.upsertFloatLocation(response)
             current = updated
         }

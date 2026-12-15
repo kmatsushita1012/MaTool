@@ -49,12 +49,13 @@ struct HTTPClientTests {
         let (client, cache) = makeClient()
         let url = try #require(URL(string: "https://cache-regression.test/routes/route-1"))
         let cachedRequest = URLRequest(url: url)
-        let response = try #require(HTTPURLResponse(
-            url: url,
-            statusCode: 200,
-            httpVersion: "HTTP/1.1",
-            headerFields: ["Cache-Control": "public, max-age=3600"]
-        ))
+        let response = try #require(
+            HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Cache-Control": "public, max-age=3600"]
+            ))
         cache.storeCachedResponse(CachedURLResponse(response: response, data: Data("{}".utf8)), for: cachedRequest)
         #expect(cache.cachedResponse(for: cachedRequest) != nil)
 
@@ -78,21 +79,23 @@ struct HTTPClientTests {
         #expect(object["timestamp"] == expected.timeIntervalSince1970)
     }
 
-
     @Test("GETのクエリは文字列・整数・小数・BoolだけをURLにシリアライズする")
     func queryParametersAreEncodedBySupportedType() async throws {
         let (client, _) = makeClient()
-        let _: Payload = try await client.get(path: "/routes", query: [
-            "name": "町名", "count": 3, "ratio": 1.5,
-            "enabled": true, "ignored": ["unhandled"]
-        ])
+        let _: Payload = try await client.get(
+            path: "/routes",
+            query: [
+                "name": "町名", "count": 3, "ratio": 1.5,
+                "enabled": true, "ignored": ["unhandled"],
+            ])
 
         let request = try #require(CacheTestURLProtocol.recordedRequests().first)
         let url = try #require(request.url)
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
-        let items = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map {
-            ($0.name, $0.value ?? "")
-        })
+        let items = Dictionary(
+            uniqueKeysWithValues: (components.queryItems ?? []).map {
+                ($0.name, $0.value ?? "")
+            })
         #expect(items["name"] == "町名")
         #expect(items["count"] == "3")
         #expect(items["ratio"] == "1.5")
@@ -157,7 +160,9 @@ struct HTTPClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = cache
         configuration.protocolClasses = [CacheTestURLProtocol.self]
-        return (HTTPClient(base: "https://cache-regression.test", session: URLSession(configuration: configuration)), cache)
+        return (
+            HTTPClient(base: "https://cache-regression.test", session: URLSession(configuration: configuration)), cache
+        )
     }
 }
 

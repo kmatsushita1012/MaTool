@@ -31,7 +31,9 @@ struct FetchRouteUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { FetchRouteUseCase() }
+        } operation: {
+            FetchRouteUseCase()
+        }
 
         #expect(try await useCase(districtId: "district", query: .latest).isEmpty)
     }
@@ -46,7 +48,9 @@ struct FetchRouteUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { FetchRouteUseCase() }
+        } operation: {
+            FetchRouteUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(districtId: "district", query: .all)

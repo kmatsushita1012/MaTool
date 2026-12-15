@@ -130,14 +130,18 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     ) async throws -> Bool {
         sponsorshipNotificationCalls.append(record)
         guard records[record.transactionId] == oldRecord,
-              expectedPurchaseSources.allSatisfy({ records[$0.transactionId] == $0 }) else { return false }
+            expectedPurchaseSources.allSatisfy({ records[$0.transactionId] == $0 })
+        else { return false }
         records[record.transactionId] = record
         sponsorshipNotificationSponsorshipUpdates.append(contentsOf: sponsorships)
         savedSponsorships = sponsorships + savedSponsorships
         return true
     }
 
-    func grant(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int, newLastPurchasedAt: Date) async throws -> Bool {
+    func grant(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord?, credit: CreditAccount, newBalance: Int,
+        newLastPurchasedAt: Date
+    ) async throws -> Bool {
         grantCalls.append(record)
         if grantResult { records[record.transactionId] = record }
         return grantResult
@@ -149,7 +153,9 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
         return true
     }
 
-    func applyNotification(_ record: PurchaseRecord, replacing oldRecord: PurchaseRecord, credit: CreditAccount?, newBalance: Int?) async throws -> Bool {
+    func applyNotification(
+        _ record: PurchaseRecord, replacing oldRecord: PurchaseRecord, credit: CreditAccount?, newBalance: Int?
+    ) async throws -> Bool {
         notificationCalls.append(record)
         records[record.transactionId] = record
         return true

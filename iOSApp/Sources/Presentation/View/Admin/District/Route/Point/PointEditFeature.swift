@@ -18,9 +18,9 @@ struct PointEditFeature {
         case rest
         case none
     }
-    
+
     @ObservableState
-    struct State: Equatable{
+    struct State: Equatable {
         var point: Point
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
@@ -31,7 +31,8 @@ struct PointEditFeature {
 
         var performances: [Performance] {
             guard let districtState = appState?.districtState,
-                  districtState.districtId == districtId else { return [] }
+                districtState.districtId == districtId
+            else { return [] }
             return districtState.performances
         }
 
@@ -47,9 +48,9 @@ struct PointEditFeature {
             return types
         }
         @Presents var alert: AlertFeature.State?
-        
+
     }
-    
+
     @CasePathable
     enum Action: BindableAction, Equatable {
         case binding(BindingAction<State>)
@@ -61,11 +62,11 @@ struct PointEditFeature {
         case deleteTapped
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     var body: some ReducerOf<PointEditFeature> {
         BindingReducer()
         Reduce { state, action in
-            switch action{
+            switch action {
             case .binding(\.pointType):
                 state.point.apply(pointType: state.pointType)
                 return .none
@@ -75,7 +76,7 @@ struct PointEditFeature {
                 .insertAfterTapped:
                 do {
                     try state.validate()
-                } catch  {
+                } catch {
                     state.alert = AlertFeature.error(error.asAppError.message)
                 }
                 return .none
@@ -98,21 +99,21 @@ extension PointEditFeature.State {
         self._appState = appState
         self.pointType = .init(point: point)
     }
-    
+
     var selectedCheckpoint: Checkpoint? {
         guard case .checkpoint = pointType, let checkpointId = point.checkpointId else {
             return nil
         }
         return appState?.checkpoint(id: checkpointId)
     }
-    
+
     var selectedPerformance: Performance? {
         guard case .performance = pointType, let performanceId = point.performanceId else {
             return nil
         }
         return appState?.performance(id: performanceId, districtId: districtId)
     }
-    
+
     func validate() throws {
         try point.validate()
         switch pointType {
@@ -131,7 +132,7 @@ extension PointEditFeature.State {
 }
 
 extension PointEditFeature.PointType {
-    init(point: Point){
+    init(point: Point) {
         if point.checkpointId != nil {
             self = .checkpoint
         } else if point.performanceId != nil {

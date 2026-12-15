@@ -63,7 +63,7 @@ struct DistrictUsecaseTest {
         let temporaryKey = "temporary/festivals/festival-1/districts/district-1/light.jpg"
         let malformedJPEG = Data([
             0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x08, 0x08, 0x00, 0x01,
-            0x00, 0x01, 0x00, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9
+            0x00, 0x01, 0x00, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9,
         ])
         let oldImage = ImagePath(
             light: "https://cdn.example/old-light.jpg?v=7",
@@ -109,7 +109,7 @@ struct DistrictUsecaseTest {
         for path in [
             "temporary/festivals/another/districts/district-1/light.jpg",
             "temporary/festivals/festival-1/districts/district-1/dark.jpg",
-            "https://external.example/image.jpg"
+            "https://external.example/image.jpg",
         ] {
             let repository = DistrictRepositorySpy(districts: [current])
             let imageStorage = ImageStorageClientSpy()
@@ -390,7 +390,8 @@ struct DistrictUsecaseTest {
                 guard year == nowYear else { return [] }
                 return [
                     Route.mock(id: "route-1", districtId: current.id, periodId: currentYearPeriod.id, visibility: .all),
-                    Route.mock(id: "route-2", districtId: current.id, periodId: currentYearPeriod.id, visibility: .route),
+                    Route.mock(
+                        id: "route-2", districtId: current.id, periodId: currentYearPeriod.id, visibility: .route),
                 ]
             },
             putHandler: {

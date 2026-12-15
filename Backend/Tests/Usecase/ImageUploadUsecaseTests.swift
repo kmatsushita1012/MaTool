@@ -11,7 +11,7 @@ struct ImageUploadUsecaseTests {
         let requests = [
             request(type: .store, id: "store-1", variant: .banner),
             request(type: .festival, id: "festival-1", variant: .light),
-            request(type: .district, id: "district-1", variant: .dark)
+            request(type: .district, id: "district-1", variant: .dark),
         ]
 
         for request in requests {
@@ -99,7 +99,10 @@ struct ImageUploadUsecaseTests {
             (request(type: .store, id: "store-1", variant: .banner), .guest),
             (request(type: .festival, id: festival.id, variant: .banner), .headquarter(festival.id)),
             (request(type: .district, id: district.id, variant: .banner), .district(district.id)),
-            (.init(target: .init(type: .festival, id: festival.id, variant: .light), contentType: "image/png"), .headquarter(festival.id))
+            (
+                .init(target: .init(type: .festival, id: festival.id, variant: .light), contentType: "image/png"),
+                .headquarter(festival.id)
+            ),
         ]
 
         for (request, user) in cases {

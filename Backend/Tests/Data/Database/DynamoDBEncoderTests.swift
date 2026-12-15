@@ -20,13 +20,13 @@ struct DynamoDBEncoderTests {
         let encoded = try DynamoDBEncoder().encode(payload)
 
         guard case .some(.s(let title)) = encoded["display_name"],
-              case .some(.n(let count)) = encoded["count"],
-              case .some(.n(let ratio)) = encoded["ratio"],
-              case .some(.bool(let flag)) = encoded["enabled"],
-              case .some(.m(let nested)) = encoded["nested"],
-              case .some(.l(let tags)) = encoded["tags"],
-              case .some(.l(let indexes)) = encoded["indexes"],
-              case .some(.l(let empty)) = encoded["empty"]
+            case .some(.n(let count)) = encoded["count"],
+            case .some(.n(let ratio)) = encoded["ratio"],
+            case .some(.bool(let flag)) = encoded["enabled"],
+            case .some(.m(let nested)) = encoded["nested"],
+            case .some(.l(let tags)) = encoded["tags"],
+            case .some(.l(let indexes)) = encoded["indexes"],
+            case .some(.l(let empty)) = encoded["empty"]
         else {
             Issue.record("必須属性がDynamoDB型に変換されていません")
             return

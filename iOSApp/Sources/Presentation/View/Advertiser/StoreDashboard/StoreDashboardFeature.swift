@@ -84,18 +84,20 @@ struct StoreDashboardFeature {
 
             case .creditTapped:
                 guard let balance = state.balance else { return .none }
-                state.destination = .credit(StoreCreditFeature.State(
-                    store: state.store,
-                    balance: balance,
-                    storeCreditCatalog: state.$storeCreditCatalog
-                ))
+                state.destination = .credit(
+                    StoreCreditFeature.State(
+                        store: state.store,
+                        balance: balance,
+                        storeCreditCatalog: state.$storeCreditCatalog
+                    ))
                 return .none
 
             case .editTapped:
-                state.destination = .storeEdit(StoreEditFeature.State(
-                    store: state.store,
-                    festivals: state.festivals
-                ))
+                state.destination = .storeEdit(
+                    StoreEditFeature.State(
+                        store: state.store,
+                        festivals: state.festivals
+                    ))
                 return .none
 
             case .ownerPausedChanged(let isPaused):
@@ -130,7 +132,8 @@ struct StoreDashboardFeature {
 
             case .destination(.presented(.storeAdImage(.saveTapped))):
                 guard let imageEditor = state.destination?.storeAdImage,
-                      !imageEditor.isSaving else {
+                    !imageEditor.isSaving
+                else {
                     return .none
                 }
                 let originalImage = ImagePath(

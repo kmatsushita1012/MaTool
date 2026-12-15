@@ -81,7 +81,9 @@ struct LocationTrackingFeatureTests {
         let state = makeState(isTracking: false)
         let store = TestStore(initialState: state) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let interval = Interval(label: "2分", value: 120)
 
         await store.send(.binding(.set(\.selectedInterval, interval))) {
@@ -116,18 +118,26 @@ struct LocationTrackingFeatureTests {
     func permissionRefreshUpdatesFlags() async {
         let store = TestStore(initialState: makeState()) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.locationPermissionStateRefreshed(.init(
-            authorizationStatus: .authorizedWhenInUse,
-            hasRequestedAlwaysLocationPermission: false
-        ))) {
+        await store.send(
+            .locationPermissionStateRefreshed(
+                .init(
+                    authorizationStatus: .authorizedWhenInUse,
+                    hasRequestedAlwaysLocationPermission: false
+                ))
+        ) {
             $0.showsUserLocation = true
         }
-        await store.send(.locationPermissionStateRefreshed(.init(
-            authorizationStatus: .authorizedAlways,
-            hasRequestedAlwaysLocationPermission: true
-        ))) {
+        await store.send(
+            .locationPermissionStateRefreshed(
+                .init(
+                    authorizationStatus: .authorizedAlways,
+                    hasRequestedAlwaysLocationPermission: true
+                ))
+        ) {
             $0.isAlwaysLocationAuthorized = true
         }
         await store.finish()
@@ -138,18 +148,25 @@ struct LocationTrackingFeatureTests {
     func receivedPermissionPromptsUser() async {
         let store = TestStore(initialState: makeState()) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.locationPermissionButtonStateReceived(.init(
-            authorizationStatus: .notDetermined,
-            hasRequestedAlwaysLocationPermission: false
-        )))
+        await store.send(
+            .locationPermissionButtonStateReceived(
+                .init(
+                    authorizationStatus: .notDetermined,
+                    hasRequestedAlwaysLocationPermission: false
+                )))
         #expect(store.state.locationPermissionSheetMode == .requestWhenInUseAndAlways)
         #expect(store.state.isLocationPermissionSheetPresented)
-        await store.send(.locationPermissionButtonStateReceived(.init(
-            authorizationStatus: .authorizedAlways,
-            hasRequestedAlwaysLocationPermission: true
-        ))) {
+        await store.send(
+            .locationPermissionButtonStateReceived(
+                .init(
+                    authorizationStatus: .authorizedAlways,
+                    hasRequestedAlwaysLocationPermission: true
+                ))
+        ) {
             $0.showsUserLocation = true
             $0.isAlwaysLocationAuthorized = true
             $0.locationPermissionSheetMode = nil
@@ -163,12 +180,18 @@ struct LocationTrackingFeatureTests {
     func acceptedStartRetainsTracking() async {
         let store = TestStore(initialState: makeState(isTracking: true)) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.trackingStartResultReceived(.started(.init(
-            authorizationStatus: .authorizedAlways,
-            hasRequestedAlwaysLocationPermission: true
-        )))) {
+        await store.send(
+            .trackingStartResultReceived(
+                .started(
+                    .init(
+                        authorizationStatus: .authorizedAlways,
+                        hasRequestedAlwaysLocationPermission: true
+                    )))
+        ) {
             $0.showsUserLocation = true
             $0.isAlwaysLocationAuthorized = true
         }
@@ -181,12 +204,18 @@ struct LocationTrackingFeatureTests {
     func deniedStartStopsTrackingAndPrompts() async {
         let store = TestStore(initialState: makeState(isTracking: true)) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.trackingStartResultReceived(.permissionRequired(.init(
-            authorizationStatus: .authorizedWhenInUse,
-            hasRequestedAlwaysLocationPermission: false
-        )))) {
+        await store.send(
+            .trackingStartResultReceived(
+                .permissionRequired(
+                    .init(
+                        authorizationStatus: .authorizedWhenInUse,
+                        hasRequestedAlwaysLocationPermission: false
+                    )))
+        ) {
             $0.isTracking = false
             $0.showsUserLocation = true
             $0.locationPermissionSheetMode = .requestAlways
@@ -200,12 +229,17 @@ struct LocationTrackingFeatureTests {
     func deniedStartWhileStoppedDoesNotPrompt() async {
         let store = TestStore(initialState: makeState(isTracking: false)) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
-        await store.send(.trackingStartResultReceived(.permissionRequired(.init(
-            authorizationStatus: .denied,
-            hasRequestedAlwaysLocationPermission: false
-        ))))
+        await store.send(
+            .trackingStartResultReceived(
+                .permissionRequired(
+                    .init(
+                        authorizationStatus: .denied,
+                        hasRequestedAlwaysLocationPermission: false
+                    ))))
         #expect(store.state.isLocationPermissionSheetPresented)
         await store.finish()
     }
@@ -215,7 +249,9 @@ struct LocationTrackingFeatureTests {
     func disabledLocationServiceStopsTracking() async {
         let store = TestStore(initialState: makeState(isTracking: true)) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.trackingStartResultReceived(.locationServicesDisabled)) {
             $0.isTracking = false
@@ -230,7 +266,9 @@ struct LocationTrackingFeatureTests {
         initial.isLocationPermissionSheetPresented = true
         let store = TestStore(initialState: initial) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.locationPermissionProceedTapped) {
             $0.shouldRequestLocationPermission = true
@@ -244,7 +282,9 @@ struct LocationTrackingFeatureTests {
     func historyUpdateReplacesPreviousHistory() async {
         let store = TestStore(initialState: makeState()) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let location = FloatLocation(
             id: "loc", districtId: "district",
             coordinate: Coordinate(latitude: 35, longitude: 139)
@@ -266,7 +306,9 @@ struct LocationTrackingFeatureTests {
         initial.shouldRequestLocationPermission = true
         let store = TestStore(initialState: initial) {
             LocationTrackingFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.locationPermissionSheetDismissed) {
@@ -288,10 +330,13 @@ struct LocationTrackingFeatureTests {
             $0.locationUsecase = usecase
         }
         await store.send(.locationPermissionButtonTapped)
-        await store.receive(.locationPermissionButtonStateReceived(.init(
-            authorizationStatus: .denied,
-            hasRequestedAlwaysLocationPermission: true
-        ))) {
+        await store.receive(
+            .locationPermissionButtonStateReceived(
+                .init(
+                    authorizationStatus: .denied,
+                    hasRequestedAlwaysLocationPermission: true
+                ))
+        ) {
             $0.showsUserLocation = false
             $0.isAlwaysLocationAuthorized = false
             $0.locationPermissionSheetMode = .settings
@@ -409,9 +454,10 @@ struct LocationTrackingFeatureTests {
     @Test("位置更新通知はSaveLocationUseCaseへ渡して成功履歴を記録する")
     @MainActor
     func locationUpdatesAreSavedAndRecorded() async {
-        let usecase = TrackingLocationUsecaseSpy(permission: .init(
-            authorizationStatus: .authorizedAlways, hasRequestedAlwaysLocationPermission: true
-        ))
+        let usecase = TrackingLocationUsecaseSpy(
+            permission: .init(
+                authorizationStatus: .authorizedAlways, hasRequestedAlwaysLocationPermission: true
+            ))
         let save = TrackingSaveLocationSpy()
         let store = TestStore(initialState: makeState()) {
             LocationTrackingFeature()
@@ -434,9 +480,10 @@ struct LocationTrackingFeatureTests {
     @MainActor
     func failedLocationUpdateRecordsActualError() async {
         let error = AppError.be(.network("offline"))
-        let usecase = TrackingLocationUsecaseSpy(permission: .init(
-            authorizationStatus: .authorizedAlways, hasRequestedAlwaysLocationPermission: true
-        ))
+        let usecase = TrackingLocationUsecaseSpy(
+            permission: .init(
+                authorizationStatus: .authorizedAlways, hasRequestedAlwaysLocationPermission: true
+            ))
         let save = TrackingSaveLocationSpy(error: error)
         let store = TestStore(initialState: makeState()) {
             LocationTrackingFeature()
@@ -464,8 +511,9 @@ struct LocationTrackingFeatureTests {
             coordinate: Coordinate(latitude: 35, longitude: 139)
         )
         let usecase = TrackingLocationUsecaseSpy(
-            permission: .init(authorizationStatus: .authorizedAlways,
-                              hasRequestedAlwaysLocationPermission: true),
+            permission: .init(
+                authorizationStatus: .authorizedAlways,
+                hasRequestedAlwaysLocationPermission: true),
             history: [.update(location)]
         )
         let store = TestStore(initialState: makeState()) {
@@ -610,7 +658,6 @@ struct LocationTrackingFeatureTests {
     }
 
 }
-
 
 actor TrackingLocationUsecaseSpy: LocationUsecaseProtocol {
     let permission: LocationPermissionState

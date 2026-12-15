@@ -10,17 +10,17 @@ import ComposableArchitecture
 
 struct HeadquarterDistrictDetailView: View {
     @SwiftUI.Bindable var store: StoreOf<HeadquarterDistrictDetailFeature>
-    
+
     var body: some View {
         List {
             Section {
                 LabeledContent("順序") {
-                    TextField("（1始まりの整数）" ,value: $store.displayedOrder, format: .number)
+                    TextField("（1始まりの整数）", value: $store.displayedOrder, format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                 }
                 LabeledContent("ブロック") {
-                    TextField("（任意）" , text: $store.district.group.nonOptional)
+                    TextField("（任意）", text: $store.district.group.nonOptional)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                 }
@@ -34,7 +34,8 @@ struct HeadquarterDistrictDetailView: View {
                 ForEach(store.routes) { pair in
                     let statusText: String? = {
                         guard let route = pair.route,
-                              store.routeDrafts[route.id] != nil else { return nil }
+                            store.routeDrafts[route.id] != nil
+                        else { return nil }
                         return "修正済"
                     }()
                     RouteSlotView(
@@ -93,14 +94,14 @@ struct HeadquarterDistrictDetailView: View {
                 }
             } else {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("編集"){
+                    Button("編集") {
                         store.send(.editTapped)
                     }
                 }
             }
-            
+
         }
-        .sheet(item: $store.url){ url in
+        .sheet(item: $store.url) { url in
             ShareSheet(item: url)
         }
         .fullScreenCover(

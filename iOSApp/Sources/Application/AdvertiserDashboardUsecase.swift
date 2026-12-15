@@ -31,10 +31,11 @@ struct AdvertiserDashboardUsecase: AdvertiserDashboardUsecaseProtocol {
                 for: stores,
                 storeKitClient: storeKitClient,
                 creditDataFetcher: creditDataFetcher,
-                legacyProductIDs: Set([
-                    values.storeCreditProductId500,
-                    values.storeCreditProductId1000
-                ].compactMap { $0 })
+                legacyProductIDs: Set(
+                    [
+                        values.storeCreditProductId500,
+                        values.storeCreditProductId1000,
+                    ].compactMap { $0 })
             )
         }
 

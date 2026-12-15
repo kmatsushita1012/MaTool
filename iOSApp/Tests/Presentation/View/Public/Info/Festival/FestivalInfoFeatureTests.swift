@@ -11,7 +11,9 @@ struct FestivalInfoFeatureTests {
         let fixture = FestivalInfoFixture()
         let store = TestStore(initialState: fixture.makeState()) {
             FestivalInfoFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.colorThemeResolved(.dark)) { $0.colorTheme = .dark }
         await store.send(.colorThemeResolved(.light))
         await store.send(.colorThemeSelected(.light)) { $0.colorTheme = .light }
@@ -76,19 +78,20 @@ struct FestivalInfoFeatureTests {
         let districts = [
             District(id: "b2", name: "あ", festivalId: festival.id, group: "B"),
             District(id: "a2", name: "い", festivalId: festival.id, group: "A"),
-            District(id: "a1", name: "あ", festivalId: festival.id, group: "A")
+            District(id: "a1", name: "あ", festivalId: festival.id, group: "A"),
         ]
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: districts,
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: districts,
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+            ))
         let state = FestivalInfoFeature.State(festival, appState: appState)
 
         #expect(state.districts.map(\.id) == ["a1", "a2", "b2"])
@@ -137,20 +140,21 @@ struct FestivalInfoFeatureTests {
     func tiesInDistrictNamesSortByID() {
         let fixture = FestivalInfoFixture()
         let festival = fixture.festival
-        let state = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [
-                    District(id: "z", name: "同名", festivalId: festival.id, group: "A"),
-                    District(id: "a", name: "同名", festivalId: festival.id, group: "A")
-                ],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            )
-        ))
+        let state = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [
+                        District(id: "z", name: "同名", festivalId: festival.id, group: "A"),
+                        District(id: "a", name: "同名", festivalId: festival.id, group: "A"),
+                    ],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                )
+            ))
         let subject = FestivalInfoFeature.State(festival, appState: state)
         #expect(subject.districts.map(\.id) == ["a", "z"])
     }
@@ -170,17 +174,18 @@ private struct FestivalInfoFixture {
             base: Coordinate(latitude: 35, longitude: 139)
         )
         district = District(id: "district", name: "District", festivalId: festival.id)
-        appState = Shared(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [district],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-        ))
+        appState = Shared(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [district],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+            ))
     }
 
     func makeState() -> FestivalInfoFeature.State {

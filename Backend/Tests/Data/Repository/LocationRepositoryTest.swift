@@ -104,7 +104,7 @@ struct LocationRepositoryTest {
             conditions = query
             return try encodeForDataStore([
                 LRecord(first, festivalId: "festival-1"),
-                LRecord(second, festivalId: "festival-1")
+                LRecord(second, festivalId: "festival-1"),
             ])
         })
         let repository = make(dataStore: store)

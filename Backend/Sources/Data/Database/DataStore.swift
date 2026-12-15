@@ -63,7 +63,9 @@ extension DataStore {
         consistentRead: Bool,
         as type: T.Type
     ) async throws -> [T] {
-        try await query(indexName: indexName, keyConditions: keyConditions, filterConditions: filterConditions, limit: limit, ascending: ascending, as: type)
+        try await query(
+            indexName: indexName, keyConditions: keyConditions, filterConditions: filterConditions, limit: limit,
+            ascending: ascending, as: type)
     }
 
 }
@@ -101,15 +103,15 @@ extension DataStore {
             as: type
         )
     }
-    
+
     func get<T: RecordProtocol, K: Codable>(key: K, keyName: String, as type: T.Type) async throws -> T? {
         try await get(keys: [keyName: key], as: type)
     }
-    
+
     func delete<K: Codable>(key: K, keyName: String) async throws {
         try await delete(keys: [keyName: key])
     }
-    
+
     func scan<T: RecordProtocol>(_ type: T.Type) async throws -> [T] {
         try await scan(type, ignoreDecodeError: false)
     }
@@ -117,7 +119,7 @@ extension DataStore {
 
 extension DataStore {
     func get<T: RecordProtocol>(pk: String, sk: String, as type: T.Type) async throws -> T? {
-        let keys = [ "pk": pk, "sk": sk ]
+        let keys = ["pk": pk, "sk": sk]
         return try await get(keys: keys, as: type)
     }
 
@@ -125,12 +127,12 @@ extension DataStore {
         let keys = ["pk": pk, "sk": sk]
         return try await get(keys: keys, consistentRead: consistentRead, as: type)
     }
-    
+
     func delete(pk: String, sk: String) async throws {
-        let keys = [ "pk": pk, "sk": sk ]
+        let keys = ["pk": pk, "sk": sk]
         try await delete(keys: keys)
     }
-    
+
     func query<T: RecordProtocol>(
         indexName: String? = nil,
         queryConditions: [QueryCondition],

@@ -8,13 +8,13 @@ import Dependencies
 import Foundation
 
 extension DependencyValues {
-  var values: ConstantValues {
-    get { self[ConstantValues.self] }
-    set { self[ConstantValues.self] = newValue }
-  }
+    var values: ConstantValues {
+        get { self[ConstantValues.self] }
+        set { self[ConstantValues.self] = newValue }
+    }
 }
 
-struct ConstantValues:Sendable {
+struct ConstantValues: Sendable {
     let apiBaseUrl: String
     let appStatusUrl: String
     let defaultFestivalKey: String
@@ -132,7 +132,8 @@ extension ConstantValues: DependencyKey {
         }()
 
         guard let url = Bundle.main.url(forResource: configName, withExtension: "xcconfig"),
-              let content = try? String(contentsOf: url, encoding: .utf8) else {
+            let content = try? String(contentsOf: url, encoding: .utf8)
+        else {
             return nil
         }
 
@@ -140,7 +141,8 @@ extension ConstantValues: DependencyKey {
         let lines = content.components(separatedBy: .newlines)
         guard
             let line = lines.first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(prefix) }),
-            let rawValue = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(in: .whitespacesAndNewlines),
+            let rawValue = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(
+                in: .whitespacesAndNewlines),
             !rawValue.isEmpty
         else {
             return nil
@@ -159,7 +161,8 @@ extension ConstantValues: DependencyKey {
         userGuideUrl: value(fromXCConfig: userGuideUrlKey),
         contactURL: value(fromXCConfig: contactUrlKey),
         isLiquidGlassEnabled: {
-            let uiDesignRequiresCompatibility = Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool ?? false
+            let uiDesignRequiresCompatibility =
+                Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool ?? false
             if #available(iOS 26.0, *), !uiDesignRequiresCompatibility {
                 return true
             } else {

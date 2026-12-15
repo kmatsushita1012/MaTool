@@ -23,7 +23,9 @@ struct FetchLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { FetchLocationUseCase() }
+        } operation: {
+            FetchLocationUseCase()
+        }
 
         let result = try await useCase(festivalId: "festival", appState: state)
 
@@ -44,7 +46,9 @@ struct FetchLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { FetchLocationUseCase() }
+        } operation: {
+            FetchLocationUseCase()
+        }
 
         #expect(try await useCase(festivalId: "unrelated", appState: state) == [location])
         #expect(state.wrappedValue == original)
@@ -62,7 +66,9 @@ struct FetchLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { FetchLocationUseCase() }
+        } operation: {
+            FetchLocationUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(festivalId: "festival", appState: state)
@@ -81,7 +87,9 @@ struct FetchLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { FetchLocationUseCase() }
+        } operation: {
+            FetchLocationUseCase()
+        }
 
         #expect(try await useCase(festivalId: "festival", appState: state) == [location])
         #expect(state.wrappedValue == nil)

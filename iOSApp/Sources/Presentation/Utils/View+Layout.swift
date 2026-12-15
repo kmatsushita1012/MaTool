@@ -31,10 +31,11 @@ extension View {
         if relative {
             return AnyView(self.modifier(RelativeFrame(width: width, height: height)))
         } else {
-            return AnyView(self.frame(
-                width: width,
-                height: height
-            ))
+            return AnyView(
+                self.frame(
+                    width: width,
+                    height: height
+                ))
         }
     }
 }

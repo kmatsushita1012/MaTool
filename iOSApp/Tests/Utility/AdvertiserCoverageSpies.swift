@@ -111,7 +111,8 @@ actor AdvertiserAuthProviderSpy {
             signOut: { await self.recordSignOut() },
             changePassword: { _, _ in throw SpyInvocationError.unexpected("AuthProvider.changePassword") },
             resetPassword: { _ in throw SpyInvocationError.unexpected("AuthProvider.resetPassword") },
-            confirmResetPassword: { _, _, _ in throw SpyInvocationError.unexpected("AuthProvider.confirmResetPassword") },
+            confirmResetPassword: { _, _, _ in throw SpyInvocationError.unexpected("AuthProvider.confirmResetPassword")
+            },
             updateEmail: { _ in throw SpyInvocationError.unexpected("AuthProvider.updateEmail") },
             confirmUpdateEmail: { _ in throw SpyInvocationError.unexpected("AuthProvider.confirmUpdateEmail") }
         )
@@ -134,7 +135,9 @@ actor AdvertiserAuthProviderSpy {
 actor StoreDataFetcherSpy: StoreDataFetcherProtocol {
     enum Call: Equatable, Sendable {
         case fetchOwnedStores
-        case create(festivalId: Festival.ID, name: String, address: String?, coordinate: Coordinate?, businessHours: String, description: String?)
+        case create(
+            festivalId: Festival.ID, name: String, address: String?, coordinate: Coordinate?, businessHours: String,
+            description: String?)
         case update(Store.ID)
     }
 
@@ -158,14 +161,15 @@ actor StoreDataFetcherSpy: StoreDataFetcherProtocol {
     }
 
     func create(festivalId: Festival.ID, request: StoreCreateRequest) async throws -> Store {
-        recorded.append(.create(
-            festivalId: festivalId,
-            name: request.name,
-            address: request.address,
-            coordinate: request.coordinate,
-            businessHours: request.businessHours,
-            description: request.description
-        ))
+        recorded.append(
+            .create(
+                festivalId: festivalId,
+                name: request.name,
+                address: request.address,
+                coordinate: request.coordinate,
+                businessHours: request.businessHours,
+                description: request.description
+            ))
         if let failure { throw failure }
         return response
     }
@@ -265,7 +269,8 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
             outcome = purchaseOutcome
         }
         if case .purchased(let transaction) = outcome,
-           !transactions.contains(where: { $0.transactionId == transaction.transactionId }) {
+            !transactions.contains(where: { $0.transactionId == transaction.transactionId })
+        {
             transactions.append(transaction)
         }
         return outcome

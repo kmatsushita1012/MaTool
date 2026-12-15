@@ -6,7 +6,7 @@
 //
 
 @propertyWrapper
-public struct NullEncodable<T: Codable>: Codable{
+public struct NullEncodable<T: Codable>: Codable {
 
     public var wrappedValue: T?
 
@@ -21,7 +21,7 @@ public struct NullEncodable<T: Codable>: Codable{
         case .none: try container.encodeNil()
         }
     }
-    
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         self.wrappedValue = try? container.decode(T.self)

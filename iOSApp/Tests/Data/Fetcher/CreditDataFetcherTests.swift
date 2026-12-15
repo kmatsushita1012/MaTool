@@ -40,7 +40,10 @@ struct CreditDataFetcherTests {
 
     @Test("購入履歴は店舗単位で認証付き取得を行う")
     func fetchHistoryUsesStorePath() async throws {
-        let history = [PurchaseHistoryItem(transactionId: "tx", productId: "credit-500", creditedAmount: 500, purchasedAt: .distantPast)]
+        let history = [
+            PurchaseHistoryItem(
+                transactionId: "tx", productId: "credit-500", creditedAmount: 500, purchasedAt: .distantPast)
+        ]
         let client = try RecordingHTTPClientSpy(response: history)
         let result = try await withDependencies {
             $0[HTTPClientKey.self] = client

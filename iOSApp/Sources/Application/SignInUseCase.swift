@@ -36,7 +36,8 @@ struct SignInUseCase: SignInUseCaseProtocol {
             signInUseCaseLogger.info("preSignOut: completed")
         } catch {
             // A stale-session cleanup failure has historically not blocked a new sign-in.
-            signInUseCaseLogger.error("preSignOut: ignored failure (\(String(reflecting: type(of: error)), privacy: .public))")
+            signInUseCaseLogger.error(
+                "preSignOut: ignored failure (\(String(reflecting: type(of: error)), privacy: .public))")
         }
         signInUseCaseLogger.info("authProvider.signIn: started")
         let signInResponse = try await authProvider.signIn(username, password)
@@ -52,7 +53,9 @@ struct SignInUseCase: SignInUseCaseProtocol {
                 userRole = try await authProvider.getUserRole()
                 signInUseCaseLogger.info("authProvider.getUserRole: completed")
             } catch {
-                signInUseCaseLogger.error("authProvider.getUserRole: failed; signing out (\(String(reflecting: type(of: error)), privacy: .public))")
+                signInUseCaseLogger.error(
+                    "authProvider.getUserRole: failed; signing out (\(String(reflecting: type(of: error)), privacy: .public))"
+                )
                 try? await authProvider.signOut()
                 throw error
             }

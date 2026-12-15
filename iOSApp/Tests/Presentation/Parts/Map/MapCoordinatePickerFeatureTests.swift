@@ -37,11 +37,13 @@ struct MapCoordinatePickerFeatureTests {
     @Test("地図タップは選択中の地点を新しい座標に置き換える")
     @MainActor
     func mapTapUpdatesSelectedCoordinate() async {
-        let store = TestStore(initialState: MapCoordinatePickerFeature.State(
-            coordinate: first,
-            regionOrigin: first,
-            title: "位置を選択"
-        )) {
+        let store = TestStore(
+            initialState: MapCoordinatePickerFeature.State(
+                coordinate: first,
+                regionOrigin: first,
+                title: "位置を選択"
+            )
+        ) {
             MapCoordinatePickerFeature()
         }
 
@@ -71,11 +73,13 @@ struct MapCoordinatePickerFeatureTests {
     @Test("完了ボタンは選択済みの座標を親画面用に保持する")
     @MainActor
     func doneDoesNotChangeSelectedCoordinate() async {
-        let store = TestStore(initialState: MapCoordinatePickerFeature.State(
-            coordinate: first,
-            regionOrigin: first,
-            title: "位置を選択"
-        )) {
+        let store = TestStore(
+            initialState: MapCoordinatePickerFeature.State(
+                coordinate: first,
+                regionOrigin: first,
+                title: "位置を選択"
+            )
+        ) {
             MapCoordinatePickerFeature()
         }
 

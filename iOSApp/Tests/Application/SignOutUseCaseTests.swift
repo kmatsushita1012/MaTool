@@ -36,10 +36,12 @@ struct SignOutUseCaseTests {
         let rebuiltState = try #require(appState.wrappedValue)
         #expect(launchState == .district(.guest, fixture.route.id))
         #expect(initializeSpy.callCount == 0)
-        #expect(Set(await dataFetcher.requests) == Set([
-            "festivalFromDistrict:\(fixture.district.id)",
-            "district:\(fixture.district.id):period:nil"
-        ]))
+        #expect(
+            Set(await dataFetcher.requests)
+                == Set([
+                    "festivalFromDistrict:\(fixture.district.id)",
+                    "district:\(fixture.district.id):period:nil",
+                ]))
         #expect(await sessionCoordinator.sessionStarts == 1)
         #expect(rebuiltState.sessionId != fixture.oldAppState.sessionId)
         #expect(rebuiltState.districtLoadRequestId != fixture.oldAppState.districtLoadRequestId)
@@ -83,10 +85,12 @@ struct SignOutUseCaseTests {
         #expect(isError(launchState))
         #expect(initializeSpy.callCount == 0)
         #expect(appState.wrappedValue == nil)
-        #expect(Set(await dataFetcher.requests) == Set([
-            "festivalFromDistrict:\(fixture.district.id)",
-            "district:\(fixture.district.id):period:nil"
-        ]))
+        #expect(
+            Set(await dataFetcher.requests)
+                == Set([
+                    "festivalFromDistrict:\(fixture.district.id)",
+                    "district:\(fixture.district.id):period:nil",
+                ]))
     }
 
     @Test("認証ログアウト失敗時はAppStateを変更せずBEを呼ばない")
@@ -103,9 +107,9 @@ struct SignOutUseCaseTests {
         authProvider.signOut = { throw SignOutFixtureError.failed }
         await #expect(throws: SignOutFixtureError.failed) {
             try await withDependencies {
-            $0.installTestSpies()
-            $0.authProvider = authProvider
-            $0[SceneDataFetcherKey.self] = dataFetcher
+                $0.installTestSpies()
+                $0.authProvider = authProvider
+                $0[SceneDataFetcherKey.self] = dataFetcher
             } operation: {
                 try await SignOutUseCase()(appState: appState)
             }
@@ -115,7 +119,6 @@ struct SignOutUseCaseTests {
         #expect(initializeSpy.callCount == 0)
         #expect(await dataFetcher.requests.isEmpty)
     }
-
 
     @Test("祭典未選択時のログアウトはOnboardingに戻りAppStateを削除する")
     func noFestivalSelectionReturnsOnboarding() async throws {

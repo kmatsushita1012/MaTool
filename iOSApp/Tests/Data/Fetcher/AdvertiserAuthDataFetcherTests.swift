@@ -9,7 +9,9 @@ struct AdvertiserAuthDataFetcherTests {
     func signUpEncodesCredentials() async throws {
         let client = RecordingHTTPClientSpy(responseJSON: "{}")
 
-        try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+        try await withDependencies {
+            $0[HTTPClientKey.self] = client
+        } operation: {
             try await AdvertiserAuthDataFetcher().signUp(email: "seller@example.com", password: "secret")
         }
 
@@ -26,7 +28,9 @@ struct AdvertiserAuthDataFetcherTests {
     func confirmationEncodesCode() async throws {
         let client = RecordingHTTPClientSpy(responseJSON: "{}")
 
-        try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+        try await withDependencies {
+            $0[HTTPClientKey.self] = client
+        } operation: {
             try await AdvertiserAuthDataFetcher().confirmSignUp(email: "seller@example.com", code: "123456")
         }
 
@@ -43,7 +47,9 @@ struct AdvertiserAuthDataFetcherTests {
     func propagatesHTTPFailure() async {
         let client = RecordingHTTPClientSpy(responseJSON: "{}", shouldFail: true)
         await #expect(throws: RecordingHTTPClientSpy.Failure.requested) {
-            try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+            try await withDependencies {
+                $0[HTTPClientKey.self] = client
+            } operation: {
                 try await AdvertiserAuthDataFetcher().signUp(email: "seller@example.com", password: "secret")
             }
         }

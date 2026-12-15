@@ -37,9 +37,13 @@ protocol SponsorshipUsecaseProtocol: Sendable {
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship]
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem]
-    func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome
-    func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseOutcome
-    func resolveUnlinkedPurchaseDraft(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole) async throws -> SponsorshipPurchaseDraftResolutionOutcome
+    func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole)
+        async throws -> SponsorshipPurchaseOutcome
+    func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws
+        -> SponsorshipPurchaseOutcome
+    func resolveUnlinkedPurchaseDraft(
+        festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole
+    ) async throws -> SponsorshipPurchaseDraftResolutionOutcome
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft]
 }
@@ -127,7 +131,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
         if let existingDraft {
             if let transactionId = existingDraft.transactionId {
-                guard let transaction = unfinishedTransactions.first(where: { $0.transactionId == transactionId }) else {
+                guard let transaction = unfinishedTransactions.first(where: { $0.transactionId == transactionId })
+                else {
                     return .recoveryRequired(transactionId: transactionId)
                 }
                 return purchaseOutcome(for: try await recover(transaction, draft: existingDraft, userRole: userRole))
@@ -186,7 +191,9 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             }
         } catch {
             // Preserve the draft when StoreKit has produced an unfinished transaction.
-            if await storeKitClient.unfinishedTransactions().contains(where: { $0.appAccountToken == token && $0.productId == storeProductID }) {
+            if await storeKitClient.unfinishedTransactions().contains(where: {
+                $0.appAccountToken == token && $0.productId == storeProductID
+            }) {
                 throw error
             }
             try? await removeDraft(draft)
@@ -221,13 +228,16 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         guard !normalizedName.isEmpty else {
             throw AppError.validation(.badRequest("協賛名を入力してください。"))
         }
-        guard let transaction = await storeKitClient.allTransactions().first(where: {
-            $0.transactionId == transactionId
-        }) else {
+        guard
+            let transaction = await storeKitClient.allTransactions().first(where: {
+                $0.transactionId == transactionId
+            })
+        else {
             return .recoveryRequired(transactionId: transactionId)
         }
         guard let productId = SponsorshipProductID(rawValue: transaction.productId),
-              let token = transaction.appAccountToken else {
+            let token = transaction.appAccountToken
+        else {
             return .ignored
         }
 
@@ -240,10 +250,11 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             return .recoveryRequired(transactionId: transactionId)
         case .unique(let draft):
             guard draft.festivalId == festivalId,
-                  draft.productId == productId,
-                  draft.name == normalizedName,
-                  draft.ownerId == ownerId,
-                  draft.appAccountToken == token else {
+                draft.productId == productId,
+                draft.name == normalizedName,
+                draft.ownerId == ownerId,
+                draft.appAccountToken == token
+            else {
                 return .recoveryRequired(transactionId: transactionId)
             }
             return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole))
@@ -257,7 +268,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         }
         let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
         if lookup.isClaimed || lookup.festivalId != nil {
-            return purchaseOutcome(for: try await recover(transaction, draft: nil, userRole: userRole, knownLookup: lookup))
+            return purchaseOutcome(
+                for: try await recover(transaction, draft: nil, userRole: userRole, knownLookup: lookup))
         }
 
         let pendingDraft: SponsorshipPurchaseDraft?
@@ -277,7 +289,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
         let draft: SponsorshipPurchaseDraft
         if let pendingDraft,
-           let index = drafts.firstIndex(of: pendingDraft) {
+            let index = drafts.firstIndex(of: pendingDraft)
+        {
             var linkedDraft = pendingDraft
             linkedDraft.transactionId = transactionId
             drafts[index] = linkedDraft
@@ -294,7 +307,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             drafts.append(draft)
         }
         try savePurchaseDrafts(drafts)
-        return purchaseOutcome(for: try await recover(transaction, draft: draft, userRole: userRole, knownLookup: lookup))
+        return purchaseOutcome(
+            for: try await recover(transaction, draft: draft, userRole: userRole, knownLookup: lookup))
     }
 
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
@@ -314,10 +328,11 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             } catch let error as AppError {
                 results.append(.failed(transactionId: transaction.transactionId, error: error))
             } catch {
-                results.append(.failed(
-                    transactionId: transaction.transactionId,
-                    error: .system(.unexpected("購入の確認に失敗しました。"))
-                ))
+                results.append(
+                    .failed(
+                        transactionId: transaction.transactionId,
+                        error: .system(.unexpected("購入の確認に失敗しました。"))
+                    ))
             }
         }
         return .restored(results)
@@ -481,12 +496,13 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             }
             for transaction in candidates {
                 let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
-                annualContracts.append(SponsorshipAnnualContractSnapshot(
-                    productID: transaction.productId,
-                    festivalId: lookup.festivalId,
-                    expirationDate: transaction.expirationDate,
-                    revocationDate: transaction.revocationDate
-                ))
+                annualContracts.append(
+                    SponsorshipAnnualContractSnapshot(
+                        productID: transaction.productId,
+                        festivalId: lookup.festivalId,
+                        expirationDate: transaction.expirationDate,
+                        revocationDate: transaction.revocationDate
+                    ))
             }
         }
 
@@ -568,7 +584,8 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
             return drafts.first(where: { $0.productId == productID && $0.ownerId == nil })?.appAccountToken ?? UUID()
         }
         if case .advertiser(let advertiserId) = userRole,
-           let token = UUID(uuidString: advertiserId) {
+            let token = UUID(uuidString: advertiserId)
+        {
             return token
         }
         return UUID()

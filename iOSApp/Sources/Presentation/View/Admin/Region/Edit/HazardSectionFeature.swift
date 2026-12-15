@@ -11,13 +11,13 @@ import MapKit
 
 @Reducer
 struct HazardSectionFeature {
-    
+
     enum Mode: Equatable {
         case add
         case insertBefore(Int)
         case insertAfter(Int)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         var mode: Mode = .add
@@ -25,13 +25,13 @@ struct HazardSectionFeature {
         var selectedPin: Coordinate?
         var mapRegion: MKCoordinateRegion?
         @Presents var alert: AlertFeature.State?
-        
+
         init(_ item: HazardSection, mapRegion: MKCoordinateRegion) {
             self.manager = .init(item)
             self.mapRegion = mapRegion
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -48,7 +48,7 @@ struct HazardSectionFeature {
         case menuClosed
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     var body: some ReducerOf<Self> {
         BindingReducer()
         Reduce { state, action in
@@ -100,7 +100,7 @@ struct HazardSectionFeature {
                 state.mode = .insertAfter(index)
                 return .none
             case .removeTapped(let coordinate):
-                state.manager.apply{
+                state.manager.apply {
                     $0.coordinates.removeAll(of: coordinate)
                 }
                 state.mode = .add
@@ -121,12 +121,11 @@ struct HazardSectionFeature {
 
 extension HazardSectionFeature.State {
     init(mapRegion: MKCoordinateRegion, festivalId: Festival.ID) {
-        let item = HazardSection(id: UUID().uuidString
-                                 , title: "", festivalId: festivalId, coordinates: [])
+        let item = HazardSection(id: UUID().uuidString, title: "", festivalId: festivalId, coordinates: [])
         self.manager = .init(item)
         self.mapRegion = mapRegion
     }
-    
+
     var item: HazardSection {
         get {
             manager.value
@@ -135,7 +134,7 @@ extension HazardSectionFeature.State {
             manager.apply { $0 = newValue }
         }
     }
-    
+
     var isValid: Bool {
         item.coordinates.count > 1 && !item.title.isEmpty
     }

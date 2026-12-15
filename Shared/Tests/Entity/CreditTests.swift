@@ -160,7 +160,7 @@ struct CreditTests {
             "plan",
             "purchasedAt",
             "environment",
-            "refundStatus"
+            "refundStatus",
         ] {
             var malformedObject = object
             malformedObject.removeValue(forKey: key)

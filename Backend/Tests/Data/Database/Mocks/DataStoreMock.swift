@@ -7,9 +7,15 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
         getHandler: (([String: Codable], Any.Type) async throws -> Data?)? = nil,
         deleteHandler: (([String: Codable]) async throws -> Void)? = nil,
         scanHandler: ((Bool, Any.Type) async throws -> Data)? = nil,
-        queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)? = nil,
-        consistentQueryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)? = nil,
-        updateItemHandler: (([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool) async throws -> [String: DynamoDBAttribute]?)? = nil,
+        queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)? =
+            nil,
+        consistentQueryHandler: (
+            (String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data
+        )? = nil,
+        updateItemHandler: (
+            ([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool)
+                async throws -> [String: DynamoDBAttribute]?
+        )? = nil,
         transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)? = nil
     ) {
         self.putHandler = putHandler
@@ -64,11 +70,17 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
     }
 
     nonisolated(unsafe) private(set) var queryCallCount = 0
-    private let queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)?
-    private let consistentQueryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)?
+    private let queryHandler:
+        ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)?
+    private let consistentQueryHandler:
+        ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)?
     private(set) var lastQueryConsistentRead: Bool?
 
-    private let updateItemHandler: (([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool) async throws -> [String: DynamoDBAttribute]?)?
+    private let updateItemHandler:
+        (
+            ([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool)
+                async throws -> [String: DynamoDBAttribute]?
+        )?
     private(set) var lastUpdateConditionExpression: String?
     private let transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)?
     private(set) var lastTransaction: [DynamoDBTransactionOperation]?
@@ -98,7 +110,8 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
     ) async throws -> [T] {
         lastQueryConsistentRead = consistentRead
         if let consistentQueryHandler {
-            let data = try await consistentQueryHandler(indexName, keyConditions, filterConditions, limit, ascending, consistentRead, type)
+            let data = try await consistentQueryHandler(
+                indexName, keyConditions, filterConditions, limit, ascending, consistentRead, type)
             return try JSONDecoder().decode([T].self, from: data)
         }
         return try await query(
@@ -121,7 +134,9 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
     ) async throws -> [String: DynamoDBAttribute]? {
         lastUpdateConditionExpression = conditionExpression
         guard let updateItemHandler else { throw TestError.unimplemented }
-        return try await updateItemHandler(keys, updateExpression, conditionExpression, expressionAttributeNames, expressionAttributeValues, returnAllNew)
+        return try await updateItemHandler(
+            keys, updateExpression, conditionExpression, expressionAttributeNames, expressionAttributeValues,
+            returnAllNew)
     }
 
     func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws {

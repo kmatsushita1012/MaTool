@@ -55,7 +55,7 @@ public extension Array where Element: Identifiable & Equatable & Sendable {
             return nil
         }
     }
-    
+
     private func diffSinglePhase(
         old: [Element],
         new: [Element],
@@ -74,24 +74,21 @@ public extension Array where Element: Identifiable & Equatable & Sendable {
                 if let oldItem = oldDict[newItem.id] {
                     if oldItem != newItem {
                         group.addTask {
-                            do { return .success(try await onUpdate(newItem)) }
-                            catch { return .failure(error) }
+                            do { return .success(try await onUpdate(newItem)) } catch { return .failure(error) }
                         }
                     } else {
                         group.addTask { .success(oldItem) }
                     }
                 } else {
                     group.addTask {
-                        do { return .success(try await onAdd(newItem)) }
-                        catch { return .failure(error) }
+                        do { return .success(try await onAdd(newItem)) } catch { return .failure(error) }
                     }
                 }
             }
 
             for oldItem in old where newDict[oldItem.id] == nil {
                 group.addTask {
-                    do { try await onDelete(oldItem) }
-                    catch { return .failure(error) }
+                    do { try await onDelete(oldItem) } catch { return .failure(error) }
                     return nil
                 }
             }
@@ -105,7 +102,7 @@ public extension Array where Element: Identifiable & Equatable & Sendable {
 
         return results
     }
-    
+
     private func diffTwoPhase(
         old: [Element],
         new: [Element],
@@ -152,16 +149,14 @@ public extension Array where Element: Identifiable & Equatable & Sendable {
                 if let oldItem = oldDict[newItem.id] {
                     if oldItem != newItem {
                         group.addTask {
-                            do { return .success(try await onUpdate(newItem)) }
-                            catch { return .failure(error) }
+                            do { return .success(try await onUpdate(newItem)) } catch { return .failure(error) }
                         }
                     } else {
                         group.addTask { .success(oldItem) }
                     }
                 } else {
                     group.addTask {
-                        do { return .success(try await onAdd(newItem)) }
-                        catch { return .failure(error) }
+                        do { return .success(try await onAdd(newItem)) } catch { return .failure(error) }
                     }
                 }
             }

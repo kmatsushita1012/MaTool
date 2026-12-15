@@ -28,7 +28,9 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                platinum(ownerId: store.ownerId)
+            ])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
@@ -63,7 +65,9 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                platinum(ownerId: store.ownerId)
+            ])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
@@ -87,7 +91,9 @@ struct AdvertisementUsecaseTest {
                 $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
                 $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
                 $0[EditionRepositoryKey.self] = editionRepository(festival)
-                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                    platinum(ownerId: store.ownerId)
+                ])
             } operation: {
                 try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
             }
@@ -111,7 +117,7 @@ struct AdvertisementUsecaseTest {
             adStore(id: "b-2", ownerId: "owner-b"),
             pausedStore,
             wrongPlacementStore,
-            zeroDeliveryStore
+            zeroDeliveryStore,
         ]
         let randomIndex = AdvertisementRandomIndexSpy()
         let candidate = try await withDependencies {
@@ -120,7 +126,7 @@ struct AdvertisementUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
-                platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c")
+                platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c"),
             ])
             $0[AdvertisementRandomIndexKey.self] = { randomIndex.select($0) }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
@@ -144,8 +150,12 @@ struct AdvertisementUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
-                Sponsorship(id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold, grantedAt: .now),
-                Sponsorship(id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum, grantedAt: .now, revokedAt: .now)
+                Sponsorship(
+                    id: "gold", editionId: "edition-1", ownerId: "gold-owner", name: "Gold", plan: .gold,
+                    grantedAt: .now),
+                Sponsorship(
+                    id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum,
+                    grantedAt: .now, revokedAt: .now),
             ])
         } operation: {
             try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
@@ -163,7 +173,9 @@ struct AdvertisementUsecaseTest {
             $0[FestivalRepositoryKey.self] = FestivalRepositorySpy(festivals: [festival])
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
-            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [platinum(ownerId: store.ownerId)])
+            $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                platinum(ownerId: store.ownerId)
+            ])
             $0[AdvertisementRandomIndexKey.self] = { _ in 0 }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
                 "ADVERTISEMENT_IMPRESSION_TOKEN_SECRET": String(repeating: "s", count: 32)
@@ -219,9 +231,10 @@ struct AdvertisementUsecaseTest {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
             $0[ReportNotificationClientKey.self] = notices
         } operation: {
-            try await AdvertisementUsecase().report(.init(
-                storeId: store.id, placement: .banner, reason: "  不適切な表示  "
-            ))
+            try await AdvertisementUsecase().report(
+                .init(
+                    storeId: store.id, placement: .banner, reason: "  不適切な表示  "
+                ))
         }
 
         let sent = await notices.requests
@@ -299,8 +312,9 @@ private actor ReportNotificationSpy: ReportNotificationClientProtocol {
         reason: String,
         receivedAt: Date
     ) async throws {
-        requests.append(.init(
-            storeId: storeId, festivalId: festivalId, placement: placement, reason: reason
-        ))
+        requests.append(
+            .init(
+                storeId: storeId, festivalId: festivalId, placement: placement, reason: reason
+            ))
     }
 }

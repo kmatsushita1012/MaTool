@@ -11,10 +11,11 @@ struct AdvertiserAuthUsecaseTests {
         try await withDependencies {
             $0[AuthManagerFactoryKey.self] = { auth }
         } operation: {
-            try await AdvertiserAuthUsecase().signUp(.init(
-                email: "  owner@example.com \n",
-                password: "StrongPass123"
-            ))
+            try await AdvertiserAuthUsecase().signUp(
+                .init(
+                    email: "  owner@example.com \n",
+                    password: "StrongPass123"
+                ))
         }
 
         let requests = await auth.signUpRequests
@@ -29,16 +30,17 @@ struct AdvertiserAuthUsecaseTests {
             ("", "StrongPass123", "メールアドレスが正しくありません。"),
             ("owner.example.com", "StrongPass123", "メールアドレスが正しくありません。"),
             ("bad email@example.com", "StrongPass123", "メールアドレスが正しくありません。"),
-            ("owner@example.com", "", "パスワードを入力してください。")
+            ("owner@example.com", "", "パスワードを入力してください。"),
         ]
         for candidate in cases {
             do {
                 try await withDependencies {
                     $0[AuthManagerFactoryKey.self] = { throw TestError.unimplemented }
                 } operation: {
-                    try await AdvertiserAuthUsecase().signUp(.init(
-                        email: candidate.email, password: candidate.password
-                    ))
+                    try await AdvertiserAuthUsecase().signUp(
+                        .init(
+                            email: candidate.email, password: candidate.password
+                        ))
                 }
                 Issue.record("不正な入力 \(candidate.email) の登録が成功してしまった")
             } catch {
@@ -53,10 +55,11 @@ struct AdvertiserAuthUsecaseTests {
         try await withDependencies {
             $0[AuthManagerFactoryKey.self] = { auth }
         } operation: {
-            try await AdvertiserAuthUsecase().confirmSignUp(.init(
-                email: " owner@example.com ",
-                confirmationCode: " 123456 \n"
-            ))
+            try await AdvertiserAuthUsecase().confirmSignUp(
+                .init(
+                    email: " owner@example.com ",
+                    confirmationCode: " 123456 \n"
+                ))
         }
 
         let requests = await auth.confirmRequests
@@ -71,9 +74,10 @@ struct AdvertiserAuthUsecaseTests {
             try await withDependencies {
                 $0[AuthManagerFactoryKey.self] = { throw TestError.unimplemented }
             } operation: {
-                try await AdvertiserAuthUsecase().confirmSignUp(.init(
-                    email: "owner@example.com", confirmationCode: " \n  "
-                ))
+                try await AdvertiserAuthUsecase().confirmSignUp(
+                    .init(
+                        email: "owner@example.com", confirmationCode: " \n  "
+                    ))
             }
             Issue.record("空の確認コードが受け入れられてしまった")
         } catch {

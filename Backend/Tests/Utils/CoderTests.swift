@@ -71,7 +71,8 @@ private struct NonCodableIdentifier: LosslessStringConvertible {
 
     init?(_ description: String) {
         guard !description.isEmpty,
-              description.allSatisfy({ $0.isASCII && !$0.isWhitespace }) else { return nil }
+            description.allSatisfy({ $0.isASCII && !$0.isWhitespace })
+        else { return nil }
         self.description = description
     }
 }

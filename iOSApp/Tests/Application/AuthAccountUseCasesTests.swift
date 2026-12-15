@@ -44,13 +44,14 @@ struct AuthAccountUseCasesTests {
         try await useCases.4(code: "654321")
 
         #expect(updateState == .completed)
-        #expect(await calls.values() == [
-            "change:OldPass1:NewPass2",
-            "reset:user",
-            "confirm-reset:user:NewPass2:123456",
-            "update-email:user@example.com",
-            "confirm-email:654321"
-        ])
+        #expect(
+            await calls.values() == [
+                "change:OldPass1:NewPass2",
+                "reset:user",
+                "confirm-reset:user:NewPass2:123456",
+                "update-email:user@example.com",
+                "confirm-email:654321",
+            ])
     }
 }
 

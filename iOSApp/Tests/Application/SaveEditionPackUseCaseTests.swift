@@ -19,11 +19,12 @@ struct SaveEditionPackUseCaseTests {
         )
         let keepRoute = AppStateFixture.route(id: "keep", periodId: original.id)
         let removeRoute = AppStateFixture.route(id: "remove", periodId: "removed-period")
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            periods: [original],
-            routes: [keepRoute, removeRoute],
-            currentRouteId: removeRoute.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                periods: [original],
+                routes: [keepRoute, removeRoute],
+                currentRouteId: removeRoute.id
+            ))
         let pack = EditionPack(edition: edition, periods: [updated])
         let fetcher = makeSpy(edition: edition, pack: pack)
 
@@ -44,10 +45,11 @@ struct SaveEditionPackUseCaseTests {
     func archiveSaveDoesNotReplaceActiveEdition() async throws {
         let activeEdition = AppStateFixture.edition()
         let activePeriod = AppStateFixture.period(edition: activeEdition)
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            periods: [activePeriod],
-            edition: activeEdition
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                periods: [activePeriod],
+                edition: activeEdition
+            ))
         let archiveEdition = Edition(id: "archive", festivalId: activeEdition.festivalId, year: 2025)
         let archivePeriod = AppStateFixture.period(id: "archive-period", edition: archiveEdition)
         let pack = EditionPack(edition: archiveEdition, periods: [archivePeriod])

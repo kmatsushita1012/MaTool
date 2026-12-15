@@ -30,7 +30,8 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
             guard let storeProduct = productsByID[storeProductID] else {
                 throw AppError.system(.unexpected("協賛商品 \(storeProductID) がApp Storeに見つかりません。"))
             }
-            let expectedKind: StoreKitSponsorshipProduct.Kind = mode == .single
+            let expectedKind: StoreKitSponsorshipProduct.Kind =
+                mode == .single
                 ? .nonRenewingSubscription
                 : .autoRenewableSubscription
             guard storeProduct.kind == expectedKind else {
@@ -52,7 +53,8 @@ struct SponsorshipProductCatalog: Equatable, Sendable {
                 displayPrice: storeProduct.displayPrice
             )
         }
-        let annualGroupIDs = products
+        let annualGroupIDs =
+            products
             .filter { $0.mode == .annual }
             .compactMap { product in productsByID[product.id.rawValue]?.subscriptionGroupID }
         guard Set(annualGroupIDs).count == 3 else {

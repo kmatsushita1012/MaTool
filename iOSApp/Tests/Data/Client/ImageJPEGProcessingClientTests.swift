@@ -47,7 +47,6 @@ struct ImageJPEGProcessingClientTests {
         }
     }
 
-
     @Test("縦横比の上限ちょうどは許可する")
     func acceptsMaximumAspectRatio() throws {
         let input = try makeJPEG(width: 100, height: 10)
@@ -81,7 +80,6 @@ struct ImageJPEGProcessingClientTests {
         #expect(ImageJPEGProcessingError.imageTooLarge.errorDescription?.isEmpty == false)
     }
 
-
     @Test("GIFの単一フレームもJPEGへ変換できる")
     func convertsGIFToJPEG() throws {
         let input = try makeImage(width: 32, height: 24, type: .gif)
@@ -100,7 +98,6 @@ struct ImageJPEGProcessingClientTests {
         #expect(image?.width == 10)
         #expect(image?.height == 100)
     }
-
 
     @Test("依存注入で選択したJPEG変換処理を使用する")
     func dependencyOverrideUsesSelectedImageProcessor() throws {
@@ -121,25 +118,29 @@ struct ImageJPEGProcessingClientTests {
 
     private func makeImage(width: Int, height: Int, type: UTType) throws -> Data {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: colorSpace,
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let image = context.makeImage() else {
+        guard
+            let context = CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ), let image = context.makeImage()
+        else {
             throw ImageJPEGProcessingError.invalidImage
         }
 
         let data = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(
-            data,
-            type.identifier as CFString,
-            1,
-            nil
-        ) else {
+        guard
+            let destination = CGImageDestinationCreateWithData(
+                data,
+                type.identifier as CFString,
+                1,
+                nil
+            )
+        else {
             throw ImageJPEGProcessingError.invalidImage
         }
         CGImageDestinationAddImage(destination, image, nil)

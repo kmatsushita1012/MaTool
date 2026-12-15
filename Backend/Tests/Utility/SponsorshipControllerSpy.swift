@@ -3,7 +3,8 @@ import Shared
 
 final class SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol, @unchecked Sendable {
     init(
-        publicResult: SponsorshipCreditsResponse = .init(festivalId: "festival-1", editionId: "edition-2026", credits: []),
+        publicResult: SponsorshipCreditsResponse = .init(
+            festivalId: "festival-1", editionId: "edition-2026", credits: []),
         availabilityResult: SponsorshipAvailabilityResponse = .init(editionId: "edition-2026", platinumCount: 0),
         advertiserSponsorshipsResult: [AdvertiserSponsorship] = [],
         advertiserPurchasesResult: [PurchaseHistoryItem] = []

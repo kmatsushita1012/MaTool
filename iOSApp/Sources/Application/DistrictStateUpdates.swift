@@ -30,17 +30,19 @@ func applyDistrictStateResponse(
 ) -> Bool {
     appState.withLock { current in
         guard var updated = current,
-              updated.sessionId == context.sessionId,
-              updated.districtLoadRequestId == context.requestId,
-              updated.district(id: districtId) != nil,
-              updated.festivalState.edition?.id == response.editionId else { return false }
+            updated.sessionId == context.sessionId,
+            updated.districtLoadRequestId == context.requestId,
+            updated.district(id: districtId) != nil,
+            updated.festivalState.edition?.id == response.editionId
+        else { return false }
         updated.districtState = DistrictState(
             districtId: districtId,
             requestId: context.requestId,
             pack: response
         )
         if let routeId = response.currentRouteId,
-           let route = updated.districtState?.route(id: routeId) {
+            let route = updated.districtState?.route(id: routeId)
+        {
             updated.routeState = RouteState(route: route, points: response.points, passages: response.passages)
         }
         current = updated
@@ -58,9 +60,10 @@ func applyConsistentLaunchResponses(
 ) -> Bool {
     appState.withLock { current in
         guard let existing = current,
-              existing.sessionId == context.sessionId,
-              existing.districtLoadRequestId == context.requestId,
-              festivalPack.districts.contains(where: { $0.id == districtId }) else { return false }
+            existing.sessionId == context.sessionId,
+            existing.districtLoadRequestId == context.requestId,
+            festivalPack.districts.contains(where: { $0.id == districtId })
+        else { return false }
         var updated = AppState(
             festivalPack: festivalPack,
             districtPack: districtPack,

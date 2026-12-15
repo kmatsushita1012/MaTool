@@ -17,7 +17,7 @@ struct PublicLocationsFeature {
     }
 
     @ObservableState
-    struct State:Equatable {
+    struct State: Equatable {
 
         let festivalId: Festival.ID
         @Shared fileprivate var appState: AppState?
@@ -29,11 +29,11 @@ struct PublicLocationsFeature {
         var floats: [FloatEntry] {
             appState?.floatEntries ?? []
         }
-        
+
         @Shared var mapRegion: MKCoordinateRegion
         @Shared var toast: MapToast?
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case onAppear
@@ -47,14 +47,14 @@ struct PublicLocationsFeature {
         case reloadTapped
         case reloadReceived(AppResult<[FloatLocation]>)
     }
-    
+
     @Dependency(\.mapLocationProvider) var mapLocationProvider
     @Dependency(\.continuousClock) var clock
     @Dependency(FetchLocationUseCaseKey.self) var fetchLocationUseCase
-    
+
     var body: some ReducerOf<PublicLocationsFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .onAppear:
                 guard state.toast != nil else { return .none }
@@ -64,17 +64,19 @@ struct PublicLocationsFeature {
             case .floatTapped:
                 return .none
             case .floatFocusSelected(let entry):
-                state.$mapRegion.withLock { $0 = makeRegion(origin: entry.floatLocation.coordinate, spanDelta: spanDelta)}
+                state.$mapRegion.withLock {
+                    $0 = makeRegion(origin: entry.floatLocation.coordinate, spanDelta: spanDelta)
+                }
                 return .none
             case .reloadTapped:
                 return .task(Action.reloadReceived) { [festivalId = state.festivalId, appState = state.$appState] in
                     try await fetchLocationUseCase(festivalId: festivalId, appState: appState)
                 }
             case .userLocationReceived(let value):
-                state.$mapRegion.withLock { $0 = makeRegion(origin: value, spanDelta: spanDelta)}
+                state.$mapRegion.withLock { $0 = makeRegion(origin: value, spanDelta: spanDelta) }
                 return .none
             case .userFocusTapped:
-                return .run{ send in
+                return .run { send in
                     let result = await mapLocationProvider.getLocation()
                     switch result {
                     case .success(let location):
@@ -129,7 +131,7 @@ extension PublicLocationsFeature.State {
         appState: Shared<AppState?>,
         mapRegion: Shared<MKCoordinateRegion>,
         toast: Shared<MapToast?>
-    ){
+    ) {
         self.festivalId = festivalId
         self._appState = appState
         self._festival = festival

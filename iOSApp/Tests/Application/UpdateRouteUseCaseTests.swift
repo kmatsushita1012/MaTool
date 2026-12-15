@@ -15,13 +15,16 @@ struct UpdateRouteUseCaseTests {
         )
         let pack = RoutePack(route: edited, points: [point], passages: [])
         let spy = RouteDataFetcherSpy(pack: pack)
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [old], currentRouteId: old.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [old], currentRouteId: old.id
+            ))
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { UpdateRouteUseCase() }
+        } operation: {
+            UpdateRouteUseCase()
+        }
 
         let actual = try await useCase(
             old, points: [point], passages: [], appState: state
@@ -38,13 +41,16 @@ struct UpdateRouteUseCaseTests {
         let obsolete = AppStateFixture.route(periodId: "deleted-period")
         let pack = RoutePack(route: obsolete, points: [], passages: [])
         let spy = RouteDataFetcherSpy(pack: pack)
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [obsolete], currentRouteId: obsolete.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [obsolete], currentRouteId: obsolete.id
+            ))
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { UpdateRouteUseCase() }
+        } operation: {
+            UpdateRouteUseCase()
+        }
 
         _ = try await useCase(obsolete, points: [], passages: [], appState: state)
 
@@ -64,7 +70,9 @@ struct UpdateRouteUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { UpdateRouteUseCase() }
+        } operation: {
+            UpdateRouteUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(route, points: [], passages: [], appState: state)

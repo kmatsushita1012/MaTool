@@ -28,9 +28,10 @@ struct SaveFestivalUseCase: SaveFestivalUseCaseProtocol {
         )
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == response.festival.id else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == response.festival.id
+            else { return }
             updated.festivalState.festival = response.festival
             updated.festivalState.checkpoints = response.checkpoints
             updated.festivalState.hazardSections = response.hazardSections

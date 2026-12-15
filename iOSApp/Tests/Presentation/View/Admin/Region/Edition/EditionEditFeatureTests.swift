@@ -8,11 +8,13 @@ struct EditionEditFeatureTests {
     @MainActor
     func addsPeriodAndDismisses() async {
         let edition = edition()
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            pack: EditionPack(edition: edition, periods: []),
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: EditionPack(edition: edition, periods: []),
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -33,9 +35,11 @@ struct EditionEditFeatureTests {
         let edition = edition()
         let period = period(id: "loaded", edition: edition)
         let pack = EditionPack(edition: edition, periods: [period])
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId, edition: edition, activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId, edition: edition, activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         }
         await store.send(.packReceived(.success(pack))) {
@@ -48,9 +52,13 @@ struct EditionEditFeatureTests {
 
         let reloadError = AppError.be(.network("offline"))
         let active = ActiveEdition(festivalId: edition.festivalId, editionId: edition.id)
-        await store.send(.activationReceived(.success(EditionActivationResult(
-            activeEdition: active, appStateReloadError: reloadError
-        )))) {
+        await store.send(
+            .activationReceived(
+                .success(
+                    EditionActivationResult(
+                        activeEdition: active, appStateReloadError: reloadError
+                    )))
+        ) {
             $0.isActivating = false
             $0.activeEditionID = edition.id
             $0.alert = AlertFeature.error(
@@ -81,11 +89,13 @@ struct EditionEditFeatureTests {
         let response = EditionPack(edition: edition, periods: [edited])
         let spy = makeSpy(edition: edition, pack: response)
         let saveSpy = SaveEditionPackUseCaseSpy(response: response)
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            pack: EditionPack(edition: edition, periods: [original]),
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: EditionPack(edition: edition, periods: [original]),
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
@@ -117,11 +127,13 @@ struct EditionEditFeatureTests {
         let emptyPack = EditionPack(edition: edition, periods: [])
         let spy = makeSpy(edition: edition, pack: emptyPack)
         let saveSpy = SaveEditionPackUseCaseSpy(response: emptyPack)
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            pack: EditionPack(edition: edition, periods: [original]),
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: EditionPack(edition: edition, periods: [original]),
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
@@ -152,11 +164,13 @@ struct EditionEditFeatureTests {
         let activationResult = EditionActivationResult(activeEdition: active, appStateReloadError: nil)
         let spy = makeSpy(edition: edition, pack: pack, activeEdition: active)
         let activateSpy = ActivateEditionUseCaseSpy(response: activationResult)
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            pack: pack,
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: pack,
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
@@ -180,11 +194,13 @@ struct EditionEditFeatureTests {
         let pack = EditionPack(edition: edition, periods: [])
         let error = AppError.be(.forbidden("権限がありません"))
         let spy = makeSpy(edition: edition, pack: pack, failures: [.fetch: error])
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            edition: edition,
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                edition: edition,
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
@@ -207,11 +223,13 @@ struct EditionEditFeatureTests {
         let pack = EditionPack(edition: edition, periods: [period])
         let error = AppError.be(.forbidden("権限がありません"))
         let spy = makeSpy(edition: edition, pack: pack)
-        let store = TestStore(initialState: EditionEditFeature.State(
-            festivalID: edition.festivalId,
-            pack: pack,
-            activeEditionID: nil
-        )) {
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: pack,
+                activeEditionID: nil
+            )
+        ) {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy

@@ -28,7 +28,7 @@ struct RouteRepositoryTest {
         let route = Route.mock(id: "route-1", districtId: "district-1")
         let records = [
             RouteRecord(route, editionId: "edition-old"),
-            RouteRecord(route, editionId: "edition-new")
+            RouteRecord(route, editionId: "edition-new"),
         ]
         let store = DataStoreMock(queryHandler: { _, _, _, _, _, _ in
             try JSONEncoder().encode(records)
@@ -276,7 +276,8 @@ private extension RouteRepositoryTest {
 
     func isEquals(_ condition: QueryCondition, field: String, value: String) -> Bool {
         guard case let .equals(actualField, actualValue) = condition,
-              let actualValue = actualValue as? String else { return false }
+            let actualValue = actualValue as? String
+        else { return false }
         return actualField == field && actualValue == value
     }
 

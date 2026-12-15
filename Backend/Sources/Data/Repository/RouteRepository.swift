@@ -68,7 +68,8 @@ struct RouteRepository: RouteRepositoryProtocol {
 
     func query(by districtId: String, year: Int) async throws -> [Route] {
         guard let district = try await districtRepository.get(id: districtId),
-              let edition = try await editionRepository.get(festivalId: district.festivalId, year: year) else {
+            let edition = try await editionRepository.get(festivalId: district.festivalId, year: year)
+        else {
             return []
         }
         return try await query(by: districtId, editionId: edition.id)
@@ -87,7 +88,8 @@ struct RouteRepository: RouteRepositoryProtocol {
 
         for existingRecord in existingRecords
         where existingRecord.id == item.id
-            && (existingRecord.pk != record.pk || existingRecord.sk != record.sk) {
+            && (existingRecord.pk != record.pk || existingRecord.sk != record.sk)
+        {
             try await store.delete(pk: existingRecord.pk, sk: existingRecord.sk)
         }
 

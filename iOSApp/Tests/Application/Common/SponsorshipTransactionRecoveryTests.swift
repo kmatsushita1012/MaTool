@@ -29,10 +29,11 @@ struct SponsorshipTransactionRecoveryTests {
         }
 
         #expect(recovery == .claimed(result))
-        #expect(await fetcher.calls() == [
-            .lookup(transaction.signedTransactionInfo),
-            .claim("draft-festival", transaction.signedTransactionInfo, "Sponsor")
-        ])
+        #expect(
+            await fetcher.calls() == [
+                .lookup(transaction.signedTransactionInfo),
+                .claim("draft-festival", transaction.signedTransactionInfo, "Sponsor"),
+            ])
         #expect(await storeKit.finishedTransactionIDs == [transaction.transactionId])
     }
 
@@ -69,10 +70,11 @@ struct SponsorshipTransactionRecoveryTests {
         )
 
         #expect(recovery == .claimed(result))
-        #expect(await fetcher.calls() == [
-            .lookup(transaction.signedTransactionInfo),
-            .claim("original-festival", transaction.signedTransactionInfo, "Original")
-        ])
+        #expect(
+            await fetcher.calls() == [
+                .lookup(transaction.signedTransactionInfo),
+                .claim("original-festival", transaction.signedTransactionInfo, "Original"),
+            ])
         #expect(await storeKit.finishedTransactionIDs == [transaction.transactionId])
     }
 
@@ -109,9 +111,11 @@ struct SponsorshipTransactionRecoveryTests {
             transaction, draft: nil, role: .guest, storeKit: storeKit, fetcher: fetcher
         )
 
-        #expect(recovery == .requiresInput(
-            transactionId: transaction.transactionId, productId: .silverAnnual
-        ))
+        #expect(
+            recovery
+                == .requiresInput(
+                    transactionId: transaction.transactionId, productId: .silverAnnual
+                ))
         #expect(await fetcher.calls() == [.lookup(transaction.signedTransactionInfo)])
         #expect(await storeKit.finishedTransactionIDs.isEmpty)
     }
@@ -123,9 +127,15 @@ struct SponsorshipTransactionRecoveryTests {
             ownerId: ownerToken.uuidString, appAccountToken: ownerToken, transactionId: "tx"
         )
         let cases: [(StoreKitTransactionInfo, SponsorshipPurchaseDraft?, UserRole)] = [
-            (transaction(productId: "sponsorship.gold.single", token: otherOwnerToken), advertiserDraft, .advertiser(ownerToken.uuidString)),
-            (transaction(productId: "sponsorship.silver.single", token: ownerToken), nil, .advertiser(ownerToken.uuidString)),
-            (transaction(productId: "sponsorship.gold.single", token: ownerToken), nil, .guest)
+            (
+                transaction(productId: "sponsorship.gold.single", token: otherOwnerToken), advertiserDraft,
+                .advertiser(ownerToken.uuidString)
+            ),
+            (
+                transaction(productId: "sponsorship.silver.single", token: ownerToken), nil,
+                .advertiser(ownerToken.uuidString)
+            ),
+            (transaction(productId: "sponsorship.gold.single", token: ownerToken), nil, .guest),
         ]
 
         for (transaction, draft, role) in cases {
@@ -206,8 +216,10 @@ private func unclaimedLookup() -> PurchaseLookupResponse {
 }
 
 private func purchaseResult(plan: SponsorshipPlan) -> PurchaseResult {
-    PurchaseResult(transactionId: "tx", sponsorship: Sponsorship(
-        id: "sponsorship", editionId: "edition", ownerId: plan == .silver ? nil : ownerToken.uuidString,
-        name: "Sponsor", plan: plan, grantedAt: .distantPast
-    ))
+    PurchaseResult(
+        transactionId: "tx",
+        sponsorship: Sponsorship(
+            id: "sponsorship", editionId: "edition", ownerId: plan == .silver ? nil : ownerToken.uuidString,
+            name: "Sponsor", plan: plan, grantedAt: .distantPast
+        ))
 }

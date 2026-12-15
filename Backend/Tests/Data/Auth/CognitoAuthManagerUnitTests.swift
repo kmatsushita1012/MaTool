@@ -12,9 +12,13 @@ struct CognitoAuthManagerUnitTests {
         failOn: String? = nil,
         omitCreatedUser: Bool = false
     ) -> CognitoAuthService {
-        let attributes = role.map { [CognitoIdentityProviderClientTypes.AttributeType(
-            name: "custom:role", value: $0
-        )] }
+        let attributes = role.map {
+            [
+                CognitoIdentityProviderClientTypes.AttributeType(
+                    name: "custom:role", value: $0
+                )
+            ]
+        }
         return CognitoAuthService(
             create: { request in
                 await recorder.create(request)

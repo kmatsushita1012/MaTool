@@ -40,16 +40,20 @@ struct ImpressionRepository: ImpressionRepositoryProtocol {
         recordedAt: Date
     ) async throws {
         let keys = ImpressionRecord.makeKeys(impressionId: impressionId, storeId: storeId)
-        guard try await store.get(
-            pk: keys.pk, sk: keys.sk, consistentRead: true, as: ImpressionDBRecord.self
-        ) == nil else { return }
-        try await store.put(ImpressionDBRecord(ImpressionRecord(
-            impressionId: impressionId,
-            storeId: storeId,
-            editionId: editionId,
-            placement: placement,
-            recordedAt: recordedAt
-        )))
+        guard
+            try await store.get(
+                pk: keys.pk, sk: keys.sk, consistentRead: true, as: ImpressionDBRecord.self
+            ) == nil
+        else { return }
+        try await store.put(
+            ImpressionDBRecord(
+                ImpressionRecord(
+                    impressionId: impressionId,
+                    storeId: storeId,
+                    editionId: editionId,
+                    placement: placement,
+                    recordedAt: recordedAt
+                )))
     }
 
     func delete(editionId: Edition.ID) async throws {

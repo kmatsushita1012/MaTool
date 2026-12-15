@@ -23,9 +23,10 @@ public struct RootSceneView: View {
 
     public init() {
         isPerceptionCheckingEnabled = false
-        self._store = State(initialValue: Store(initialState: RootFeature.State()) {
-            RootFeature()
-        })
+        self._store = State(
+            initialValue: Store(initialState: RootFeature.State()) {
+                RootFeature()
+            })
     }
 
     public var body: some View {
@@ -40,37 +41,48 @@ public struct RootSceneView: View {
                                 || store.isIntroductionLoading
                                 || store.isEmergencySignOutLoading
                         )
-                            .navigationDestination(item: $store.scope(
+                        .navigationDestination(
+                            item: $store.scope(
                                 state: \.destination?.settings,
                                 action: \.destination.settings
-                            )) { settingsStore in
-                                SettingsView(store: settingsStore)
-                            }
-                            .navigationDestination(item: $store.scope(
+                            )
+                        ) { settingsStore in
+                            SettingsView(store: settingsStore)
+                        }
+                        .navigationDestination(
+                            item: $store.scope(
                                 state: \.destination?.adminDistrict,
                                 action: \.destination.adminDistrict
-                            )) { adminStore in
-                                DistrictDashboardView(store: adminStore)
-                            }
-                            .navigationDestination(item: $store.scope(
+                            )
+                        ) { adminStore in
+                            DistrictDashboardView(store: adminStore)
+                        }
+                        .navigationDestination(
+                            item: $store.scope(
                                 state: \.destination?.adminFestival,
                                 action: \.destination.adminFestival
-                            )) { adminStore in
-                                FestivalDashboardView(store: adminStore)
-                            }
-                            .navigationDestination(item: $store.scope(
+                            )
+                        ) { adminStore in
+                            FestivalDashboardView(store: adminStore)
+                        }
+                        .navigationDestination(
+                            item: $store.scope(
                                 state: \.destination?.advertiserDashboard,
                                 action: \.destination.advertiserDashboard
-                            )) { advertiserStore in
-                                AdvertiserDashboardScreen(store: advertiserStore)
-                            }
+                            )
+                        ) { advertiserStore in
+                            AdvertiserDashboardScreen(store: advertiserStore)
+                        }
                     }
-                    .sheet(item: $store.scope(
-                        state: \.sheet,
-                        action: \.sheet
-                    ), onDismiss: {
-                        infoSheetDetent = .large
-                    }) { sheetStore in
+                    .sheet(
+                        item: $store.scope(
+                            state: \.sheet,
+                            action: \.sheet
+                        ),
+                        onDismiss: {
+                            infoSheetDetent = .large
+                        }
+                    ) { sheetStore in
                         let introductionSheet = NavigationStack {
                             switch sheetStore.case {
                             case .festival(let infoStore):
@@ -105,15 +117,15 @@ public struct RootSceneView: View {
                 }
             case .onboarding:
                 if let onboardingStore = store.scope(state: \.onboarding, action: \.onboarding) {
-#if DEBUG
-                    NavigationStack {
-                        OnboardingView(store: onboardingStore)
-                    }
-                    .preferredColorScheme(.light)
-#else
-                    OnboardingView(store: onboardingStore)
+                    #if DEBUG
+                        NavigationStack {
+                            OnboardingView(store: onboardingStore)
+                        }
                         .preferredColorScheme(.light)
-#endif
+                    #else
+                        OnboardingView(store: onboardingStore)
+                            .preferredColorScheme(.light)
+                    #endif
                 } else {
                     LoadingView()
                 }

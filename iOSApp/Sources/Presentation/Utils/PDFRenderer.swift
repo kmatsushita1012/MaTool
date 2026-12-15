@@ -14,17 +14,17 @@ final class PDFRenderer: Sendable {
     private let pdfDocument = PDFDocument()
     private let path: String
     private var pageIndex = 0
-    
+
     init(path: String) {
         self.path = path
     }
-    
+
     func addPage(with image: UIImage) {
         let page = PDFPage(image: image)
         pdfDocument.insert(page!, at: pageIndex)
         pageIndex += 1
     }
-    
+
     func finalize() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(path)
         pdfDocument.write(to: url)
@@ -171,7 +171,7 @@ struct ActionTableSnapshotter: Sendable {
     }
 
     private func drawPage(date: SimpleDate, daySlots: [RouteSlot]) -> UIImage {
-        let pageSize = CGSize(width: 595, height: 842) // A4 portrait 72dpi
+        let pageSize = CGSize(width: 595, height: 842)  // A4 portrait 72dpi
         let renderer = UIGraphicsImageRenderer(size: pageSize)
         return renderer.image { context in
             UIColor.white.setFill()
@@ -207,7 +207,7 @@ struct ActionTableSnapshotter: Sendable {
 
         let titleAttributes: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: titleFontSize, weight: .bold),
-            .foregroundColor: UIColor.black
+            .foregroundColor: UIColor.black,
         ]
         let titleSize = titleText.size(withAttributes: titleAttributes)
         titleText.draw(
@@ -217,7 +217,7 @@ struct ActionTableSnapshotter: Sendable {
 
         let textAttr: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: subtitleFontSize, weight: .bold),
-            .foregroundColor: UIColor.black
+            .foregroundColor: UIColor.black,
         ]
         dateText.draw(at: CGPoint(x: 42, y: 218 + pageLift), withAttributes: textAttr)
 
@@ -331,7 +331,7 @@ struct ActionTableSnapshotter: Sendable {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: fontSize, weight: .medium),
             .foregroundColor: UIColor.black,
-            .paragraphStyle: paragraph
+            .paragraphStyle: paragraph,
         ]
         let availableRect = CGRect(
             x: rect.minX + 4,
@@ -379,7 +379,7 @@ struct ActionTableSnapshotter: Sendable {
         for char in chars {
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
-                .foregroundColor: UIColor.black
+                .foregroundColor: UIColor.black,
             ]
             let size = char.size(withAttributes: attrs)
             let x = rect.midX - size.width / 2
@@ -414,12 +414,14 @@ struct ActionTableSnapshotter: Sendable {
         }
 
         if let districtId = passage.districtId,
-           let district = districts.first(where: { $0.id == districtId }) {
+            let district = districts.first(where: { $0.id == districtId })
+        {
             return district.name
         }
 
         if let memo = passage.memo?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !memo.isEmpty {
+            !memo.isEmpty
+        {
             return memo
         }
 

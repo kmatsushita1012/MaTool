@@ -234,17 +234,18 @@ struct RootFeature {
                 }
 
             case .map(.delegate(.settingsOrAdminTapped)),
-                 .map(.delegate(.settingsTapped)):
+                .map(.delegate(.settingsTapped)):
                 guard !state.isDestinationLoading && !state.isIntroductionLoading else { return .none }
                 guard let userRole = currentUserRole(state.launchState) else { return .none }
 
                 if case .map(.delegate(.settingsOrAdminTapped)) = action {
                     if case .advertiser = userRole {
-                        state.destination = .advertiserDashboard(AdvertiserDashboardFeature.State(
-                            userRole: userRole,
-                            appState: state.$appState,
-                            storeCreditCatalog: state.$storeCreditCatalog
-                        ))
+                        state.destination = .advertiserDashboard(
+                            AdvertiserDashboardFeature.State(
+                                userRole: userRole,
+                                appState: state.$appState,
+                                storeCreditCatalog: state.$storeCreditCatalog
+                            ))
                         return .none
                     }
                     if userRole != .guest {
@@ -281,7 +282,8 @@ struct RootFeature {
             case .map(.delegate(.introductionTapped)):
                 guard !state.isDestinationLoading && !state.isIntroductionLoading else { return .none }
                 guard let festival = state.appState?.festivalState.festival,
-                      let map = state.map else { return .none }
+                    let map = state.map
+                else { return .none }
                 let initialDistrictID: District.ID?
                 switch map.selectedContent {
                 case .locations:
@@ -315,12 +317,13 @@ struct RootFeature {
             case .settingsPrepared(.success(let preparation)):
                 state.isDestinationLoading = false
                 guard let userRole = currentUserRole(state.launchState) else { return .none }
-                state.destination = .settings(SettingsFeature.State(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: userRole,
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    SettingsFeature.State(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: userRole,
+                        appState: state.$appState
+                    ))
                 return .none
 
             case .settingsPrepared(.failure(let error)):
@@ -332,17 +335,19 @@ struct RootFeature {
                 state.isIntroductionLoading = false
                 switch preparation {
                 case .festival(let festival):
-                    state.sheet = .festival(FestivalInfoFeature.State(
-                        festival,
-                        appState: state.$appState
-                    ))
+                    state.sheet = .festival(
+                        FestivalInfoFeature.State(
+                            festival,
+                            appState: state.$appState
+                        ))
                 case .district(let festival, let pack, let locationTimestamp):
-                    state.sheet = .district(DistrictIntroductionRootFeature.State(
-                        pack,
-                        festival: festival,
-                        locationTimestamp: locationTimestamp,
-                        appState: state.$appState
-                    ))
+                    state.sheet = .district(
+                        DistrictIntroductionRootFeature.State(
+                            pack,
+                            festival: festival,
+                            locationTimestamp: locationTimestamp,
+                            appState: state.$appState
+                        ))
                 }
                 return .none
 
@@ -352,30 +357,52 @@ struct RootFeature {
                 return .none
 
             case .destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId))))),
-                 .destination(.presented(.advertiserDashboard(.destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))):
+                .destination(
+                    .presented(
+                        .advertiserDashboard(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
+                .destination(
+                    .presented(
+                        .adminDistrict(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
+                .destination(
+                    .presented(
+                        .adminFestival(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))):
                 updateMapForSceneSelection(state: &state, userRole: userRole, currentRouteId: routeId)
                 return .none
 
             case .destination(.presented(.settings(.delegate(.participationChanged(let preparation))))),
-                 .destination(.presented(.advertiserDashboard(.destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))):
+                .destination(
+                    .presented(
+                        .advertiserDashboard(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
+                .destination(
+                    .presented(
+                        .adminDistrict(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
+                .destination(
+                    .presented(
+                        .adminFestival(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))):
                 let routeId = state.appState?.routeState?.route.id
                 updateMapForSceneSelection(state: &state, userRole: .guest, currentRouteId: routeId)
-                state.destination = .settings(SettingsFeature.State(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: .guest,
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    SettingsFeature.State(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: .guest,
+                        appState: state.$appState
+                    ))
                 return .none
 
             case .destination(.presented(.settings(let settingsAction))),
-                 .destination(.presented(.advertiserDashboard(.destination(.presented(.settings(let settingsAction)))))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(let settingsAction)))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(let settingsAction)))))):
+                .destination(.presented(.advertiserDashboard(.destination(.presented(.settings(let settingsAction)))))),
+                .destination(.presented(.adminDistrict(.destination(.presented(.settings(let settingsAction)))))),
+                .destination(.presented(.adminFestival(.destination(.presented(.settings(let settingsAction)))))):
                 switch settingsAction {
                 case .signOutReceived(.success(let launchState)):
                     finishSignOut(state: &state, launchState: launchState)
@@ -384,7 +411,7 @@ struct RootFeature {
                     let userRole: UserRole
                     switch advertiserAuthAction {
                     case .received(.success(let role)),
-                         .destination(.presented(.signUp(.received(.success(.signedIn(let role)))))):
+                        .destination(.presented(.signUp(.received(.success(.signedIn(let role)))))):
                         userRole = role
                     default:
                         return .none
@@ -395,7 +422,8 @@ struct RootFeature {
                     }
                     return .none
                 case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))),
-                     .destination(.presented(.login(.destination(.presented(.confirmSignIn(.received(.success(let userRole)))))))):
+                    .destination(
+                        .presented(.login(.destination(.presented(.confirmSignIn(.received(.success(let userRole)))))))):
                     rootFeatureLogger.info("login success action reached RootFeature")
                     guard activateAdminSession(state: &state, userRole: userRole) else {
                         rootFeatureLogger.error("admin destination activation failed")
@@ -482,11 +510,12 @@ struct RootFeature {
         }
         state.map = state.makeMapState(userRole: userRole, currentRouteId: currentRouteId)
         state.sheet = nil
-        state.destination = .advertiserDashboard(AdvertiserDashboardFeature.State(
-            userRole: userRole,
-            appState: state.$appState,
-            storeCreditCatalog: state.$storeCreditCatalog
-        ))
+        state.destination = .advertiserDashboard(
+            AdvertiserDashboardFeature.State(
+                userRole: userRole,
+                appState: state.$appState,
+                storeCreditCatalog: state.$storeCreditCatalog
+            ))
         return true
     }
 
@@ -507,7 +536,7 @@ struct RootFeature {
                     let pack = try await fetchDistrictUseCase(districtId: districtId)
                     await imageCacheClient.preload(paths: [
                         pack.district.image.light,
-                        pack.district.image.dark
+                        pack.district.image.dark,
                     ])
                     await send(.introductionPrepared(.success(.district(festival, pack, locationTimestamp))))
                 } else {
@@ -525,7 +554,8 @@ struct RootFeature {
         switch userRole {
         case .headquarter(let festivalId):
             guard let festival = state.appState?.festivalState.festival,
-                  festival.id == festivalId else {
+                festival.id == festivalId
+            else {
                 state.alert = .error("情報の取得に失敗しました")
                 return false
             }
@@ -615,8 +645,8 @@ private extension RootFeature.Destination.Action {
     var signOutLaunchState: LaunchState? {
         switch self {
         case .adminDistrict(.signOutReceived(.success(let launchState))),
-             .adminFestival(.signOutReceived(.success(let launchState))),
-             .advertiserDashboard(.signOutReceived(.success(let launchState))):
+            .adminFestival(.signOutReceived(.success(let launchState))),
+            .advertiserDashboard(.signOutReceived(.success(let launchState))):
             launchState
         default:
             nil

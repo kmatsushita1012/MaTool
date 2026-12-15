@@ -15,7 +15,7 @@ struct PublicMapFeature {
         let districtId: District.ID
         let routeId: Route.ID?
     }
-    
+
     enum Content: Hashable {
         case locations
         case route(District)
@@ -48,21 +48,22 @@ struct PublicMapFeature {
 
         var id: String { name ?? "" }
     }
-    
+
     @Reducer
     enum Destination {
         case locations(PublicLocationsFeature)
         case route(PublicRouteFeature)
     }
-    
+
     @ObservableState
-    struct State: Equatable{
+    struct State: Equatable {
         let userRole: UserRole
         @Shared fileprivate var appState: AppState?
 
         var contents: [Content] {
             let selectedDistrictId = selectedContent.district?.id
-            let districts = appState?.routeDistrictIds(prioritizing: selectedDistrictId)
+            let districts =
+                appState?.routeDistrictIds(prioritizing: selectedDistrictId)
                 .compactMap { appState?.district(id: $0) } ?? []
             return [.locations] + districts.map(Content.route)
         }
@@ -115,7 +116,7 @@ struct PublicMapFeature {
             self._toast = toast
         }
     }
-    
+
     @CasePathable
     enum Action: BindableAction, Equatable {
         enum Delegate: Equatable {
@@ -135,13 +136,13 @@ struct PublicMapFeature {
         case delegate(Delegate)
         case destination(PresentationAction<Destination.Action>)
     }
-    
+
     @Dependency(\.mapLocationProvider) var mapLocationProvider
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     @Dependency(\.publicMapAdUsecase) var publicMapAdUsecase
-    
+
     var body: some ReducerOf<PublicMapFeature> {
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .onAppear:
                 let permissionEffect = Effect<Action>.run { send in
@@ -150,8 +151,9 @@ struct PublicMapFeature {
                     await publicMapAdUsecase.prepareSession()
                 }
                 guard case .route(let district) = state.selectedContent,
-                      state.appState?.district(id: district.id) != nil,
-                      state.appState?.districtState?.districtId != district.id else {
+                    state.appState?.district(id: district.id) != nil,
+                    state.appState?.districtState?.districtId != district.id
+                else {
                     return permissionEffect
                 }
                 state.isLoading = true
@@ -231,7 +233,7 @@ struct PublicMapFeature {
         }
         .ifLet(\.$destination, action: \.destination)
     }
-    
+
     func districtLaunchEffect(
         district: District,
         periodId: Period.ID?,
@@ -252,7 +254,7 @@ extension PublicMapFeature.Destination.State: Equatable {}
 extension PublicMapFeature.Destination.Action: Equatable {}
 
 extension PublicMapFeature.Content: Identifiable {
-    var id:String {
+    var id: String {
         switch self {
         case .locations:
             return "locations"
@@ -286,7 +288,7 @@ extension PublicMapFeature.State {
         festival: Festival,
         userRole: UserRole,
         appState: Shared<AppState?>
-    ){
+    ) {
         self.init(
             userRole: userRole,
             selectedContent: .locations,

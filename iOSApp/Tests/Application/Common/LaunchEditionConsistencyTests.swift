@@ -31,11 +31,11 @@ struct LaunchEditionConsistencyTests {
         let spy = LaunchPairSequenceDataFetcherSpy(
             festivalResponses: [
                 festivalPack(edition: firstEdition),
-                festivalPack(edition: currentEdition)
+                festivalPack(edition: currentEdition),
             ],
             districtResponses: [
                 districtPack(editionID: "current"),
-                districtPack(editionID: "current")
+                districtPack(editionID: "current"),
             ]
         )
 
@@ -55,7 +55,9 @@ struct LaunchEditionConsistencyTests {
     @Test("再取得後もEdition IDが一致しない場合はエラーにする")
     func persistentMismatchDoesNotReturnMixedPacks() async {
         let spy = LaunchPairSequenceDataFetcherSpy(
-            festivalResponses: [festivalPack(edition: Edition(id: "festival-edition", festivalId: "festival", year: 2026))],
+            festivalResponses: [
+                festivalPack(edition: Edition(id: "festival-edition", festivalId: "festival", year: 2026))
+            ],
             districtResponses: [districtPack(editionID: "district-edition")]
         )
 

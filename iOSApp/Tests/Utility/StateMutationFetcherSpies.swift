@@ -56,7 +56,9 @@ actor RouteDataFetcherSpy: RouteDataFetcherProtocol {
         return pack
     }
 
-    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws -> RoutePack {
+    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws
+        -> RoutePack
+    {
         operations.append("create:\(districtID):\(route.id)")
         if shouldFail { throw FetcherTestError.failed }
         return pack

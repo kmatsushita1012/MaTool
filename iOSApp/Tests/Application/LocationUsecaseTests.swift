@@ -18,7 +18,9 @@ struct LocationUsecaseTests {
             $0.installTestSpies()
             $0.broadcastLocationProvider = provider
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { LocationUsecase() }
+        } operation: {
+            LocationUsecase()
+        }
         return (useCase, provider, defaults)
     }
 
@@ -173,10 +175,11 @@ struct LocationUsecaseTests {
         await provider.emitTrackingUpdate(.success(location))
 
         let history = await useCase.getLocationHistory()
-        #expect(history.filter {
-            if case .update = $0 { return true }
-            return false
-        }.isEmpty)
+        #expect(
+            history.filter {
+                if case .update = $0 { return true }
+                return false
+            }.isEmpty)
         await useCase.stop(id: "district")
     }
 
@@ -227,10 +230,11 @@ struct LocationUsecaseTests {
         await provider.emitTrackingUpdate(.failure(CLError(.locationUnknown)))
 
         let history = await useCase.getLocationHistory()
-        #expect(history.contains {
-            if case .locationError = $0 { return true }
-            return false
-        })
+        #expect(
+            history.contains {
+                if case .locationError = $0 { return true }
+                return false
+            })
         await useCase.stop(id: "district")
     }
 }

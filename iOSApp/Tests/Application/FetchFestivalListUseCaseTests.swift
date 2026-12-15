@@ -12,7 +12,9 @@ struct FetchFestivalListUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[FestivalDataFetcherKey.self] = spy
-        } operation: { FetchFestivalListUseCase() }
+        } operation: {
+            FetchFestivalListUseCase()
+        }
 
         #expect(try await useCase() == [festival])
         #expect(await spy.recordedCalls() == ["fetchAll"])
@@ -26,7 +28,9 @@ struct FetchFestivalListUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[FestivalDataFetcherKey.self] = spy
-        } operation: { FetchFestivalListUseCase() }
+        } operation: {
+            FetchFestivalListUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) { try await useCase() }
         #expect(await spy.recordedCalls() == ["fetchAll"])

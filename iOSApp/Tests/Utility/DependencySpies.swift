@@ -187,11 +187,12 @@ actor HTTPClientSpy: HTTPClientProtocol {
         calls.append("POST \(path)")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
-        postCalls.append(HTTPPostCall(
-            path: path,
-            body: try encoder.encode(body),
-            accessToken: accessToken
-        ))
+        postCalls.append(
+            HTTPPostCall(
+                path: path,
+                body: try encoder.encode(body),
+                accessToken: accessToken
+            ))
     }
 
     func put<Response: Decodable, Body: Encodable>(
@@ -276,7 +277,9 @@ final class SponsorshipDefaultsSpy: DefaultUserDefaultsSpy, @unchecked Sendable 
     private let dataLock = NSLock()
     private var drafts: [SponsorshipPurchaseDraft] = []
     override func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] { dataLock.withLock { drafts } }
-    override func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws { dataLock.withLock { drafts = value } }
+    override func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {
+        dataLock.withLock { drafts = value }
+    }
 }
 
 class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
@@ -284,10 +287,10 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     private var festivalId: String?
     private var districtId: String?
     private var alwaysPermissionRequested = false
-#if DEBUG
-    private var storedDebugAPIEnvironment: DebugAPIEnvironment?
-    private var storedDebugAPICustomStage: String?
-#endif
+    #if DEBUG
+        private var storedDebugAPIEnvironment: DebugAPIEnvironment?
+        private var storedDebugAPICustomStage: String?
+    #endif
     private var recorded: [String] = []
 
     init(
@@ -306,10 +309,10 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     var defaultFestivalId: String? { lock.withLock { festivalId } }
     var defaultDistrictId: String? { lock.withLock { districtId } }
     var hasRequestedAlwaysLocationPermission: Bool { lock.withLock { alwaysPermissionRequested } }
-#if DEBUG
-    var debugAPIEnvironment: DebugAPIEnvironment? { lock.withLock { storedDebugAPIEnvironment } }
-    var debugAPICustomStage: String? { lock.withLock { storedDebugAPICustomStage } }
-#endif
+    #if DEBUG
+        var debugAPIEnvironment: DebugAPIEnvironment? { lock.withLock { storedDebugAPIEnvironment } }
+        var debugAPICustomStage: String? { lock.withLock { storedDebugAPICustomStage } }
+    #endif
 
     func saveDefaultFestivalId(_ value: String?) {
         lock.withLock {
@@ -329,20 +332,20 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
             alwaysPermissionRequested = value
         }
     }
-#if DEBUG
-    func saveDebugAPIEnvironment(_ value: DebugAPIEnvironment?) {
-        lock.withLock {
-            recorded.append("saveDebugAPIEnvironment")
-            storedDebugAPIEnvironment = value
+    #if DEBUG
+        func saveDebugAPIEnvironment(_ value: DebugAPIEnvironment?) {
+            lock.withLock {
+                recorded.append("saveDebugAPIEnvironment")
+                storedDebugAPIEnvironment = value
+            }
         }
-    }
-    func saveDebugAPICustomStage(_ value: String?) {
-        lock.withLock {
-            recorded.append("saveDebugAPICustomStage")
-            storedDebugAPICustomStage = value
+        func saveDebugAPICustomStage(_ value: String?) {
+            lock.withLock {
+                recorded.append("saveDebugAPICustomStage")
+                storedDebugAPICustomStage = value
+            }
         }
-    }
-#endif
+    #endif
 }
 
 actor ImageCacheClientSpy: ImageCacheClientProtocol {

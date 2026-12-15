@@ -29,10 +29,12 @@ final class S3ResponseURLProtocolSpy: URLProtocol {
             client?.urlProtocolDidFinishLoading(self)
         default:
             let statusCode = Int(url.lastPathComponent) ?? 500
-            guard let response = HTTPURLResponse(
-                url: url, statusCode: statusCode, httpVersion: "HTTP/1.1",
-                headerFields: nil
-            ) else {
+            guard
+                let response = HTTPURLResponse(
+                    url: url, statusCode: statusCode, httpVersion: "HTTP/1.1",
+                    headerFields: nil
+                )
+            else {
                 client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
                 return
             }

@@ -91,9 +91,10 @@ struct StoreRepositoryTest {
         var captured: [String: Codable] = [:]
         let dataStore = DataStoreMock(getHandler: { keys, _ in
             captured = keys
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -139,13 +140,15 @@ struct StoreRepositoryTest {
         let dataStore = DataStoreMock(getHandler: { keys, type in
             if type == Record<StoreOwnerReference>.self {
                 #expect(keys["pk"] as? String == "USER#owner-1")
-                return try encodeForDataStore(Record(
-                    pk: "USER#owner-1", sk: "STORE#store-1", content: reference
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "USER#owner-1", sk: "STORE#store-1", content: reference
+                    ))
             }
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -164,9 +167,10 @@ struct StoreRepositoryTest {
         let reference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let dataStore = DataStoreMock(
             getHandler: { _, _ in
-                try encodeForDataStore(Record(
-                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-                ))
+                try encodeForDataStore(
+                    Record(
+                        pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                    ))
             },
             consistentQueryHandler: { index, conditions, _, _, _, consistent, type in
                 #expect(index == nil)
@@ -195,13 +199,15 @@ struct StoreRepositoryTest {
         let reference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let dataStore = DataStoreMock(getHandler: { _, type in
             if type == Record<StoreOwnerReference>.self {
-                return try encodeForDataStore(Record(
-                    pk: "USER#another-owner", sk: "STORE#store-1", content: reference
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "USER#another-owner", sk: "STORE#store-1", content: reference
+                    ))
             }
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -229,9 +235,10 @@ struct StoreRepositoryTest {
         let dataStore = DataStoreMock(
             getHandler: { keys, _ in
                 let store = (keys["sk"] as? String) == "STORE#new" ? newer : older
-                return try encodeForDataStore(Record(
-                    pk: "FESTIVAL#festival-1", sk: "STORE#\(store.id)", content: store
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "FESTIVAL#festival-1", sk: "STORE#\(store.id)", content: store
+                    ))
             },
             consistentQueryHandler: { _, _, _, _, _, _, _ in
                 try encodeForDataStore([
@@ -242,7 +249,7 @@ struct StoreRepositoryTest {
                     Record(
                         pk: "USER#owner-1", sk: "STORE#old",
                         content: StoreOwnerReference(storeId: "old", festivalId: "festival-1")
-                    )
+                    ),
                 ])
             }
         )
@@ -279,7 +286,6 @@ struct StoreRepositoryTest {
             #expect(condition == "attribute_not_exists(#pk)")
         }
     }
-
 
 }
 

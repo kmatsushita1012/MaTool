@@ -35,7 +35,9 @@ struct ConfirmSignInUseCaseTests {
             $0.authProvider = auth
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         let role = try await useCase(password: "ValidPass123", appState: state)
 
@@ -60,7 +62,9 @@ struct ConfirmSignInUseCaseTests {
             $0.authProvider = auth
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         let role = try await useCase(password: "ValidPass123", appState: state)
 
@@ -83,7 +87,9 @@ struct ConfirmSignInUseCaseTests {
             $0.installTestSpies()
             $0.authProvider = auth
             $0[SceneDataFetcherKey.self] = fetcher
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         #expect(try await useCase(password: "ValidPass123", appState: state) == .guest)
         #expect(state.wrappedValue == nil)
@@ -100,7 +106,9 @@ struct ConfirmSignInUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.authProvider = auth
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         await #expect(throws: ConfirmSignInFailure.denied) {
             try await useCase(password: "invalid", appState: state)
@@ -119,7 +127,9 @@ struct ConfirmSignInUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.authProvider = auth
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         await #expect(throws: ConfirmSignInFailure.denied) {
             try await useCase(password: "ValidPass123", appState: nil)
@@ -139,7 +149,9 @@ struct ConfirmSignInUseCaseTests {
             $0.authProvider = auth
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { ConfirmSignInUseCase() }
+        } operation: {
+            ConfirmSignInUseCase()
+        }
 
         #expect(try await useCase(password: "ValidPass123", appState: nil) == .headquarter("festival"))
         #expect(defaults.defaultFestivalId == "festival")

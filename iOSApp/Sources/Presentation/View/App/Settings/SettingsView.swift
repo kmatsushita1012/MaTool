@@ -9,7 +9,6 @@ import ComposableArchitecture
 import SwiftUI
 import Shared
 
-
 struct SettingsScreen: View {
     @SwiftUI.Bindable var store: StoreOf<SettingsFeature>
 
@@ -30,41 +29,47 @@ struct SettingsScreen: View {
             onSignOutTapped: { store.send(.signOutTapped) },
             onLicenseTapped: { store.send(.licenseTapped) },
             onDebugMenuTapped: {
-#if DEBUG
-                store.send(.debugMenuTapped)
-#endif
+                #if DEBUG
+                    store.send(.debugMenuTapped)
+                #endif
             }
         )
-        .navigationDestination(item: $store.scope(
-            state: \.destination?.login,
-            action: \.destination.login
-        )) { store in
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination?.login,
+                action: \.destination.login
+            )
+        ) { store in
             LoginView(store: store)
         }
-        .navigationDestination(item: $store.scope(
-            state: \.destination?.advertiserAuth,
-            action: \.destination.advertiserAuth
-        )) { store in
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination?.advertiserAuth,
+                action: \.destination.advertiserAuth
+            )
+        ) { store in
             AdvertiserAuthScreen(store: store)
         }
-        .navigationDestination(isPresented: Binding(
-            get: { store.navigationDestination == .license },
-            set: { isPresented in
-                if !isPresented {
-                    store.send(.licenseDismissed)
+        .navigationDestination(
+            isPresented: Binding(
+                get: { store.navigationDestination == .license },
+                set: { isPresented in
+                    if !isPresented {
+                        store.send(.licenseDismissed)
+                    }
                 }
-            }
-        )) {
+            )
+        ) {
             LicenseView()
         }
         .alert($store.scope(state: \.alert, action: \.alert))
-#if DEBUG
-        .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
-            NavigationStack {
-                DebugMenuView(store: debugMenuStore)
+        #if DEBUG
+            .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
+                NavigationStack {
+                    DebugMenuView(store: debugMenuStore)
+                }
             }
-        }
-#endif
+        #endif
     }
 }
 
@@ -147,13 +152,13 @@ struct SettingsContentView: View {
             }
         }
         .navigationTitle("設定")
-#if DEBUG
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Debug", systemImage: "ladybug", action: onDebugMenuTapped)
+        #if DEBUG
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Debug", systemImage: "ladybug", action: onDebugMenuTapped)
+                }
             }
-        }
-#endif
+        #endif
     }
 }
 

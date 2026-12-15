@@ -16,7 +16,7 @@ struct PointValidationTests {
                 time: .init(hour: 11, minute: 15),
                 checkpointId: "checkpoint"
             ),
-            point("end", index: 3, time: .init(hour: 12, minute: 0), anchor: .end)
+            point("end", index: 3, time: .init(hour: 12, minute: 0), anchor: .end),
         ]
 
         #expect(points[1].time == .init(hour: 11, minute: 30))
@@ -40,7 +40,7 @@ struct PointValidationTests {
                 time: .init(hour: 11, minute: 15),
                 performanceId: "performance"
             ),
-            point("end", index: 3, time: .init(hour: 12, minute: 0), anchor: .end)
+            point("end", index: 3, time: .init(hour: 12, minute: 0), anchor: .end),
         ]
 
         #expect(throws: Point.Error.self) { try points.validate() }

@@ -45,9 +45,10 @@ struct SelectDistrictUseCaseTests {
             checkpoints: [],
             hazardSections: []
         )
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: festivalPack
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: festivalPack
+            ))
         let dataFetcher = SceneDataFetcherSpy(response: response, festivalPack: festivalPack)
         let useCase = withDependencies {
             $0.installTestSpies()
@@ -72,13 +73,16 @@ struct SelectDistrictUseCaseTests {
     @Test("地区選択解除は既定地区と画面の地区・ルート状態を消去する")
     func clearSelectedDistrict() async throws {
         let defaults = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "district")
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [AppStateFixture.route()], currentRouteId: "route"
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [AppStateFixture.route()], currentRouteId: "route"
+            ))
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectDistrictUseCase() }
+        } operation: {
+            SelectDistrictUseCase()
+        }
 
         let routeId = try await useCase(districtId: nil, appState: state)
 
@@ -101,7 +105,9 @@ struct SelectDistrictUseCaseTests {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectDistrictUseCase() }
+        } operation: {
+            SelectDistrictUseCase()
+        }
 
         let routeId = try await useCase(districtId: "district", appState: nil)
 
@@ -123,7 +129,9 @@ struct SelectDistrictUseCaseTests {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectDistrictUseCase() }
+        } operation: {
+            SelectDistrictUseCase()
+        }
 
         let result = try await useCase(districtId: "missing", appState: state)
 
@@ -140,7 +148,9 @@ struct SelectDistrictUseCaseTests {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = MissingSceneDataFetcherSpy()
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectDistrictUseCase() }
+        } operation: {
+            SelectDistrictUseCase()
+        }
 
         await #expect(throws: AppError.self) {
             try await useCase(districtId: "district", appState: state)

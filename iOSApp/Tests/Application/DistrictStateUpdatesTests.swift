@@ -19,9 +19,10 @@ struct DistrictStateUpdatesTests {
     @Test("地区データの再読込開始時に旧地区・ルート状態を無効化する")
     func startingLoadInvalidatesOldDistrictAndRoute() {
         let route = AppStateFixture.route()
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [route], currentRouteId: route.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], currentRouteId: route.id
+            ))
         let oldDistrictRequest = state.wrappedValue?.districtLoadRequestId
         let oldRouteRequest = state.wrappedValue?.routeLoadRequestId
 
@@ -56,10 +57,11 @@ struct DistrictStateUpdatesTests {
         let state = Shared<AppState?>(value: AppStateFixture.state())
         let context = beginDistrictStateLoad(in: state)
 
-        #expect(applyDistrictStateResponse(
-            pack(routes: [], selectedRoute: "missing"),
-            districtId: "district", context: context, to: state
-        ))
+        #expect(
+            applyDistrictStateResponse(
+                pack(routes: [], selectedRoute: "missing"),
+                districtId: "district", context: context, to: state
+            ))
         #expect(state.wrappedValue?.districtState?.routes.isEmpty == true)
         #expect(state.wrappedValue?.routeState == nil)
     }
@@ -73,9 +75,10 @@ struct DistrictStateUpdatesTests {
         let before = state.wrappedValue
 
         #expect(staleContext.requestId != currentContext.requestId)
-        #expect(!applyDistrictStateResponse(
-            pack(), districtId: "district", context: staleContext, to: state
-        ))
+        #expect(
+            !applyDistrictStateResponse(
+                pack(), districtId: "district", context: staleContext, to: state
+            ))
         #expect(state.wrappedValue == before)
     }
 
@@ -85,15 +88,17 @@ struct DistrictStateUpdatesTests {
         let context = beginDistrictStateLoad(in: state)
         let before = state.wrappedValue
 
-        #expect(!applyDistrictStateResponse(
-            pack(), districtId: "unknown", context: context, to: state
-        ))
-        #expect(!applyDistrictStateResponse(
-            pack(), districtId: "district",
-            context: DistrictStateLoadContext(
-                requestId: context.requestId, sessionId: UUID()
-            ), to: state
-        ))
+        #expect(
+            !applyDistrictStateResponse(
+                pack(), districtId: "unknown", context: context, to: state
+            ))
+        #expect(
+            !applyDistrictStateResponse(
+                pack(), districtId: "district",
+                context: DistrictStateLoadContext(
+                    requestId: context.requestId, sessionId: UUID()
+                ), to: state
+            ))
         #expect(state.wrappedValue == before)
     }
 
@@ -103,9 +108,10 @@ struct DistrictStateUpdatesTests {
         let context = beginDistrictStateLoad(in: state)
 
         #expect(context.sessionId == nil)
-        #expect(!applyDistrictStateResponse(
-            pack(), districtId: "district", context: context, to: state
-        ))
+        #expect(
+            !applyDistrictStateResponse(
+                pack(), districtId: "district", context: context, to: state
+            ))
         clearDistrictState(in: state)
         #expect(state.wrappedValue == nil)
     }
@@ -113,9 +119,10 @@ struct DistrictStateUpdatesTests {
     @Test("地区選択の解除では新旧のリクエストを無効化する")
     func clearingDistrictInvalidatesOldRequests() {
         let route = AppStateFixture.route()
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [route], currentRouteId: route.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], currentRouteId: route.id
+            ))
         let firstRequest = state.wrappedValue?.districtLoadRequestId
         let firstRouteRequest = state.wrappedValue?.routeLoadRequestId
 

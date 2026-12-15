@@ -2,9 +2,9 @@ import Dependencies
 import Foundation
 import Testing
 #if canImport(Glibc)
-import Glibc
+    import Glibc
 #else
-import Darwin
+    import Darwin
 #endif
 @testable import Backend
 
@@ -14,13 +14,13 @@ struct EnvironmentTests {
     func parserIgnoresCommentsAndUnrelatedKeys() {
         let content = """
 
-        # comment
-        BROKEN
-        OTHER_KEY=old
-          COGNITO_USER_POOL_ID  =  ap-northeast-1_abc
+            # comment
+            BROKEN
+            OTHER_KEY=old
+              COGNITO_USER_POOL_ID  =  ap-northeast-1_abc
 
-        COGNITO_TEST_EMAIL = admin@example.com
-        """
+            COGNITO_TEST_EMAIL = admin@example.com
+            """
         #expect(Environment.value(for: "COGNITO_USER_POOL_ID", in: content) == "ap-northeast-1_abc")
         #expect(Environment.value(for: "COGNITO_TEST_EMAIL", in: content) == "admin@example.com")
         #expect(Environment.value(for: "UNKNOWN", in: content) == nil)
@@ -29,9 +29,9 @@ struct EnvironmentTests {
     @Test("シングル・ダブルクォートを取り除き、値中のイコールを保持する")
     func parserHandlesBothQuoteStyles() {
         let content = """
-        COGNITO_USER_POOL_ID = "ap-northeast-1_X=Y"
-        COGNITO_TEST_EMAIL = 'admin+test@example.com'
-        """
+            COGNITO_USER_POOL_ID = "ap-northeast-1_X=Y"
+            COGNITO_TEST_EMAIL = 'admin+test@example.com'
+            """
         #expect(Environment.value(for: "COGNITO_USER_POOL_ID", in: content) == "ap-northeast-1_X=Y")
         #expect(Environment.value(for: "COGNITO_TEST_EMAIL", in: content) == "admin+test@example.com")
     }
@@ -39,10 +39,10 @@ struct EnvironmentTests {
     @Test("途中の引用符と不揃いの引用符を意図せず削除しない")
     func parserDoesNotTrimUnmatchedQuotes() {
         let content = """
-        KEY_A= "unmatched'
-        KEY_B= one"two
-        KEY_C= 'a'
-        """
+            KEY_A= "unmatched'
+            KEY_B= one"two
+            KEY_C= 'a'
+            """
         #expect(Environment.value(for: "KEY_A", in: content) == "\"unmatched'")
         #expect(Environment.value(for: "KEY_B", in: content) == "one\"two")
         #expect(Environment.value(for: "KEY_C", in: content) == "a")
@@ -51,9 +51,9 @@ struct EnvironmentTests {
     @Test("同じキーが複数ある場合は最初の値を採用する")
     func firstMatchingKeyWins() {
         let content = """
-        KEY=first
-        KEY=second
-        """
+            KEY=first
+            KEY=second
+            """
         #expect(Environment.value(for: "KEY", in: content) == "first")
     }
 
@@ -102,11 +102,11 @@ struct EnvironmentTests {
     @Test("引用符の無い値と空の引用符は正確に返し、一文字だけの引用符は削除しない")
     func parsesEmptyAndUnpairedQuotedValues() {
         let content = """
-        EMPTY = ""
-        SINGLE = '
-        BARE = https://example.com/path?x=y
-        MISMATCH = 'unclosed"
-        """
+            EMPTY = ""
+            SINGLE = '
+            BARE = https://example.com/path?x=y
+            MISMATCH = 'unclosed"
+            """
         #expect(Environment.value(for: "EMPTY", in: content) == "")
         #expect(Environment.value(for: "SINGLE", in: content) == "'")
         #expect(Environment.value(for: "BARE", in: content) == "https://example.com/path?x=y")
@@ -116,10 +116,10 @@ struct EnvironmentTests {
     @Test("キーの前方一致やコメントに含まれる設定値を誤認しない")
     func parsesExactKeysOnly() {
         let content = """
-        # TARGET = should-ignore
-        TARGET_SUFFIX = should-ignore
-        TARGET = actual
-        """
+            # TARGET = should-ignore
+            TARGET_SUFFIX = should-ignore
+            TARGET = actual
+            """
         #expect(Environment.value(for: "TARGET", in: content) == "actual")
         #expect(Environment.value(for: "TARGET_SUFFIX", in: content) == "should-ignore")
         #expect(Environment.value(for: "NON_EXISTENT", in: content) == nil)

@@ -27,7 +27,7 @@ struct SelectFestivalUseCaseTests {
         let appState = Shared<AppState?>(value: AppState(festivalPack: currentPack))
         let originalAppState = appState.wrappedValue
         let dataFetcher = SelectFestivalDataFetcherSpy(responses: [
-            .failure(SelectFestivalTestError.fetch), .success(nextPack)
+            .failure(SelectFestivalTestError.fetch), .success(nextPack),
         ])
         let userDefaults = DefaultUserDefaultsSpy()
         let signOutSpy = SignInSignOutSpy()
@@ -68,7 +68,9 @@ struct SelectFestivalUseCaseTests {
             $0.installTestSpies()
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectFestivalUseCase() }
+        } operation: {
+            SelectFestivalUseCase()
+        }
         let state = Shared<AppState?>(value: AppStateFixture.state())
         let original = state.wrappedValue
 
@@ -94,7 +96,9 @@ struct SelectFestivalUseCaseTests {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectFestivalUseCase() }
+        } operation: {
+            SelectFestivalUseCase()
+        }
 
         let result = try await useCase(
             festivalId: "festival", appState: state, signOutCurrentUser: false
@@ -125,7 +129,9 @@ struct SelectFestivalUseCaseTests {
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
             $0.authProvider = auth
-        } operation: { SelectFestivalUseCase() }
+        } operation: {
+            SelectFestivalUseCase()
+        }
 
         await #expect(throws: SelectFestivalTestError.fetch) {
             try await useCase(festivalId: "festival", appState: state)
@@ -157,7 +163,9 @@ struct SelectFestivalUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneDataFetcherKey.self] = fetcher
             $0[SceneSessionCoordinatorKey.self] = coordinator
-        } operation: { SelectFestivalUseCase() }
+        } operation: {
+            SelectFestivalUseCase()
+        }
 
         await #expect(throws: CancellationError.self) {
             try await useCase(festivalId: "festival", appState: state)
@@ -185,7 +193,9 @@ struct SelectFestivalUseCaseTests {
             $0[SceneDataFetcherKey.self] = fetcher
             $0[SceneSessionCoordinatorKey.self] = coordinator
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SelectFestivalUseCase() }
+        } operation: {
+            SelectFestivalUseCase()
+        }
 
         await #expect(throws: CancellationError.self) {
             try await useCase(festivalId: "festival", appState: state)

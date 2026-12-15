@@ -19,7 +19,7 @@ public struct District: Entity, Identifiable {
     public var image: ImagePath
     public var visibility: Visibility
     public var isEditable: Bool
-    
+
     public init(
         id: String,
         name: String,
@@ -56,7 +56,7 @@ public struct Performance: Entity {
     public let districtId: District.ID
     public var performer: String = ""
     @NullEncodable public var description: String?
-    
+
     public init(
         id: String,
         name: String = "",

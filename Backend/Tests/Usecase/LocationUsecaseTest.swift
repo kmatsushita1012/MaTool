@@ -11,8 +11,11 @@ struct LocationUsecaseTest {
     func query_正常_公開期間中は一覧を返す() async throws {
         let festivalId = "festival-1"
         let districtId = "district-1"
-        let location = FloatLocation.mock(id: "loc-1", districtId: districtId, coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
-        let period = Period(editionId: "edition-1", date: .from(now), start: .init(hour: 0, minute: 0), end: .init(hour: 23, minute: 59))
+        let location = FloatLocation.mock(
+            id: "loc-1", districtId: districtId, coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
+        let period = Period(
+            editionId: "edition-1", date: .from(now), start: .init(hour: 0, minute: 0), end: .init(hour: 23, minute: 59)
+        )
         let repository = LocationRepositoryMock(queryHandler: { _ in [location] })
 
         let subject = make(
@@ -94,7 +97,8 @@ struct LocationUsecaseTest {
 
     @Test
     func put_異常_権限不一致() async {
-        let location = FloatLocation.mock(id: "loc-2", districtId: "district-1", coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
+        let location = FloatLocation.mock(
+            id: "loc-2", districtId: "district-1", coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
         let subject = make()
 
         await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
@@ -224,7 +228,8 @@ private extension LocationUsecaseTest {
         locationRepository: LocationRepositoryMock = .init(),
         districtRepository: DistrictRepositoryMock = .init(),
         periodRepository: PeriodRepositoryMock = .init(queryByEditionHandler: { _ in [] }),
-        activeEditionRepository: ActiveEditionRepositoryProtocol = ActiveEditionRepositorySpy(getHandler: { festivalId in
+        activeEditionRepository: ActiveEditionRepositoryProtocol = ActiveEditionRepositorySpy(getHandler: {
+            festivalId in
             ActiveEdition(festivalId: festivalId, editionId: "edition-1")
         }),
         editionRepository: EditionRepositoryProtocol = EditionRepositorySpy(getHandler: { id in

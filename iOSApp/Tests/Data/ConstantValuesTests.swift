@@ -24,11 +24,12 @@ struct ConstantValuesTests {
         #expect(actual.admobAppId == nil)
         #expect(actual.publicMapInterstitialAdUnitId == nil)
         #expect(actual.publicMapBannerAdUnitId == nil)
-        #expect(SponsorshipProductID.allCases.map(\.rawValue) == [
-            "sponsorship.silver.single", "sponsorship.silver.annual",
-            "sponsorship.gold.single", "sponsorship.gold.annual",
-            "sponsorship.platinum.single", "sponsorship.platinum.annual"
-        ])
+        #expect(
+            SponsorshipProductID.allCases.map(\.rawValue) == [
+                "sponsorship.silver.single", "sponsorship.silver.annual",
+                "sponsorship.gold.single", "sponsorship.gold.annual",
+                "sponsorship.platinum.single", "sponsorship.platinum.annual",
+            ])
         #expect(Set(SponsorshipProductID.allCases.map(\.rawValue)).count == 6)
     }
 

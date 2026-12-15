@@ -10,7 +10,8 @@ enum InfoImageColorScheme {
 
     static func supportsThemeSwitch(lightPath: String?, darkPath: String?) -> Bool {
         guard let lightPath = normalizedPath(lightPath),
-              let darkPath = normalizedPath(darkPath) else {
+            let darkPath = normalizedPath(darkPath)
+        else {
             return false
         }
         return lightPath != darkPath
@@ -43,9 +44,10 @@ enum InfoImageColorScheme {
 
     private static func normalizedPath(_ path: String?) -> String? {
         guard let path = path?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !path.isEmpty,
-              let url = URL(string: path),
-              url.scheme != nil else {
+            !path.isEmpty,
+            let url = URL(string: path),
+            url.scheme != nil
+        else {
             return nil
         }
         return path
@@ -123,18 +125,18 @@ struct InfoHeaderImageView: View {
                 imageSize = size
                 loadedImagePath = imagePath
             }
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .bottomTrailing) {
-                    if loadedImagePath == imagePath, let imageSize {
-                        InfoImageTitleOverlay(
-                            title: title,
-                            subtitle: subtitle,
-                            isVertical: imageSize.height > imageSize.width
-                        )
-                        .padding(16)
-                    }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottomTrailing) {
+                if loadedImagePath == imagePath, let imageSize {
+                    InfoImageTitleOverlay(
+                        title: title,
+                        subtitle: subtitle,
+                        isVertical: imageSize.height > imageSize.width
+                    )
+                    .padding(16)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 }
@@ -154,7 +156,7 @@ private struct InfoImageTitleOverlay: View {
         CGSize(width: 1.5, height: 0),
         CGSize(width: -1.5, height: 1.5),
         CGSize(width: 0, height: 1.5),
-        CGSize(width: 1.5, height: 1.5)
+        CGSize(width: 1.5, height: 1.5),
     ]
 
     private var outlineColor: Color {

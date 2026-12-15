@@ -157,9 +157,10 @@ private struct PasswordUIKitTextField: UIViewRepresentable {
             textField.text = currentText
 
             if let selectionOffsets,
-               let start = textField.position(from: textField.beginningOfDocument, offset: selectionOffsets.0),
-               let end = textField.position(from: textField.beginningOfDocument, offset: selectionOffsets.1),
-               let selection = textField.textRange(from: start, to: end) {
+                let start = textField.position(from: textField.beginningOfDocument, offset: selectionOffsets.0),
+                let end = textField.position(from: textField.beginningOfDocument, offset: selectionOffsets.1),
+                let selection = textField.textRange(from: start, to: end)
+            {
                 textField.selectedTextRange = selection
             }
 

@@ -12,7 +12,7 @@ struct SponsorshipProductTests {
                 product(.goldSingle, .nonRenewingSubscription, displayPrice: "¥2,000"),
                 product(.goldAnnual, .autoRenewableSubscription, displayPrice: "¥3,000", groupID: "gold-group"),
                 product(.platinumSingle, .nonRenewingSubscription, displayPrice: "¥5,000"),
-                product(.platinumAnnual, .autoRenewableSubscription, displayPrice: "¥6,000", groupID: "platinum-group")
+                product(.platinumAnnual, .autoRenewableSubscription, displayPrice: "¥6,000", groupID: "platinum-group"),
             ]
         )
 
@@ -36,7 +36,9 @@ struct SponsorshipProductTests {
         #expect(catalog.product(plan: .platinum, mode: .annual)?.id == .platinumAnnual)
         #expect(catalog.product(plan: .platinum, mode: .annual)?.mode == .annual)
         #expect(catalog.product(plan: .platinum, mode: .annual)?.displayPrice == "¥6,000")
-        #expect(catalog.product(plan: .platinum, mode: .annual)?.displayName == SponsorshipProductID.platinumAnnual.rawValue)
+        #expect(
+            catalog.product(plan: .platinum, mode: .annual)?.displayName == SponsorshipProductID.platinumAnnual.rawValue
+        )
     }
 
     @Test("商品が欠落している場合は部分カタログを返さない")
@@ -46,10 +48,13 @@ struct SponsorshipProductTests {
             product(.silverAnnual, .autoRenewableSubscription, groupID: "silver-group"),
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "gold-group"),
-            product(.platinumSingle, .nonRenewingSubscription)
+            product(.platinumSingle, .nonRenewingSubscription),
         ]
 
-        #expect(throws: AppError.system(.unexpected("協賛商品 \(SponsorshipProductID.platinumAnnual.rawValue) がApp Storeに見つかりません。"))) {
+        #expect(
+            throws: AppError.system(
+                .unexpected("協賛商品 \(SponsorshipProductID.platinumAnnual.rawValue) がApp Storeに見つかりません。"))
+        ) {
             try SponsorshipProductCatalog.make(storeProducts: products)
         }
     }
@@ -58,7 +63,10 @@ struct SponsorshipProductTests {
     func rejectsWrongStoreKitProductKind() {
         let products = SponsorshipProductID.allCases.map { product($0, .autoRenewableSubscription) }
 
-        #expect(throws: AppError.validation(.badRequest("協賛商品 \(SponsorshipProductID.silverSingle.rawValue) の商品種別が設定と一致しません。"))) {
+        #expect(
+            throws: AppError.validation(
+                .badRequest("協賛商品 \(SponsorshipProductID.silverSingle.rawValue) の商品種別が設定と一致しません。"))
+        ) {
             try SponsorshipProductCatalog.make(storeProducts: products)
         }
     }
@@ -67,11 +75,13 @@ struct SponsorshipProductTests {
     func rejectsNonAnnualSubscriptionPeriod() {
         let products = [
             product(.silverSingle, .nonRenewingSubscription),
-            product(.silverAnnual, .autoRenewableSubscription, period: SubscriptionPeriod(value: 1, unit: .month), groupID: "silver-group"),
+            product(
+                .silverAnnual, .autoRenewableSubscription, period: SubscriptionPeriod(value: 1, unit: .month),
+                groupID: "silver-group"),
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "gold-group"),
             product(.platinumSingle, .nonRenewingSubscription),
-            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group")
+            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group"),
         ]
 
         #expect(throws: AppError.validation(.badRequest("年額協賛商品の購読期間は1年にしてください。"))) {
@@ -87,7 +97,7 @@ struct SponsorshipProductTests {
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "shared-group"),
             product(.platinumSingle, .nonRenewingSubscription),
-            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group")
+            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group"),
         ]
 
         #expect(throws: AppError.validation(.badRequest("協賛プランごとに別の購読グループを設定してください。"))) {

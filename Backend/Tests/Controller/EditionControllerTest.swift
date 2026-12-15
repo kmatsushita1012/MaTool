@@ -60,10 +60,11 @@ struct EditionControllerTest {
         let edition = Edition(id: "edition-1", festivalId: "festival-1", year: 2026)
         let expected = EditionPack(edition: edition, periods: [])
         var receivedYear: Int?
-        let subject = make(usecase: EditionUsecaseSpy(getHandler: { _, year, _ in
-            receivedYear = year
-            return expected
-        }))
+        let subject = make(
+            usecase: EditionUsecaseSpy(getHandler: { _, year, _ in
+                receivedYear = year
+                return expected
+            }))
         var request = Application.Request.make(
             method: .get,
             path: "/v1/festivals/festival-1/editions/2026",
@@ -84,11 +85,12 @@ struct EditionControllerTest {
         let pack = EditionPack(edition: edition, periods: [])
         var receivedYear: Int?
         var receivedPack: EditionPack?
-        let subject = make(usecase: EditionUsecaseSpy(putHandler: { _, year, body, _ in
-            receivedYear = year
-            receivedPack = body
-            return body
-        }))
+        let subject = make(
+            usecase: EditionUsecaseSpy(putHandler: { _, year, body, _ in
+                receivedYear = year
+                receivedPack = body
+                return body
+            }))
         var request = Application.Request.make(
             method: .put,
             path: "/v1/festivals/festival-1/editions/2026",
@@ -109,10 +111,11 @@ struct EditionControllerTest {
     func putActive_FormのEditionIDをUsecaseへ渡す() async throws {
         let expected = ActiveEdition(festivalId: "festival-1", editionId: "edition-2024")
         var receivedEditionId: Edition.ID?
-        let subject = make(usecase: EditionUsecaseSpy(putActiveHandler: { _, editionId, _ in
-            receivedEditionId = editionId
-            return expected
-        }))
+        let subject = make(
+            usecase: EditionUsecaseSpy(putActiveHandler: { _, editionId, _ in
+                receivedEditionId = editionId
+                return expected
+            }))
         var request = Application.Request.make(
             method: .put,
             path: "/v1/festivals/festival-1/active-edition",

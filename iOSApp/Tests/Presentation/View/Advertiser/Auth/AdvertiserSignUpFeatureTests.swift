@@ -10,7 +10,9 @@ struct AdvertiserSignUpFeatureTests {
         let spy = AdvertiserAuthUsecaseSpy()
         let store = TestStore(initialState: AdvertiserSignUpFeature.State()) {
             AdvertiserSignUpFeature()
-        } withDependencies: { $0.advertiserAuthUsecase = spy }
+        } withDependencies: {
+            $0.advertiserAuthUsecase = spy
+        }
 
         await store.send(.signUpTapped) {
             $0.errorMessage = "メールアドレスを入力してください。"
@@ -50,7 +52,9 @@ struct AdvertiserSignUpFeatureTests {
         initial.passwordConfirmation = "secret"
         let store = TestStore(initialState: initial) {
             AdvertiserSignUpFeature()
-        } withDependencies: { $0.advertiserAuthUsecase = spy }
+        } withDependencies: {
+            $0.advertiserAuthUsecase = spy
+        }
 
         await store.send(.signUpTapped) {
             $0.isLoading = true
@@ -84,7 +88,9 @@ struct AdvertiserSignUpFeatureTests {
         initial.isAwaitingConfirmation = true
         let store = TestStore(initialState: initial) {
             AdvertiserSignUpFeature()
-        } withDependencies: { $0.advertiserAuthUsecase = spy }
+        } withDependencies: {
+            $0.advertiserAuthUsecase = spy
+        }
         store.exhaustivity = .off
 
         await store.send(.confirmationTapped) {
@@ -108,7 +114,9 @@ struct AdvertiserSignUpFeatureTests {
         initial.errorMessage = "old"
         let store = TestStore(initialState: initial) {
             AdvertiserSignUpFeature()
-        } withDependencies: { $0.advertiserAuthUsecase = spy }
+        } withDependencies: {
+            $0.advertiserAuthUsecase = spy
+        }
         store.exhaustivity = .off
 
         await store.send(.confirmationTapped)

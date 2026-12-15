@@ -75,7 +75,9 @@ struct AdvertiserDashboardFeature {
                 state.isLoading = false
                 switch preparation.stores {
                 case .success(let stores):
-                    state.stores = stores.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                    state.stores = stores.sorted {
+                        $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+                    }
                 case .failure(let error):
                     state.alert = .error("店舗情報を取得できませんでした。\n\(error.message)")
                 }
@@ -101,11 +103,12 @@ struct AdvertiserDashboardFeature {
                 return .none
 
             case .storeTapped(let store):
-                state.destination = .storeDashboard(StoreDashboardFeature.State(
-                    store: store,
-                    festivals: state.festivals,
-                    storeCreditCatalog: state.$storeCreditCatalog
-                ))
+                state.destination = .storeDashboard(
+                    StoreDashboardFeature.State(
+                        store: store,
+                        festivals: state.festivals,
+                        storeCreditCatalog: state.$storeCreditCatalog
+                    ))
                 return .none
 
             case .changePasswordTapped:
@@ -127,12 +130,13 @@ struct AdvertiserDashboardFeature {
 
             case .settingsPrepared(.success(let preparation)):
                 state.isSettingsLoading = false
-                state.destination = .settings(SettingsFeature.State(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: state.userRole,
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    SettingsFeature.State(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: state.userRole,
+                        appState: state.$appState
+                    ))
                 return .none
 
             case .settingsPrepared(.failure(let error)):
@@ -142,18 +146,19 @@ struct AdvertiserDashboardFeature {
 
             case .destination(.presented(.storeCreate(.saveReceived(.success(.created(let store)))))):
                 state.stores.upsert(store)
-                state.destination = .storeDashboard(StoreDashboardFeature.State(
-                    store: store,
-                    festivals: state.festivals,
-                    storeCreditCatalog: state.$storeCreditCatalog
-                ))
+                state.destination = .storeDashboard(
+                    StoreDashboardFeature.State(
+                        store: store,
+                        festivals: state.festivals,
+                        storeCreditCatalog: state.$storeCreditCatalog
+                    ))
                 return .none
 
             case .destination(.presented(.storeDashboard(let childAction))):
                 switch childAction {
                 case .pauseReceived(.success(let store)),
-                     .destination(.presented(.storeEdit(.saveReceived(.success(.updated(let store)))))),
-                     .adImagesSaveReceived(.success(let store)):
+                    .destination(.presented(.storeEdit(.saveReceived(.success(.updated(let store)))))),
+                    .adImagesSaveReceived(.success(let store)):
                     state.stores.upsert(store)
                 default:
                     break

@@ -184,11 +184,12 @@ struct ApplicationTest {
                 AuthMiddleware(path: "/")
                 RouteRouterSpy(recorder: recorder)
             }
-            return await app.handle(.make(
-                method: .get,
-                path: "/route",
-                headers: ["authorization": "Bearer token"]
-            ))
+            return await app.handle(
+                .make(
+                    method: .get,
+                    path: "/route",
+                    headers: ["authorization": "Bearer token"]
+                ))
         }
 
         #expect(response.statusCode == 200)
@@ -269,17 +270,20 @@ struct ApplicationTest {
             await sequence.append("first-after")
             return response
         }
-        app.get(path: "/route", { request, next in
-            await sequence.append("second-before")
-            let response = try await next(request)
-            await sequence.append("second-after")
-            return response
-        }, { request, next in
-            await sequence.append("third-before")
-            let response = try await next(request)
-            await sequence.append("third-after")
-            return response
-        })
+        app.get(
+            path: "/route",
+            { request, next in
+                await sequence.append("second-before")
+                let response = try await next(request)
+                await sequence.append("second-after")
+                return response
+            },
+            { request, next in
+                await sequence.append("third-before")
+                let response = try await next(request)
+                await sequence.append("third-after")
+                return response
+            })
         app.get(path: "/route") { _, _ in
             await sequence.append("endpoint")
             return try .success()
@@ -288,7 +292,11 @@ struct ApplicationTest {
         let response = await app.handle(.make(method: .get, path: "/route"))
 
         #expect(response.statusCode == 200)
-        #expect(await sequence.values == ["first-before", "second-before", "third-before", "endpoint", "third-after", "second-after", "first-after"])
+        #expect(
+            await sequence.values == [
+                "first-before", "second-before", "third-before", "endpoint", "third-after", "second-after",
+                "first-after",
+            ])
     }
 }
 

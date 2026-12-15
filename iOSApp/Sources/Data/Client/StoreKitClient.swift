@@ -108,7 +108,8 @@ actor StoreKitClient: StoreKitClientProtocol {
         let products = try await Product.products(for: configuredIds)
         productsById.merge(Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })) { _, new in new }
         let order = Dictionary(uniqueKeysWithValues: configuredIds.enumerated().map { ($1, $0) })
-        return products
+        return
+            products
             .map {
                 StoreCreditProduct(
                     id: $0.id,
@@ -175,7 +176,8 @@ actor StoreKitClient: StoreKitClientProtocol {
         } catch {
             let nsError = error as NSError
             if nsError.domain == NSURLErrorDomain,
-               nsError.code == NSURLErrorCancelled || nsError.code == NSURLErrorUserCancelledAuthentication {
+                nsError.code == NSURLErrorCancelled || nsError.code == NSURLErrorUserCancelledAuthentication
+            {
                 return false
             }
             throw error

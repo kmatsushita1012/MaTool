@@ -30,7 +30,7 @@ extension Application.Response {
             body: json
         )
     }
-    
+
     static func success() throws -> Self {
         return .init(
             statusCode: 200,
@@ -54,7 +54,7 @@ extension Application.Response {
         print(error)
         if let apiError = error as? Error {
             let body = apiError.response
-            
+
             return Self(
                 statusCode: apiError.statusCode,
                 headers: ["Content-Type": "application/json"],
@@ -62,7 +62,7 @@ extension Application.Response {
             )
         } else {
             let body = ErrorResponse(message: "Internal Server Error", localizedDescription: "予期しないエラーが発生しました。")
-            
+
             return Self(
                 statusCode: 500,
                 headers: ["Content-Type": "application/json"],
