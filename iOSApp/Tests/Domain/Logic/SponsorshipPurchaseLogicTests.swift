@@ -5,17 +5,17 @@ import Testing
 
 struct SponsorshipPurchaseLogicTests {
     private let ownerId = "00000000-0000-0000-0000-000000000051"
-    private let ownerToken = UUID(uuidString: "00000000-0000-0000-0000-000000000051")!
+    private let ownerToken = UUID.fixture("00000000-0000-0000-0000-000000000051")
 
     @Test("6商品をplan・購入mode・年額商品へ対応付ける")
     func mapsProductDefinitions() {
         #expect(
             SponsorshipProductID.allCases.map(\.plan) == [
-                .silver, .silver, .gold, .gold, .platinum, .platinum,
+                .silver, .silver, .gold, .gold, .platinum, .platinum
             ])
         #expect(
             SponsorshipProductID.allCases.map(\.purchaseMode) == [
-                .single, .annual, .single, .annual, .single, .annual,
+                .single, .annual, .single, .annual, .single, .annual
             ])
         #expect(SponsorshipProductID.silverSingle.annualProductID == .silverAnnual)
         #expect(SponsorshipProductID.goldAnnual.annualProductID == .goldAnnual)
@@ -148,7 +148,7 @@ struct SponsorshipPurchaseLogicTests {
                     SponsorshipPurchaseDraft(
                         festivalId: "festival", productId: .goldSingle, name: "Sponsor",
                         ownerId: ownerId, appAccountToken: ownerToken, transactionId: nil
-                    ),
+                    )
                 ]
             ) == .ambiguous)
         #expect(
@@ -172,7 +172,7 @@ struct SponsorshipPurchaseLogicTests {
                     festivalId: "festival-a", productId: .goldSingle, name: "Updated",
                     ownerId: ownerId, appAccountToken: ownerToken, transactionId: "tx-1"
                 ),
-                otherProduct,
+                otherProduct
             ])
         let appended = SponsorshipPurchaseDraft(
             festivalId: "festival-d", productId: .platinumAnnual, name: "D",

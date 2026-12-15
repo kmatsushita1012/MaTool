@@ -56,7 +56,7 @@ struct SponsorshipRepository: SponsorshipRepositoryProtocol {
             indexName: nil,
             keyConditions: [
                 .equals("pk", "PURCHASESOURCE#\(sourceTransactionId)"),
-                .beginsWith("sk", "SPONSORSHIP#"),
+                .beginsWith("sk", "SPONSORSHIP#")
             ],
             filterConditions: [],
             limit: nil,

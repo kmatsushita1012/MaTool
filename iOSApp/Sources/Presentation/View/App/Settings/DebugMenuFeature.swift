@@ -10,9 +10,9 @@
             var customStage: String
 
             init() {
-                @Dependency(UserDefaltsManagerKey.self) var userDefaultsManager
-                self.apiEnvironment = userDefaultsManager.debugAPIEnvironment ?? .dev
-                self.customStage = userDefaultsManager.debugAPICustomStage ?? ""
+                @Dependency(\.debugAPISettingsUseCase) var debugAPISettingsUseCase
+                self.apiEnvironment = debugAPISettingsUseCase.debugAPIEnvironment() ?? .dev
+                self.customStage = debugAPISettingsUseCase.debugAPICustomStage() ?? ""
             }
         }
 
@@ -22,7 +22,7 @@
             case closeTapped
         }
 
-        @Dependency(UserDefaltsManagerKey.self) private var userDefaultsManager
+        @Dependency(\.debugAPISettingsUseCase) private var debugAPISettingsUseCase
         @Dependency(\.dismiss) private var dismiss
 
         var body: some ReducerOf<Self> {
@@ -30,10 +30,10 @@
             Reduce { state, action in
                 switch action {
                 case .binding(\.apiEnvironment):
-                    userDefaultsManager.saveDebugAPIEnvironment(state.apiEnvironment)
+                    debugAPISettingsUseCase.saveDebugAPIEnvironment(state.apiEnvironment)
                     return .none
                 case .binding(\.customStage):
-                    userDefaultsManager.saveDebugAPICustomStage(state.customStage)
+                    debugAPISettingsUseCase.saveDebugAPICustomStage(state.customStage)
                     return .none
                 case .binding:
                     return .none

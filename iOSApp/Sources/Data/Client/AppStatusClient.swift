@@ -25,9 +25,9 @@ extension DependencyValues {
 
 // MARK: - AppStatusClientProtocol
 protocol AppStatusClientProtocol {
+    func currentVersion() -> String
     func checkStatus() async -> StatusCheckResult?
     func checkStatus(currentVersion: String) async -> StatusCheckResult?
-    static func getCurrentVersion() -> String
 }
 
 // MARK: - AppStatusClient
@@ -36,6 +36,10 @@ actor AppStatusClient: AppStatusClientProtocol {
     private var status: AppStatus?
     private let urlString: String
     private let session: URLSession
+
+    nonisolated func currentVersion() -> String {
+        Self.getCurrentVersion()
+    }
 
     init(urlString: String, session: URLSession = .shared, cachedStatus: AppStatus? = nil) {
         self.urlString = urlString

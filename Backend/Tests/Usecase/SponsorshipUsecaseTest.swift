@@ -15,7 +15,7 @@ struct SponsorshipUsecaseTest {
             makeSponsorship("platinum-b", edition: edition, name: "Beta", plan: .platinum, owner: "private-owner-4"),
             makeSponsorship("platinum-a", edition: edition, name: "Alpha", plan: .platinum, owner: "private-owner-3"),
             makeSponsorship("silver-a", edition: edition, name: "Alpha", plan: .silver),
-            makeSponsorship("revoked", edition: edition, name: "Hidden", plan: .platinum, revoked: true),
+            makeSponsorship("revoked", edition: edition, name: "Hidden", plan: .platinum, revoked: true)
         ]
         let result = try await withUsecase(edition: edition, sponsorships: items) {
             try await $0.publicSponsorships(festivalId: edition.festivalId)
@@ -68,7 +68,7 @@ struct SponsorshipUsecaseTest {
             currentSecond, currentFirst, revoked,
             makeSponsorship("old", edition: old, name: "Old", plan: .platinum, owner: "owner"),
             missingEdition,
-            makeSponsorship("no-active", edition: missingActiveEdition, name: "No active", plan: .gold, owner: "owner"),
+            makeSponsorship("no-active", edition: missingActiveEdition, name: "No active", plan: .gold, owner: "owner")
         ])
         let activeEditions = ActiveEditionRepositorySpy(getHandler: { festivalId in
             switch festivalId {

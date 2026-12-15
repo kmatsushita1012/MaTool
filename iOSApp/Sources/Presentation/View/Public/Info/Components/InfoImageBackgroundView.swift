@@ -156,7 +156,7 @@ private struct InfoImageTitleOverlay: View {
         CGSize(width: 1.5, height: 0),
         CGSize(width: -1.5, height: 1.5),
         CGSize(width: 0, height: 1.5),
-        CGSize(width: 1.5, height: 1.5),
+        CGSize(width: 1.5, height: 1.5)
     ]
 
     private var outlineColor: Color {

@@ -59,7 +59,7 @@ struct AppStoreNotificationHistoryRecoveryTest {
 private func makePurchase() -> VerifiedPurchase {
     VerifiedPurchase(
         transactionId: "transaction-1",
-        appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        appAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         productId: "credit-500",
         purchasedAt: Date(timeIntervalSince1970: 500),
         environment: "Sandbox",

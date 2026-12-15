@@ -96,7 +96,7 @@ struct RouteDataFetcherTests {
         #expect(calls.map(\.method) == ["POST", "PUT", "DELETE"])
         #expect(
             calls.map(\.path) == [
-                "/districts/district/routes", "/routes/route", "/routes/route",
+                "/districts/district/routes", "/routes/route", "/routes/route"
             ])
         #expect(calls.allSatisfy { $0.accessToken == "token" })
         #expect(calls[0].body != nil)

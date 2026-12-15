@@ -71,7 +71,7 @@ struct LocationDataFetcherTests {
         #expect(calls.map(\.method) == ["PUT", "DELETE"])
         #expect(
             calls.map(\.path) == [
-                "/districts/district/locations", "/districts/district/locations",
+                "/districts/district/locations", "/districts/district/locations"
             ])
         #expect(calls.allSatisfy { $0.accessToken == "token" })
         #expect(calls[0].body != nil)

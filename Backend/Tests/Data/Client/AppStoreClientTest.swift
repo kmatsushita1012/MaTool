@@ -27,7 +27,7 @@ struct AppStoreClientTest {
     @Test("購読開始・更新・返金・返金取消を別の通知種別として表す")
     func notificationTypesCoverSubscriptionLifecycle() {
         let types: [VerifiedPurchaseNotificationType] = [
-            .subscribed, .didRenew, .refund, .refundReversed,
+            .subscribed, .didRenew, .refund, .refundReversed
         ]
 
         #expect(types == [.subscribed, .didRenew, .refund, .refundReversed])

@@ -106,7 +106,7 @@ struct StoreDataFetcherTests {
 private func makeStore() -> Store {
     Store(
         id: "store", festivalId: "festival", ownerId: "owner",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Shop", businessHours: "10:00-18:00",
         createdAt: Date(timeIntervalSince1970: 1_700_000_000),
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000)

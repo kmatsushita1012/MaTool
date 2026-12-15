@@ -10,6 +10,7 @@ struct DebugMenuFeatureTests {
         let userDefaults = DefaultUserDefaultsSpy()
         let initial = withDependencies {
             $0[UserDefaltsManagerKey.self] = userDefaults
+            $0.debugAPISettingsUseCase = DebugAPISettingsUseCase()
         } operation: {
             DebugMenuFeature.State()
         }
@@ -17,6 +18,7 @@ struct DebugMenuFeatureTests {
             DebugMenuFeature()
         } withDependencies: {
             $0[UserDefaltsManagerKey.self] = userDefaults
+            $0.debugAPISettingsUseCase = DebugAPISettingsUseCase()
         }
 
         #expect(store.state.apiEnvironment == .dev)
@@ -40,6 +42,7 @@ struct DebugMenuFeatureTests {
         let userDefaults = DefaultUserDefaultsSpy()
         let initial = withDependencies {
             $0[UserDefaltsManagerKey.self] = userDefaults
+            $0.debugAPISettingsUseCase = DebugAPISettingsUseCase()
         } operation: {
             DebugMenuFeature.State()
         }
@@ -47,6 +50,7 @@ struct DebugMenuFeatureTests {
             DebugMenuFeature()
         } withDependencies: {
             $0[UserDefaltsManagerKey.self] = userDefaults
+            $0.debugAPISettingsUseCase = DebugAPISettingsUseCase()
             $0.dismiss = DismissEffect { dismissCount += 1 }
         }
 

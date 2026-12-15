@@ -81,7 +81,7 @@ struct ImageEditFeature {
                 .light: .unchanged,
                 .dark: .unchanged,
                 .banner: .unchanged,
-                .interstitial: .unchanged,
+                .interstitial: .unchanged
             ]
         }
 
@@ -162,7 +162,7 @@ struct ImageEditFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(PhotoLibraryClientKey.self) var photoLibraryClient
+    @Dependency(\.loadPhotoLibraryImageUseCase) var loadPhotoLibraryImageUseCase
     @Dependency(UploadImageUseCaseKey.self) var uploadImageUseCase
 
     private enum UploadTaskID: Hashable { case upload }
@@ -188,10 +188,10 @@ struct ImageEditFeature {
                 state.failureMessages[mode] = nil
                 state.activeUploadID = id
                 state.drafts[mode] = .loading
-                let photoLibraryClient = self.photoLibraryClient
+                let loadPhotoLibraryImageUseCase = self.loadPhotoLibraryImageUseCase
                 return .run { send in
                     do {
-                        guard let data = try await photoLibraryClient.loadImageData(from: item) else {
+                        guard let data = try await loadPhotoLibraryImageUseCase.loadImageData(from: item) else {
                             await send(
                                 .photoDataFailed(
                                     id: id,
@@ -273,7 +273,7 @@ struct ImageEditFeature {
                     .light: .unchanged,
                     .dark: .unchanged,
                     .banner: .unchanged,
-                    .interstitial: .unchanged,
+                    .interstitial: .unchanged
                 ]
                 state.activeUploadID = nil
                 state.selectedPhotoItem = nil

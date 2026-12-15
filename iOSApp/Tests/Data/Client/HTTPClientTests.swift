@@ -86,7 +86,7 @@ struct HTTPClientTests {
             path: "/routes",
             query: [
                 "name": "町名", "count": 3, "ratio": 1.5,
-                "enabled": true, "ignored": ["unhandled"],
+                "enabled": true, "ignored": ["unhandled"]
             ])
 
         let request = try #require(CacheTestURLProtocol.recordedRequests().first)
@@ -218,12 +218,21 @@ private final class CacheTestURLProtocol: URLProtocol {
             let value = request.value(forHTTPHeaderField: "Authorization") == nil ? "guest" : "signed-in"
             data = Data("{\"value\":\"\(value)\"}".utf8)
         }
-        let response = HTTPURLResponse(
-            url: request.url!,
-            statusCode: request.url?.path == "/server-error" ? 503 : 200,
-            httpVersion: "HTTP/1.1",
-            headerFields: ["Cache-Control": "public, max-age=3600"]
-        )!
+        guard let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        guard
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: url.path == "/server-error" ? 503 : 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Cache-Control": "public, max-age=3600"]
+            )
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .allowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)

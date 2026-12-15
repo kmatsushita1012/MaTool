@@ -54,7 +54,7 @@ struct DistrictIntroductionRootFeature {
                 return .run { [festival = state.festival] send in
                     await imageCacheClient.preload(paths: [
                         festival.image.light,
-                        festival.image.dark,
+                        festival.image.dark
                     ])
                     await send(.festivalImagePreloaded)
                 }

@@ -134,8 +134,8 @@ final class ReplayController: ObservableObject {
     private static func interpolateCoordinates(_ coords: [Coordinate], step: CLLocationDistance) -> [Coordinate] {
         guard coords.count > 1, step > 0 else { return coords }
 
+        guard var prev = coords.first else { return coords }
         var result: [Coordinate] = []
-        var prev = coords.first!
         result.append(prev)
 
         for next in coords.dropFirst() {

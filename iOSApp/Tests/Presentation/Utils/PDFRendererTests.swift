@@ -148,12 +148,12 @@ struct PDFRendererTests {
                 textSize: CGSize(width: 10, height: 10),
                 padding: 2,
                 margin: 5
-            ),
+            )
         ]
         let occupiedRects = [
             CGRect(x: 49, y: 1, width: 14, height: 14),
             CGRect(x: 49, y: 25, width: 14, height: 14),
-            CGRect(x: 25, y: 25, width: 14, height: 14),
+            CGRect(x: 25, y: 25, width: 14, height: 14)
         ]
 
         let placements = planner.placeCaptions(inputs: inputs, occupiedRects: occupiedRects)
@@ -180,14 +180,14 @@ struct PDFRendererTests {
                 textSize: CGSize(width: 10, height: 10),
                 padding: 2,
                 margin: 5
-            ),
+            )
         ]
         let occupiedRects = [
             CGRect(x: 49, y: 1, width: 1, height: 1),
             CGRect(x: 49, y: 25, width: 14, height: 14),
             CGRect(x: 25, y: 25, width: 14, height: 14),
             CGRect(x: 73, y: 1, width: 14, height: 14),
-            CGRect(x: 73, y: 25, width: 14, height: 14),
+            CGRect(x: 73, y: 25, width: 14, height: 14)
         ]
 
         let placements = planner.placeCaptions(inputs: inputs, occupiedRects: occupiedRects)
@@ -212,7 +212,7 @@ struct PDFRendererTests {
             CGRect(x: 26, y: 2, width: 1, height: 1),
             CGRect(x: 25, y: 25, width: 14, height: 14),
             CGRect(x: 1, y: 25, width: 14, height: 14),
-            CGRect(x: 1, y: 1, width: 14, height: 14),
+            CGRect(x: 1, y: 1, width: 14, height: 14)
         ]
 
         let placements = planner.placeCaptions(inputs: [input], occupiedRects: occupiedRects)

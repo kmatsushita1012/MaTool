@@ -436,7 +436,7 @@ struct PurchaseUsecaseTest {
     @Test("Gold は店舗を要求せず、Cognito sub 由来 Token が一致する広告主に付与する")
     func claimsGoldToAuthenticatedAdvertiserWithoutStore() async throws {
         let ownerId = "A7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let edition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
         let purchase = makeSponsorshipPurchase(
             transactionId: "gold-transaction",
@@ -482,7 +482,7 @@ struct PurchaseUsecaseTest {
     @Test("募集目安20件に達した後も決済済みPlatinum取引を確定する")
     func claimsPlatinumAfterAvailabilityThreshold() async throws {
         let ownerId = "B7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let edition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
         let purchase = makeSponsorshipPurchase(
             transactionId: "platinum-21", originalTransactionId: "platinum-series-21",
@@ -639,7 +639,7 @@ struct PurchaseUsecaseTest {
     @Test("同じ年額系列の別取引が有効なら一方の返金で協賛資格を取り消さない")
     func refundKeepsSponsorshipWithAnotherActiveSeriesTransaction() async throws {
         let ownerId = "A7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let purchase = makeSponsorshipPurchase(
             transactionId: "annual-transaction-1",
             originalTransactionId: "annual-series",
@@ -1665,7 +1665,7 @@ private func sponsorshipRecordForConcurrency(
 private func makeEnvironment() -> AdvertisingEnvironment {
     AdvertisingEnvironment(environment: [
         "APP_STORE_ENVIRONMENT": "sandbox",
-        "STORE_CREDIT_PRODUCT_ID_500": "credit-500",
+        "STORE_CREDIT_PRODUCT_ID_500": "credit-500"
     ])
 }
 
@@ -1674,7 +1674,7 @@ private func makeStore() -> Store {
         id: "store-1",
         festivalId: "festival-1",
         ownerId: "advertiser-1",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Store",
         address: "Address",
         coordinate: Coordinate(latitude: 35, longitude: 139),

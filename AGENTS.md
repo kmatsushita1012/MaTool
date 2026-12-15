@@ -30,6 +30,7 @@
 - 依存方向は `Router / Infrastructure → Controller → Usecase → Repository / Client → DataStore / 外部 SDK` とし、Domain（Shared）は各層から利用する。内側の層から外側の層へ依存しない。
 - Repository は保存・検索の具体的な SDK 表現を作らず、既存の汎用 DataStore 操作を使う。個別案件の都合だけで DataStore に専用メソッドや専用トランザクション API を追加しない。
 - 強い原子性を全ユースケースの標準要件にしない。複数書き込みの all-or-nothing が仕様に明記されている場合だけ transaction を使い、DataStore に Usecase 固有の API や transaction API を増やさず既存の汎用操作を使う。
+- 購入処理では既存のトランザクションと条件式を維持する。DynamoDB 固有の購入 transaction operation は `PurchaseRepository` と Database 実装の境界に限定する。
 - Backend 単独の作業では、原則としてローカルで実行・確認する。
 - Backend 単独の作業では、明示的な指示がある場合のみ push する。
 
@@ -41,6 +42,12 @@
 - テスト対象のソースファイルとテストファイルを1対1で対応させる。テストファイルはテストターゲット配下に置き、対象ソースのディレクトリ構造をそのまま再現する。
 
 - テスト用モックは `Sources` に置かず `Tests/Utility/` に Spy として実装し、各テストで明示的に依存を差し替える。
+
+### Swift 品質チェック
+
+- Swift の変更前後に `make check` を実行する。Pull Request の必須チェックも同じ検査を実行する。
+- lint 違反を残した Pull Request は受け入れない。違反を抑制・除外する場合は、先にユーザーの許可を得る。
+- lint のルール、対象範囲、除外を変更する場合は、先にユーザーの許可を得る。
 
 ### iOSApp と Backend を同時に変更する場合
 

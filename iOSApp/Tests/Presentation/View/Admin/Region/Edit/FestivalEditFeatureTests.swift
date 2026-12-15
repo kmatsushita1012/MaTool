@@ -369,7 +369,7 @@ struct FestivalEditFeatureTests {
             id: "hazard", title: "注意箇所", festivalId: "festival",
             coordinates: [
                 Coordinate(latitude: 35, longitude: 139),
-                Coordinate(latitude: 35.1, longitude: 139.1),
+                Coordinate(latitude: 35.1, longitude: 139.1)
             ]
         )
         var initial = makeState()

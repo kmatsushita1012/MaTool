@@ -179,7 +179,7 @@ struct StoreEditFeatureTests {
     ) -> AdvertiserStore {
         AdvertiserStore(
             id: "store", festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: name, address: address, businessHours: "10:00-18:00", description: description
         )
     }

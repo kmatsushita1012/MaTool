@@ -34,7 +34,7 @@ struct AdvertiserDashboardUsecase: AdvertiserDashboardUsecaseProtocol {
                 legacyProductIDs: Set(
                     [
                         values.storeCreditProductId500,
-                        values.storeCreditProductId1000,
+                        values.storeCreditProductId1000
                     ].compactMap { $0 })
             )
         }

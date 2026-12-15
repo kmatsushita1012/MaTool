@@ -98,7 +98,7 @@ struct StoreUsecaseTest {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             address: "Address",
             coordinate: Coordinate(latitude: 35, longitude: 139),
@@ -408,7 +408,7 @@ struct StoreUsecaseTest {
         })
         let result = try await withDependencies {
             $0[StoreRepositoryKey.self] = StoreRepositorySpy(stores: [
-                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore,
+                goldStore, platinumStore, unqualifiedStore, revokedStore, otherFestivalStore
             ])
             $0[ActiveEditionRepositoryKey.self] = active
             $0[EditionRepositoryKey.self] = edition
@@ -427,7 +427,7 @@ struct StoreUsecaseTest {
                     grantedAt: .now, revokedAt: .now),
                 Sponsorship(
                     id: "old", editionId: "edition-old", ownerId: "unqualified-owner", name: "Old", plan: .gold,
-                    grantedAt: .now),
+                    grantedAt: .now)
             ])
         } operation: {
             try await StoreUsecase().publicStores(in: "festival-1")

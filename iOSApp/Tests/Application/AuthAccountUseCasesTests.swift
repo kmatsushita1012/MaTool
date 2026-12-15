@@ -50,7 +50,7 @@ struct AuthAccountUseCasesTests {
                 "reset:user",
                 "confirm-reset:user:NewPass2:123456",
                 "update-email:user@example.com",
-                "confirm-email:654321",
+                "confirm-email:654321"
             ])
     }
 }

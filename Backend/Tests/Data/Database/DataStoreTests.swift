@@ -149,7 +149,7 @@ struct DataStoreConvenienceTests {
         _ = try await store.query(
             queryConditions: [
                 .equals("pk", "FESTIVAL#festival-1"),
-                .beginsWith("sk", "DISTRICT#"),
+                .beginsWith("sk", "DISTRICT#")
             ],
             filterConditions: [.equals("type", "DISTRICT")],
             as: Record<District>.self

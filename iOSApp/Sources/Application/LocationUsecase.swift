@@ -31,7 +31,7 @@ enum LocationTrackingStartResult: Sendable, Equatable {
 
 struct LocationTrackingPreparation: Sendable, Equatable {
     let isTracking: Bool
-    let interval: Interval?
+    let interval: Int?
     let permissionState: LocationPermissionState
 }
 
@@ -54,7 +54,7 @@ protocol LocationUsecaseProtocol: Sendable {
     func historyStream() async -> AsyncStream<[Status]>
     func requestPermission() async -> Void
     func locationPermissionState() async -> LocationPermissionState
-    func start(id: String, interval: Interval) async -> LocationTrackingStartResult
+    func start(id: String, interval: Int) async -> LocationTrackingStartResult
     func stop(id: String) async -> Void
     func getLocation() async -> AsyncValue<CLLocation>
     func locationUpdateStream() async -> AsyncStream<FloatLocation>
@@ -71,7 +71,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
 
     private var trackingTask: Task<Void, Never>?
     private var locationHistory: [Status] = []
-    private var interval: Interval?
+    private var interval: Int?
     private var isTracking = false
     private var lastSentAt: Date?
     private let threshold: Double = 0.95
@@ -120,7 +120,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         )
     }
 
-    func start(id: String, interval: Interval) async -> LocationTrackingStartResult {
+    func start(id: String, interval: Int) async -> LocationTrackingStartResult {
         let permissionState = await locationPermissionState()
         guard permissionState.isAlwaysAuthorized else {
             return .permissionRequired(permissionState)
@@ -146,7 +146,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
             while !Task.isCancelled {
                 let locationResult = await broadcastLocationProvider.getLocation()
                 await self.sendIfNeeded(id: id, result: locationResult)
-                try? await Task.sleep(nanoseconds: UInt64(interval.value * 1_000_000_000))
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             }
         }
         return .started(permissionState)
@@ -192,7 +192,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         let elapsed = lastSentAt.map { now.timeIntervalSince($0) } ?? .infinity
         switch result {
         case .success:
-            guard elapsed >= Double(interval.value) * threshold else { return }
+            guard elapsed >= Double(interval) * threshold else { return }
 
             // 最低更新間隔の基準は、実際に位置情報を取得できた時だけ進める。
             lastSentAt = now

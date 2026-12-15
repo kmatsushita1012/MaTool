@@ -77,7 +77,7 @@ struct LocationUsecaseTests {
         let (useCase, provider, _) = subject(status: .authorizedWhenInUse)
         let interval = Interval(label: "1分", value: 60)
 
-        let result = await useCase.start(id: "district", interval: interval)
+        let result = await useCase.start(id: "district", interval: interval.value)
 
         guard case .permissionRequired(let state) = result else {
             Issue.record("権限不足なのに追跡を開始しました")
@@ -93,7 +93,7 @@ struct LocationUsecaseTests {
     func disabledServicesPreventTrackingAndRecordError() async {
         let (useCase, provider, _) = subject(status: .authorizedAlways)
 
-        let result = await useCase.start(id: "district", interval: .sample)
+        let result = await useCase.start(id: "district", interval: Interval.sample.value)
 
         #expect(result == .locationServicesDisabled)
         #expect(await provider.trackingStarts == 0)
@@ -113,14 +113,14 @@ struct LocationUsecaseTests {
         await provider.setServicesEnabled(true)
         let interval = Interval(label: "1時間", value: 3600)
 
-        let first = await useCase.start(id: "district", interval: interval)
-        let second = await useCase.start(id: "district", interval: interval)
+        let first = await useCase.start(id: "district", interval: interval.value)
+        let second = await useCase.start(id: "district", interval: interval.value)
         let running = await useCase.prepareTracking()
 
         #expect(first == .started(running.permissionState))
         #expect(second == .started(running.permissionState))
         #expect(running.isTracking)
-        #expect(running.interval == interval)
+        #expect(running.interval == interval.value)
         #expect(await provider.trackingStarts == 1)
 
         await useCase.stop(id: "district")
@@ -149,7 +149,7 @@ struct LocationUsecaseTests {
         let stream = await useCase.locationUpdateStream()
         var iterator = stream.makeAsyncIterator()
         let interval = Interval(label: "1時間", value: 3600)
-        _ = await useCase.start(id: "district", interval: interval)
+        _ = await useCase.start(id: "district", interval: interval.value)
         let clLocation = CLLocation(latitude: 35.25, longitude: 139.5)
 
         await provider.emitTrackingUpdate(.success(clLocation))
@@ -167,7 +167,7 @@ struct LocationUsecaseTests {
         await provider.setServicesEnabled(true)
         let stream = await useCase.locationUpdateStream()
         var iterator = stream.makeAsyncIterator()
-        _ = await useCase.start(id: "district", interval: Interval(label: "1時間", value: 3600))
+        _ = await useCase.start(id: "district", interval: 3600)
         let location = CLLocation(latitude: 35, longitude: 139)
 
         await provider.emitTrackingUpdate(.success(location))
@@ -225,7 +225,7 @@ struct LocationUsecaseTests {
     func trackingErrorIsRecorded() async {
         let (useCase, provider, _) = subject(status: .authorizedAlways)
         await provider.setServicesEnabled(true)
-        _ = await useCase.start(id: "district", interval: .sample)
+        _ = await useCase.start(id: "district", interval: Interval.sample.value)
 
         await provider.emitTrackingUpdate(.failure(CLError(.locationUnknown)))
 

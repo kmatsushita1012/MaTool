@@ -187,7 +187,7 @@ struct LocationTrackingFeature {
                         }
                         return
                     }
-                    let result = await locationUsecase.start(id: id, interval: interval)
+                    let result = await locationUsecase.start(id: id, interval: interval.value)
                     await send(.trackingStartResultReceived(result))
                 }
                 .cancellable(id: "LocationTrackingStart", cancelInFlight: true)
@@ -250,6 +250,6 @@ extension Interval {
         Interval(label: "3分", value: 180),
         Interval(label: "5分", value: 300),
         Interval(label: "10分", value: 600),
-        Interval(label: "15分", value: 900),
+        Interval(label: "15分", value: 900)
     ]
 }

@@ -11,6 +11,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  swift-quality-checks:
+    name: Swift quality checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Load pinned Swift tool versions
+        run: cat .swift-tools.env >> "$GITHUB_ENV"
+
+      - name: Set up Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: ${{ env.SWIFT_VERSION }}
+
+      - name: Cache Swift quality tools
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: swift-quality-${{ runner.os }}-${{ env.SWIFT_VERSION }}-${{ env.SWIFT_FORMAT_TAG }}-${{ env.SWIFTLINT_VERSION }}
+
+      - name: Install pinned Swift quality tools
+        run: ./scripts/install-swift-tools.sh
+
+      - name: Run architecture, policy, lint, and format checks
+        env:
+          BASE_BRANCH: ${{ github.base_ref || 'main' }}
+        run: ./scripts/swift-check.sh --diff-base "origin/$BASE_BRANCH"
+
   detect-changes:
     runs-on: ubuntu-latest
     permissions:

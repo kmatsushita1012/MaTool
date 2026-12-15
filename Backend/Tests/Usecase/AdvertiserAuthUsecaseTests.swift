@@ -30,7 +30,7 @@ struct AdvertiserAuthUsecaseTests {
             ("", "StrongPass123", "メールアドレスが正しくありません。"),
             ("owner.example.com", "StrongPass123", "メールアドレスが正しくありません。"),
             ("bad email@example.com", "StrongPass123", "メールアドレスが正しくありません。"),
-            ("owner@example.com", "", "パスワードを入力してください。"),
+            ("owner@example.com", "", "パスワードを入力してください。")
         ]
         for candidate in cases {
             do {

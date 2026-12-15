@@ -33,7 +33,7 @@ struct PublicLocationsFeatureTests {
     func initialStateFitsAllFloatLocations() {
         let fixture = LocationMapFixture(locations: [
             FloatLocation(id: "first", districtId: "first", coordinate: .init(latitude: 35, longitude: 139)),
-            FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 36, longitude: 141)),
+            FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 36, longitude: 141))
         ])
 
         let state = fixture.makeState()
@@ -73,7 +73,7 @@ struct PublicLocationsFeatureTests {
         fixture.appState.withLock { appState in
             appState?.festivalState.replaceFloatLocations(with: [
                 FloatLocation(id: "first", districtId: "first", coordinate: .init(latitude: 34, longitude: 138)),
-                FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 37, longitude: 142)),
+                FloatLocation(id: "second", districtId: "second", coordinate: .init(latitude: 37, longitude: 142))
             ])
         }
 

@@ -67,7 +67,7 @@ struct PublicMapFeatureTests {
                 .route(sameGroupDistrict),
                 .route(firstGroupDistrict),
                 .route(selectedDistrict),
-                .route(laterGroupDistrict),
+                .route(laterGroupDistrict)
             ])
 
         state.selectedContent = .route(selectedDistrict)
@@ -77,7 +77,7 @@ struct PublicMapFeatureTests {
                 .route(selectedDistrict),
                 .route(sameGroupDistrict),
                 .route(firstGroupDistrict),
-                .route(laterGroupDistrict),
+                .route(laterGroupDistrict)
             ])
     }
 
@@ -170,7 +170,7 @@ struct PublicMapFeatureTests {
         let districts = [
             District(id: "one", name: "A", festivalId: festival.id, group: "G"),
             District(id: "two", name: "B", festivalId: festival.id, group: "G"),
-            District(id: "three", name: "C", festivalId: festival.id, group: "H"),
+            District(id: "three", name: "C", festivalId: festival.id, group: "H")
         ]
         let appState = Shared<AppState?>(value: AppStateFixture.state(districts: districts))
         let state = PublicMapFeature.State(
@@ -503,7 +503,7 @@ struct PublicMapFeatureTests {
         let festival = AppStateFixture.festival()
         let districts = [
             District(id: "without", name: "A", festivalId: festival.id),
-            District(id: "blank", name: "B", festivalId: festival.id, group: "  \t  "),
+            District(id: "blank", name: "B", festivalId: festival.id, group: "  \t  ")
         ]
         let state = PublicMapFeature.State(
             festival: festival,
@@ -515,7 +515,7 @@ struct PublicMapFeatureTests {
         #expect(
             Set(state.districtContentGroups.flatMap(\.contents))
                 == Set([
-                    .route(districts[0]), .route(districts[1]),
+                    .route(districts[0]), .route(districts[1])
                 ]))
     }
 

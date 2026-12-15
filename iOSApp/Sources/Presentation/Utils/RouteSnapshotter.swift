@@ -38,7 +38,7 @@ struct RouteMapCaptionLayoutPlanner {
     }
 
     private let directions: [(dx: CGFloat, dy: CGFloat)] = [
-        (+1, -1), (+1, +1), (-1, +1), (-1, -1),
+        (+1, -1), (+1, +1), (-1, +1), (-1, -1)
     ]
 
     func placeCaptions(inputs: [CaptionInput], occupiedRects: [CGRect]) -> [CaptionPlacement] {
@@ -96,7 +96,7 @@ struct RouteMapCaptionLayoutPlanner {
                     y: canvasSize.height - backgroundSize.height - padding
                 ),
                 size: backgroundSize
-            ),
+            )
         ]
 
         let backgroundRect =
@@ -457,12 +457,10 @@ struct RouteSnapshotter: Equatable {
     }
 
     private func makePinImage() -> UIImage {
-        let originalImage = UIImage(systemName: "circle.fill")!
         let smallSize = CGSize(width: 10, height: 10)
         return UIGraphicsImageRenderer(size: smallSize).image { _ in
-            originalImage
-                .withTintColor(.red, renderingMode: .alwaysOriginal)
-                .draw(in: CGRect(origin: .zero, size: smallSize))
+            UIColor.red.setFill()
+            UIBezierPath(ovalIn: CGRect(origin: .zero, size: smallSize)).fill()
         }
     }
 
@@ -574,7 +572,7 @@ struct RouteSnapshotter: Equatable {
     private func captionTextAttributes() -> [NSAttributedString.Key: Any] {
         [
             .font: UIFont.boldSystemFont(ofSize: 8),
-            .foregroundColor: UIColor.black,
+            .foregroundColor: UIColor.black
         ]
     }
 
@@ -586,7 +584,7 @@ struct RouteSnapshotter: Equatable {
         return [
             .font: UIFont.systemFont(ofSize: 10, weight: .bold),
             .paragraphStyle: paragraphStyle,
-            .foregroundColor: UIColor.black,
+            .foregroundColor: UIColor.black
         ]
     }
 

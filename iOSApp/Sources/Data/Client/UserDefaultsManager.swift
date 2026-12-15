@@ -14,8 +14,14 @@ struct UserDefaltsManager: Sendable {
     }
     let defaults: UserDefaults
 
-    init(defaults: UserDefaults = UserDefaults(suiteName: "matool")!) {
-        self.defaults = defaults
+    init(defaults: UserDefaults? = nil) {
+        if let defaults {
+            self.defaults = defaults
+        } else if let defaults = UserDefaults(suiteName: "matool") {
+            self.defaults = defaults
+        } else {
+            fatalError("UserDefaults suite 'matool' could not be created")
+        }
     }
 }
 

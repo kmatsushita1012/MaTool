@@ -28,7 +28,7 @@ struct RouteRepositoryTest {
         let route = Route.mock(id: "route-1", districtId: "district-1")
         let records = [
             RouteRecord(route, editionId: "edition-old"),
-            RouteRecord(route, editionId: "edition-new"),
+            RouteRecord(route, editionId: "edition-new")
         ]
         let store = DataStoreMock(queryHandler: { _, _, _, _, _, _ in
             try JSONEncoder().encode(records)

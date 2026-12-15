@@ -54,7 +54,7 @@ struct EditionListFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(EditionDataFetcherKey.self) private var editionDataFetcher
+    @Dependency(\.editionUseCase) private var editionUseCase
     @Dependency(AutoCreateEditionUseCaseKey.self) private var autoCreateEditionUseCase
     @Dependency(ActivateEditionUseCaseKey.self) private var activateEditionUseCase
 
@@ -106,7 +106,7 @@ struct EditionListFeature {
                 state.isCreationAlertPresented = false
                 state.isCreating = true
                 return .task(Action.creationReceived) { [festivalID = state.festivalID] in
-                    try await editionDataFetcher.create(festivalID: festivalID, year: year)
+                    try await editionUseCase.create(festivalID: festivalID, year: year)
                 }
             case .createCancelled:
                 state.isCreationAlertPresented = false
@@ -219,7 +219,7 @@ struct EditionListFeature {
 
     private func listEffect(festivalID: Festival.ID) -> Effect<Action> {
         .task(Action.listReceived) {
-            try await editionDataFetcher.fetchList(festivalID: festivalID)
+            try await editionUseCase.fetchList(festivalID: festivalID)
         }
     }
 

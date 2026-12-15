@@ -14,14 +14,26 @@ enum DataStoreFactoryKey: DependencyKey {
     }
 }
 
+enum PurchaseTransactionDataStoreFactoryKey: DependencyKey {
+    static let liveValue: PurchaseTransactionDataStoreFactory = {
+        DynamoDBStore.make(tableName: DatabaseConfiguration.tableName)
+    }
+}
+
 extension DependencyValues {
     var dataStoreFactory: DataStoreFactory {
         get { self[DataStoreFactoryKey.self] }
         set { self[DataStoreFactoryKey.self] = newValue }
     }
+
+    var purchaseTransactionDataStoreFactory: PurchaseTransactionDataStoreFactory {
+        get { self[PurchaseTransactionDataStoreFactoryKey.self] }
+        set { self[PurchaseTransactionDataStoreFactoryKey.self] = newValue }
+    }
 }
 
-typealias DataStoreFactory = @Sendable () -> any DynamoDBTransactionalDataStore
+typealias DataStoreFactory = @Sendable () -> any DataStore
+typealias PurchaseTransactionDataStoreFactory = @Sendable () -> any PurchaseTransactionDataStore
 
 // MARK: - DataStore
 protocol DataStore: Sendable {
@@ -97,7 +109,7 @@ extension DataStore {
         try await query(
             indexName: indexName,
             keyConditions: [keyCondition],
-            filterConditions: filter != nil ? [filter!] : [],
+            filterConditions: filter.map { [$0] } ?? [],
             limit: limit,
             ascending: ascending,
             as: type

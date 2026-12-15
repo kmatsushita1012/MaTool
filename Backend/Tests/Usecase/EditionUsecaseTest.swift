@@ -9,7 +9,7 @@ struct EditionUsecaseTest {
         let festival = Festival.mock(id: "festival-1")
         let editions = [
             Edition(id: "edition-2027", festivalId: festival.id, year: 2027),
-            Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+            Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
         ]
         let activeRepository = ActiveEditionRepositorySpy()
         let subject = make(

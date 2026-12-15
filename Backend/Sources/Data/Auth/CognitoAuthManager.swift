@@ -151,7 +151,7 @@ struct CognitoAuthManager: AuthManager {
                 username: email, clientId: advertiserAppClientId, clientSecret: advertiserAppClientSecret),
             userAttributes: [
                 .init(name: "email", value: email),
-                .init(name: "custom:role", value: "advertiser"),
+                .init(name: "custom:role", value: "advertiser")
             ],
             username: email
         )
@@ -224,7 +224,7 @@ struct CognitoAuthManager: AuthManager {
             userAttributes: [
                 .init(name: "email", value: email),
                 .init(name: "email_verified", value: "true"),
-                .init(name: "custom:role", value: "district"),
+                .init(name: "custom:role", value: "district")
             ],
             userPoolId: userPoolId,
             username: username

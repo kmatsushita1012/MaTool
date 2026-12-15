@@ -20,7 +20,7 @@ struct AdvertisingEnvironmentTest {
     func customSponsorshipProductsAndLegacyCatalog() {
         let environment = AdvertisingEnvironment(environment: [
             "SPONSORSHIP_PRODUCT_ID_GOLD_ANNUAL": "custom.gold.annual",
-            "STORE_CREDIT_PRODUCT_ID_500": "legacy-500",
+            "STORE_CREDIT_PRODUCT_ID_500": "legacy-500"
         ])
 
         #expect(environment.sponsorshipProducts["custom.gold.annual"] == .init(plan: .gold, kind: .annual))

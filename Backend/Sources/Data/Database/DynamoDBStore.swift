@@ -10,7 +10,7 @@
 fileprivate typealias AttributeValue = DynamoDBClientTypes.AttributeValue
 
 // MARK: - DynamoDBStore
-struct DynamoDBStore: DynamoDBTransactionalDataStore {
+struct DynamoDBStore: PurchaseTransactionDataStore {
     private static let defaultRegion = "ap-northeast-1"
     private static let sharedClient: DynamoDBClient = {
         do {
@@ -210,7 +210,7 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         return try await client.updateItem(input: input).attributes
     }
 
-    func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws {
+    func transactWrite(_ operations: [PurchaseTransactionOperation]) async throws {
         let items = operations.map { operation -> DynamoDBClientTypes.TransactWriteItem in
             switch operation {
             case let .put(item, condition, names, values):
@@ -287,7 +287,7 @@ fileprivate extension QueryCondition {
                 ["#\(field)": field],
                 [
                     ":\(field)_l": try encoder.encodeKey(lower),
-                    ":\(field)_u": try encoder.encodeKey(upper),
+                    ":\(field)_u": try encoder.encodeKey(upper)
                 ]
             )
         }

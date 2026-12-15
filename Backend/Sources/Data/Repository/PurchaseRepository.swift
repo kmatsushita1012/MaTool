@@ -37,12 +37,12 @@ protocol PurchaseRepositoryProtocol: Sendable {
 }
 
 struct PurchaseRepository: PurchaseRepositoryProtocol {
-    private let store: any DynamoDBTransactionalDataStore
+    private let store: any PurchaseTransactionDataStore
     private let encoder = DynamoDBEncoder()
     @Dependency(CreditRepositoryKey.self) private var credits
 
     init() {
-        @Dependency(\.dataStoreFactory) var storeFactory
+        @Dependency(\.purchaseTransactionDataStoreFactory) var storeFactory
         store = storeFactory()
     }
 
@@ -57,7 +57,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
             indexName: nil,
             keyConditions: [
                 .equals("pk", "PURCHASESERIES#\(originalTransactionId)"),
-                .beginsWith("sk", "TRANSACTION#"),
+                .beginsWith("sk", "TRANSACTION#")
             ],
             filterConditions: [],
             limit: nil,
@@ -106,7 +106,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     ) async throws -> Bool {
         // Apple transaction, series references, qualification, source references, and
         // advertiser history commit together so refunds can find every rooted edition.
-        let purchaseWrite: DynamoDBTransactionOperation
+        let purchaseWrite: PurchaseTransactionOperation
         if let oldRecord {
             let condition = try sponsorshipNotificationCondition(oldRecord)
             purchaseWrite = try putOperation(
@@ -212,7 +212,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     ) async throws -> Bool {
         // A refund notification must update its purchase source and all affected
         // qualifications together; otherwise a retry could restore a refunded ad.
-        let recordWrite: DynamoDBTransactionOperation
+        let recordWrite: PurchaseTransactionOperation
         if let oldRecord {
             let condition = try sponsorshipNotificationCondition(oldRecord)
             recordWrite = try putOperation(
@@ -235,7 +235,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
                     PurchaseSeriesRecord(record), condition: "attribute_not_exists(#sk)", names: ["#sk": "sk"],
                     values: [:]))
         }
-        if (oldRecord?.festivalId == nil),
+        if oldRecord?.festivalId == nil,
             let ownerId = record.ownerId,
             let festivalId = record.festivalId,
             let editionId = record.editionId,
@@ -328,7 +328,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         let historyRecord = PurchaseHistoryRecord(pk: historyKey.pk, sk: historyKey.sk, content: history)
         let historyWrite = try putOperation(
             historyRecord, condition: "attribute_not_exists(#pk)", names: ["#pk": "pk"], values: [:])
-        let balanceWrite = try CreditRepository.balanceUpdate(
+        let balanceWrite = try balanceUpdate(
             storeId: storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: newLastPurchasedAt)
 
         do {
@@ -367,7 +367,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         var writes = [purchaseWrite]
         if let credit, let newBalance, credit.balance != newBalance {
             writes.append(
-                try CreditRepository.balanceUpdate(
+                try balanceUpdate(
                     storeId: credit.storeId, expected: credit, newBalance: newBalance, newLastPurchasedAt: nil))
         }
 
@@ -392,13 +392,13 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         }
         let names = [
             "#pk": "pk", "#content": "content", "#creditGranted": "credit_granted", "#refundStatus": "refund_status",
-            "#refundDeducted": "refund_deducted_credits", "#lastRefundDate": "last_refund_event_signed_date",
+            "#refundDeducted": "refund_deducted_credits", "#lastRefundDate": "last_refund_event_signed_date"
         ]
         var values: [String: DynamoDBAttribute] = [
             ":creditGranted": try encoder.encodeValue(false),
             ":refundStatus": try encoder.encodeValue(oldRecord.refundStatus),
             ":refundDeducted": try encoder.encodeValue(oldRecord.refundDeductedCredits),
-            ":nullType": try encoder.encodeValue("NULL"),
+            ":nullType": try encoder.encodeValue("NULL")
         ]
         var condition =
             "attribute_exists(#pk) AND #content.#creditGranted = :creditGranted AND #content.#refundStatus = :refundStatus AND #content.#refundDeducted = :refundDeducted"
@@ -411,13 +411,50 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         return (condition, names, values)
     }
 
+    private func balanceUpdate(
+        storeId: Store.ID,
+        expected: CreditAccount,
+        newBalance: Int,
+        newLastPurchasedAt: Date? = nil
+    ) throws -> PurchaseTransactionOperation {
+        let key = ["pk": try encoder.encodeKey("STORE#\(storeId)"), "sk": try encoder.encodeKey("CREDIT")]
+        let names = [
+            "#pk": "pk", "#sk": "sk", "#content": "content", "#balance": "balance",
+            "#lastPurchasedAt": "last_purchased_at"
+        ]
+        var values: [String: DynamoDBAttribute] = [
+            ":oldBalance": try encoder.encodeValue(expected.balance),
+            ":newBalance": try encoder.encodeValue(newBalance)
+        ]
+        var condition = "attribute_exists(#pk) AND attribute_exists(#sk) AND #content.#balance = :oldBalance"
+        if let oldDate = expected.lastPurchasedAt {
+            values[":oldLastPurchasedAt"] = try encoder.encodeValue(oldDate)
+            condition += " AND #content.#lastPurchasedAt = :oldLastPurchasedAt"
+        } else {
+            values[":nullType"] = try encoder.encodeValue("NULL")
+            condition += " AND attribute_type(#content.#lastPurchasedAt, :nullType)"
+        }
+        var updateExpression = "SET #content.#balance = :newBalance"
+        if let newLastPurchasedAt {
+            values[":newLastPurchasedAt"] = try encoder.encodeValue(newLastPurchasedAt)
+            updateExpression += ", #content.#lastPurchasedAt = :newLastPurchasedAt"
+        }
+        return .update(
+            keys: key,
+            updateExpression: updateExpression,
+            conditionExpression: condition,
+            expressionAttributeNames: names,
+            expressionAttributeValues: values
+        )
+    }
+
     private func latestRefundEventCondition(_ oldRecord: PurchaseRecord) throws -> (
         expression: String, names: [String: String], values: [String: DynamoDBAttribute]
     ) {
         let names = [
             "#pk": "pk", "#content": "content", "#lastRefundDate": "last_refund_event_signed_date",
             "#creditGranted": "credit_granted", "#refundStatus": "refund_status",
-            "#refundDeducted": "refund_deducted_credits",
+            "#refundDeducted": "refund_deducted_credits"
         ]
         var values: [String: DynamoDBAttribute] = [":nullType": try encoder.encodeValue("NULL")]
         values[":creditGranted"] = try encoder.encodeValue(oldRecord.creditGranted)
@@ -439,11 +476,11 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
     ) {
         var names = [
             "#pk": "pk", "#content": "content", "#refundStatus": "refund_status",
-            "#lastRefundDate": "last_refund_event_signed_date",
+            "#lastRefundDate": "last_refund_event_signed_date"
         ]
         var values: [String: DynamoDBAttribute] = [
             ":refundStatus": try encoder.encodeValue(oldRecord.refundStatus),
-            ":nullType": try encoder.encodeValue("NULL"),
+            ":nullType": try encoder.encodeValue("NULL")
         ]
         var expression = "attribute_exists(#pk) AND #content.#refundStatus = :refundStatus"
         names["#originalTransactionId"] = "original_transaction_id"
@@ -479,17 +516,17 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         return (expression, names, values)
     }
 
-    private func purchaseSourceConditionCheck(_ expected: PurchaseRecord) throws -> DynamoDBTransactionOperation {
+    private func purchaseSourceConditionCheck(_ expected: PurchaseRecord) throws -> PurchaseTransactionOperation {
         let names = [
             "#pk": "pk",
             "#content": "content",
             "#originalTransactionId": "original_transaction_id",
             "#refundStatus": "refund_status",
-            "#lastRefundDate": "last_refund_event_signed_date",
+            "#lastRefundDate": "last_refund_event_signed_date"
         ]
         var values: [String: DynamoDBAttribute] = [
             ":originalTransactionId": try encoder.encodeValue(expected.originalTransactionId),
-            ":refundStatus": try encoder.encodeValue(expected.refundStatus),
+            ":refundStatus": try encoder.encodeValue(expected.refundStatus)
         ]
         var condition =
             "attribute_exists(#pk) AND #content.#originalTransactionId = :originalTransactionId AND #content.#refundStatus = :refundStatus"
@@ -513,7 +550,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
         condition: String?,
         names: [String: String],
         values: [String: DynamoDBAttribute]
-    ) throws -> DynamoDBTransactionOperation {
+    ) throws -> PurchaseTransactionOperation {
         .put(
             item: try encoder.encode(record),
             conditionExpression: condition,
@@ -524,7 +561,7 @@ struct PurchaseRepository: PurchaseRepositoryProtocol {
 
     private func sponsorshipSourceWrites(
         for sponsorships: [Sponsorship]
-    ) throws -> [DynamoDBTransactionOperation] {
+    ) throws -> [PurchaseTransactionOperation] {
         var references: [String: SponsorshipSourceRecord] = [:]
         for sponsorship in sponsorships {
             for transactionId in sponsorship.sourceTransactionIds {

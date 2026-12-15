@@ -163,7 +163,7 @@ struct AppStoreClient: AppStoreClientProtocol {
                     purchase: nil
                 )
             }
-            if (type == .subscribed || type == .didRenew),
+            if type == .subscribed || type == .didRenew,
                 config.sponsorshipProducts[productId]?.kind != .annual
             {
                 return VerifiedPurchaseNotification(

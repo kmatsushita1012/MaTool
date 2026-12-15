@@ -45,9 +45,12 @@ final class AppStatusURLProtocolSpy: URLProtocol {
         components.path = "/config.json"
         components.queryItems = [
             URLQueryItem(name: "data", value: Data(json.utf8).base64EncodedString()),
-            URLQueryItem(name: "status", value: String(status)),
+            URLQueryItem(name: "status", value: String(status))
         ]
-        return components.url!
+        guard let url = components.url else {
+            fatalError("Unable to construct app status test URL")
+        }
+        return url
     }
 
     static func makeSession() -> URLSession {

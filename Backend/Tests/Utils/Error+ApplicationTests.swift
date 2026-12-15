@@ -13,7 +13,7 @@ struct ApplicationErrorTests {
             (.unauthorized("login"), 401, "Unauthorized"),
             (.conflict("duplicate"), 409, "Conflict"),
             (.encodingError("encode"), 500, "Encoding Error"),
-            (.decodingError("decode"), 500, "Decoding Error"),
+            (.decodingError("decode"), 500, "Decoding Error")
         ]
 
         for entry in cases {
@@ -44,13 +44,13 @@ struct ApplicationErrorTests {
             .unauthorized(localizedDescription: "unauthorized"),
             .conflict(localizedDescription: "conflict"),
             .encodingError(localizedDescription: "encodingError"),
-            .decodingError(localizedDescription: "decodingError"),
+            .decodingError(localizedDescription: "decodingError")
         ]
 
         #expect(
             cases.map(\.localizedDescription) == [
                 "notFound", "badRequest", "forbidden", "internalServerError",
-                "unauthorized", "conflict", "encodingError", "decodingError",
+                "unauthorized", "conflict", "encodingError", "decodingError"
             ])
     }
 }

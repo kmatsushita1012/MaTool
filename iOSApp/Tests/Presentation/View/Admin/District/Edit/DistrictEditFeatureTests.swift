@@ -462,7 +462,7 @@ struct DistrictEditFeatureTests {
         let coords = [
             Coordinate(latitude: 35, longitude: 139),
             Coordinate(latitude: 35.1, longitude: 139.1),
-            Coordinate(latitude: 35.2, longitude: 139),
+            Coordinate(latitude: 35.2, longitude: 139)
         ]
         var initial = try DistrictEditFeature.State(fixture.district, appState: fixture.appState)
         initial.destination = .area(.init(coordinates: coords, origin: fixture.festivalBase))

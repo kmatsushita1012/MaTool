@@ -33,6 +33,7 @@ struct SettingsFeature {
     @ObservableState
     struct State: Equatable {
         var userRole: UserRole
+        var appVersion: String
         var festivals: [Festival] = []
         var selectedFestival: Festival? = nil
         var confirmedFestival: Festival? = nil
@@ -71,8 +72,10 @@ struct SettingsFeature {
             userRole: UserRole = .guest,
             appState: Shared<AppState?> = Shared(value: nil)
         ) {
+            @Dependency(AppVersionUseCaseKey.self) var appVersionUseCase
             self._appState = appState
             self.userRole = userRole
+            self.appVersion = appVersionUseCase.currentVersion()
             self.festivals = festivals
             let selectedFestival =
                 appState.wrappedValue?.festivalState.festival

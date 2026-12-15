@@ -28,7 +28,7 @@ struct ConstantValuesTests {
             SponsorshipProductID.allCases.map(\.rawValue) == [
                 "sponsorship.silver.single", "sponsorship.silver.annual",
                 "sponsorship.gold.single", "sponsorship.gold.annual",
-                "sponsorship.platinum.single", "sponsorship.platinum.annual",
+                "sponsorship.platinum.single", "sponsorship.platinum.annual"
             ])
         #expect(Set(SponsorshipProductID.allCases.map(\.rawValue)).count == 6)
     }

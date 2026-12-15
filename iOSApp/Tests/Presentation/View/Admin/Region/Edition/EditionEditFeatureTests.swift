@@ -99,6 +99,7 @@ struct EditionEditFeatureTests {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
             $0[SaveEditionPackUseCaseKey.self] = saveSpy
         }
         store.exhaustivity = .off
@@ -137,6 +138,7 @@ struct EditionEditFeatureTests {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
             $0[SaveEditionPackUseCaseKey.self] = saveSpy
         }
         store.exhaustivity = .off
@@ -174,6 +176,7 @@ struct EditionEditFeatureTests {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
             $0[ActivateEditionUseCaseKey.self] = activateSpy
         }
         store.exhaustivity = .off
@@ -204,6 +207,7 @@ struct EditionEditFeatureTests {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -233,6 +237,7 @@ struct EditionEditFeatureTests {
             EditionEditFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 

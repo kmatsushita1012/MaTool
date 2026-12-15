@@ -104,7 +104,7 @@ private struct DistrictInfoContentView: View {
                         LazyVGrid(
                             columns: [
                                 GridItem(.flexible(), spacing: 8),
-                                GridItem(.flexible(), spacing: 8),
+                                GridItem(.flexible(), spacing: 8)
                             ],
                             spacing: 8
                         ) {

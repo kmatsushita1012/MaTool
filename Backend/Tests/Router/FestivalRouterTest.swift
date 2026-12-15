@@ -73,7 +73,7 @@ struct FestivalRouterTest {
             (.post, "/v1/festivals/festival-1/editions"),
             (.get, "/v1/festivals/festival-1/editions/2026"),
             (.put, "/v1/festivals/festival-1/editions/2026"),
-            (.put, "/v1/festivals/festival-1/active-edition"),
+            (.put, "/v1/festivals/festival-1/active-edition")
         ]
 
         for (method, path) in requests {
@@ -89,7 +89,7 @@ struct FestivalRouterTest {
         let festival = Festival.mock(id: "festival-target")
         let users: [UserRole] = [
             .headquarter("festival-user"),
-            .district("district-user"),
+            .district("district-user")
         ]
 
         for user in users {

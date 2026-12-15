@@ -39,6 +39,6 @@ struct Record<Content: Entity>: RecordProtocol {
 // TODO: マイグレーション後に削除
 extension Record where Content: Identifiable {
     init(_ content: Content) {
-        self.init(pk: content.id as! String, sk: "", content: content)
+        self.init(pk: String(describing: content.id), sk: "", content: content)
     }
 }

@@ -263,7 +263,7 @@ struct RouteUsecaseTest {
         var district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end),
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
         ]
         let passages = [RoutePassage.mock(id: "pa-1", routeId: route.id, districtId: route.districtId, order: 0)]
         let pack = RoutePack.mock(route: route, points: points, passages: passages)
@@ -333,7 +333,7 @@ struct RouteUsecaseTest {
         var district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end),
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let routeRepository = RouteRepositoryMock(getHandler: { _ in route }, putHandler: { $0 })
@@ -361,7 +361,7 @@ struct RouteUsecaseTest {
         let district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start),
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start)
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let subject = make(
@@ -379,7 +379,7 @@ struct RouteUsecaseTest {
         let district = District.mock(id: route.districtId, festivalId: "festival-1")
         let points = [
             Point.mock(id: "p-1", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
-            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start),
+            Point.mock(id: "p-2", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .start)
         ]
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let subject = make(

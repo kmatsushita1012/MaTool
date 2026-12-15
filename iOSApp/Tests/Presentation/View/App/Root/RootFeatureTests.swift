@@ -788,11 +788,11 @@ struct RootFeatureTests {
 
     @Test("以前に管理画面を選択していても祭典シーンの起動は地図を表示する")
     @MainActor
-    func festivalLaunchIgnoresLegacyAdminSelection() async {
+    func festivalLaunchIgnoresLegacyAdminSelection() async throws {
         let fixture = RootFeatureFixture()
         let role = UserRole.headquarter(fixture.festival.id)
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defaults.set("admin", forKey: "lastMainScreen")
         let initialState = RootFeature.State(appState: Shared(value: Optional(fixture.appState)))
@@ -832,12 +832,12 @@ struct RootFeatureTests {
 
     @Test("以前に管理画面を選択していても地区シーンの起動は地図を表示する")
     @MainActor
-    func districtLaunchIgnoresLegacyAdminSelection() async {
+    func districtLaunchIgnoresLegacyAdminSelection() async throws {
         let fixture = RootFeatureFixture()
         let role = UserRole.district(fixture.district.id)
         let appState = Shared<AppState?>(value: fixture.appState)
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         defaults.set("admin", forKey: "lastMainScreen")
         let store = TestStore(initialState: RootFeature.State(appState: appState)) {

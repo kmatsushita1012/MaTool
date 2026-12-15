@@ -706,8 +706,8 @@ actor TrackingLocationUsecaseSpy: LocationUsecaseProtocol {
         permissionQueries += 1
         return permission
     }
-    func start(id: String, interval: Interval) async -> LocationTrackingStartResult {
-        startCalls.append("\(id):\(interval.value)")
+    func start(id: String, interval: Int) async -> LocationTrackingStartResult {
+        startCalls.append("\(id):\(interval)")
         return .started(permission)
     }
     func stop(id: String) async { stopIDs.append(id) }

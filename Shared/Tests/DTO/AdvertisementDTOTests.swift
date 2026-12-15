@@ -9,7 +9,7 @@ struct AdvertisementDTOTests {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "private-owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Store",
             address: "Address",
             coordinate: Coordinate(latitude: 35, longitude: 139),

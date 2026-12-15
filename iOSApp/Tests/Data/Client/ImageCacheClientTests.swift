@@ -20,12 +20,12 @@ struct ImageCacheClientTests {
 
         await client.preload(paths: [
             nil, "", "relative/image.jpg", "https://example.com/a.jpg",
-            "https://example.com/a.jpg", "https://example.com/b.jpg",
+            "https://example.com/a.jpg", "https://example.com/b.jpg"
         ])
 
         #expect(
             await recorder.paths() == [
-                "https://example.com/a.jpg", "https://example.com/b.jpg",
+                "https://example.com/a.jpg", "https://example.com/b.jpg"
             ])
     }
 
@@ -41,13 +41,13 @@ struct ImageCacheClientTests {
 
         await client.preload(paths: [
             "https://example.com/fail.jpg",
-            "https://example.com/success.jpg",
+            "https://example.com/success.jpg"
         ])
 
         #expect(
             await recorder.paths() == [
                 "https://example.com/fail.jpg",
-                "https://example.com/success.jpg",
+                "https://example.com/success.jpg"
             ])
     }
 
@@ -71,13 +71,13 @@ struct ImageCacheClientTests {
         await client.preload(paths: [
             "https://example.com/unavailable.jpg",
             "https://example.com/unavailable.jpg",
-            "https://example.com/available.jpg",
+            "https://example.com/available.jpg"
         ])
 
         #expect(
             await recorder.paths() == [
                 "https://example.com/unavailable.jpg",
-                "https://example.com/available.jpg",
+                "https://example.com/available.jpg"
             ])
     }
 
@@ -92,7 +92,7 @@ struct ImageCacheClientTests {
         #expect(
             await recorder.paths() == [
                 "https://example.com/retry.jpg",
-                "https://example.com/retry.jpg",
+                "https://example.com/retry.jpg"
             ])
     }
 
@@ -114,13 +114,13 @@ struct ImageCacheClientTests {
         await client.preload(paths: [
             "https://example.com/banner.jpg?version=1",
             "https://example.com/banner.jpg?version=2",
-            "https://example.com/banner.jpg?version=1",
+            "https://example.com/banner.jpg?version=1"
         ])
 
         #expect(
             await recorder.paths() == [
                 "https://example.com/banner.jpg?version=1",
-                "https://example.com/banner.jpg?version=2",
+                "https://example.com/banner.jpg?version=2"
             ])
     }
 

@@ -228,7 +228,7 @@ actor CreditDataFetcherSpy: CreditDataFetcherProtocol {
 }
 
 actor StoreKitClientSpy: StoreKitClientProtocol {
-    private let productList: [StoreCreditProduct]
+    private let productList: [StoreKitProductInfo]
     private let sponsorshipProductList: [StoreKitSponsorshipProduct]
     private let purchaseOutcome: StoreKitPurchaseOutcome
     private let purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)?
@@ -240,7 +240,7 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
     private(set) var finishedTransactionIDs: [String] = []
 
     init(
-        products: [StoreCreditProduct] = [],
+        products: [StoreKitProductInfo] = [],
         sponsorshipProducts: [StoreKitSponsorshipProduct] = [],
         purchaseOutcome: StoreKitPurchaseOutcome = .cancelled,
         purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)? = nil,
@@ -257,7 +257,7 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
         self.allTransactionHistory = allTransactionHistory
     }
 
-    func products() async throws -> [StoreCreditProduct] { productList }
+    func products() async throws -> [StoreKitProductInfo] { productList }
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] { sponsorshipProductList }
 
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome {

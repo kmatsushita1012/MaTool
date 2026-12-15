@@ -16,7 +16,7 @@ struct SponsorshipRouterTest {
             "/v1/festivals/festival-1/sponsorships",
             "/v1/festivals/festival-1/sponsorships/availability",
             "/v1/advertisers/me/sponsorships",
-            "/v1/advertisers/me/purchases",
+            "/v1/advertisers/me/purchases"
         ]
 
         for path in paths {
@@ -27,7 +27,7 @@ struct SponsorshipRouterTest {
             "/festivals/festival-1/sponsorships",
             "/festivals/festival-1/sponsorships/availability",
             "/advertisers/me/sponsorships",
-            "/advertisers/me/purchases",
+            "/advertisers/me/purchases"
         ] {
             let response = await app.handle(.make(method: .get, path: path))
             #expect(response.statusCode == 404)
@@ -35,7 +35,7 @@ struct SponsorshipRouterTest {
 
         #expect(
             await controller.recorded() == [
-                "publicSponsorships", "availability", "advertiserSponsorships", "advertiserPurchases",
+                "publicSponsorships", "availability", "advertiserSponsorships", "advertiserPurchases"
             ])
     }
 }

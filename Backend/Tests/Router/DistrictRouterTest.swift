@@ -214,7 +214,7 @@ struct DistrictPackScopeHTTPTest {
         var persistedDistrict = originalDistrict
         var persistedPerformances = [
             originalPerformance.id: originalPerformance,
-            foreignPerformance.id: foreignPerformance,
+            foreignPerformance.id: foreignPerformance
         ]
 
         let districtRepository = DistrictRepositoryMock(

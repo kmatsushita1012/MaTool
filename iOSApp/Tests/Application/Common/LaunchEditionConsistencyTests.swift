@@ -31,11 +31,11 @@ struct LaunchEditionConsistencyTests {
         let spy = LaunchPairSequenceDataFetcherSpy(
             festivalResponses: [
                 festivalPack(edition: firstEdition),
-                festivalPack(edition: currentEdition),
+                festivalPack(edition: currentEdition)
             ],
             districtResponses: [
                 districtPack(editionID: "current"),
-                districtPack(editionID: "current"),
+                districtPack(editionID: "current")
             ]
         )
 

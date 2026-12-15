@@ -71,7 +71,7 @@ struct EditionEditFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(EditionDataFetcherKey.self) private var editionDataFetcher
+    @Dependency(\.editionUseCase) private var editionUseCase
     @Dependency(\.dismiss) private var dismiss
     @Dependency(SaveEditionPackUseCaseKey.self) private var saveEditionPackUseCase
     @Dependency(ActivateEditionUseCaseKey.self) private var activateEditionUseCase
@@ -186,7 +186,7 @@ struct EditionEditFeature {
         action: @escaping (AppResult<EditionPack>) -> Action
     ) -> Effect<Action> {
         .task(action) { [festivalID = state.festivalID, year = state.edition.year] in
-            try await editionDataFetcher.fetch(festivalID: festivalID, year: year)
+            try await editionUseCase.fetch(festivalID: festivalID, year: year)
         }
     }
 

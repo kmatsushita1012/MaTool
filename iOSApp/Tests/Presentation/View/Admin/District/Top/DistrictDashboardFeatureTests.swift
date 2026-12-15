@@ -360,7 +360,7 @@ struct DistrictDashboardFeatureTests {
         await store.send(
             .locationPrepared(
                 isTracking: true,
-                interval: .init(label: "5分", value: 300),
+                interval: 300,
                 permissionState: .init(
                     authorizationStatus: .authorizedAlways,
                     hasRequestedAlwaysLocationPermission: true)

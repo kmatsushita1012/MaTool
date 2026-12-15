@@ -131,7 +131,7 @@ struct PublicMapAdUsecaseTests {
         #expect(
             await spy.calls == [
                 "configure", "preload",
-                "preload", "preload", "preload", "preload", "preload", "present",
+                "preload", "preload", "preload", "preload", "preload", "present"
             ])
     }
 

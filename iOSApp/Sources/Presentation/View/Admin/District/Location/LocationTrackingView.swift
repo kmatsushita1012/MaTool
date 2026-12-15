@@ -111,7 +111,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 4,
                     text: "配信スイッチをオンにします。"
-                ),
+                )
             ]
         case .requestAlways:
             [
@@ -126,7 +126,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 3,
                     text: "配信スイッチをオンにします。"
-                ),
+                )
             ]
         case .settings:
             [
@@ -145,7 +145,7 @@ private struct LocationPermissionExplanationView: View {
                 LocationPermissionStep(
                     id: 4,
                     text: "「閉じる」を押して配信スイッチをオンにします。"
-                ),
+                )
             ]
         }
     }

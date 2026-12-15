@@ -32,6 +32,15 @@ enum SponsorshipPurchaseDraftResolutionOutcome: Equatable, Sendable {
     case unfinishedTransactions([String])
 }
 
+enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
+    case claimed(PurchaseResult)
+    case alreadyClaimed(PurchaseLookupResponse)
+    case requiresInput(transactionId: String, productId: SponsorshipProductID)
+    case revoked(transactionId: String)
+    case failed(transactionId: String, error: AppError)
+    case ignored
+}
+
 protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse

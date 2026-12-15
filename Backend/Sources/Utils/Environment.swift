@@ -48,7 +48,7 @@ extension Environment: DependencyKey {
         let directory = URL(fileURLWithPath: currentDirectoryPath, isDirectory: true)
         let environmentFiles = [
             directory.appendingPathComponent(".env"),
-            directory.appendingPathComponent("Backend/.env"),
+            directory.appendingPathComponent("Backend/.env")
         ]
         guard let url = environmentFiles.first(where: { FileManager.default.fileExists(atPath: $0.path) }),
             let contents = try? String(contentsOf: url, encoding: .utf8)

@@ -37,7 +37,7 @@ struct StoreDTOTests {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             address: address,
             coordinate: coordinate,

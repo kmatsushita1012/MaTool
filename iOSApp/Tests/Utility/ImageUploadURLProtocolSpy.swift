@@ -37,7 +37,8 @@ final class ImageUploadURLProtocolSpy: URLProtocol {
         var buffer = [UInt8](repeating: 0, count: 4_096)
         while stream.hasBytesAvailable {
             let count = buffer.withUnsafeMutableBufferPointer { pointer in
-                stream.read(pointer.baseAddress!, maxLength: pointer.count)
+                guard let baseAddress = pointer.baseAddress else { return 0 }
+                return stream.read(baseAddress, maxLength: pointer.count)
             }
             guard count > 0 else { break }
             data.append(contentsOf: buffer.prefix(count))

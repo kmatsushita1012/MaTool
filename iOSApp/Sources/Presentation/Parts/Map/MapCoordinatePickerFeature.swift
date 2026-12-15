@@ -37,7 +37,7 @@ struct MapCoordinatePickerFeature {
     var body: some ReducerOf<MapCoordinatePickerFeature> {
         BindingReducer()
         Reduce { state, action in
-            switch (action) {
+            switch action {
             case .binding:
                 return .none
             case .mapTapped(let coordinate):

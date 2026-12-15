@@ -89,7 +89,7 @@ struct DistrictInfoFeatureTests {
             base: Coordinate(latitude: 30, longitude: 130),
             area: [
                 Coordinate(latitude: 35, longitude: 139),
-                Coordinate(latitude: 36, longitude: 141),
+                Coordinate(latitude: 36, longitude: 141)
             ]
         )
         let state = DistrictInfoFeature.State(

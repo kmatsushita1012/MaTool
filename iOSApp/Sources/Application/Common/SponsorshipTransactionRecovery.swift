@@ -1,15 +1,6 @@
 import Foundation
 import Shared
 
-enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
-    case claimed(PurchaseResult)
-    case alreadyClaimed(PurchaseLookupResponse)
-    case requiresInput(transactionId: String, productId: SponsorshipProductID)
-    case revoked(transactionId: String)
-    case failed(transactionId: String, error: AppError)
-    case ignored
-}
-
 func recoverSponsorshipTransaction(
     _ transaction: StoreKitTransactionInfo,
     draft: SponsorshipPurchaseDraft?,

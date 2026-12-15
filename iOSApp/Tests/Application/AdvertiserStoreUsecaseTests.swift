@@ -31,7 +31,7 @@ struct AdvertiserStoreUsecaseTests {
                     festivalId: "festival", name: "New Shop", address: "1-2",
                     coordinate: Coordinate(latitude: 35, longitude: 139), businessHours: "10:00-18:00",
                     description: "description"),
-                .update("existing"),
+                .update("existing")
             ])
     }
 
@@ -60,7 +60,7 @@ struct AdvertiserStoreUsecaseTests {
 private func makeStore(id: String = "store", name: String = "Shop") -> Store {
     Store(
         id: id, festivalId: "festival", ownerId: "owner",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: name, businessHours: "10:00-18:00"
     )
 }

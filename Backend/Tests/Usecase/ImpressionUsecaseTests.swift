@@ -94,7 +94,7 @@ struct ImpressionUsecaseTests {
         let cases = [
             makeStore(moderationStatus: .suspended, interstitialImagePath: "https://cdn.example/full.jpg"),
             makeStore(ownerPaused: true, interstitialImagePath: "https://cdn.example/full.jpg"),
-            makeStore(),
+            makeStore()
         ]
         for (index, store) in cases.enumerated() {
             let repository = RecordingImpressionRepositorySpy()
@@ -198,7 +198,7 @@ struct ImpressionUsecaseTests {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             businessHours: "",
             bannerImagePath: "https://cdn.example/banner.jpg",

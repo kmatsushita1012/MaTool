@@ -1,7 +1,7 @@
 @testable import Backend
 import Foundation
 
-final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
+final class DataStoreMock: PurchaseTransactionDataStore, @unchecked Sendable {
     init(
         putHandler: ((any Encodable) async throws -> Void)? = nil,
         getHandler: (([String: Codable], Any.Type) async throws -> Data?)? = nil,
@@ -16,7 +16,7 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
             ([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool)
                 async throws -> [String: DynamoDBAttribute]?
         )? = nil,
-        transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)? = nil
+        transactWriteHandler: (([PurchaseTransactionOperation]) async throws -> Void)? = nil
     ) {
         self.putHandler = putHandler
         self.getHandler = getHandler
@@ -82,8 +82,8 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
                 async throws -> [String: DynamoDBAttribute]?
         )?
     private(set) var lastUpdateConditionExpression: String?
-    private let transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)?
-    private(set) var lastTransaction: [DynamoDBTransactionOperation]?
+    private let transactWriteHandler: (([PurchaseTransactionOperation]) async throws -> Void)?
+    private(set) var lastTransaction: [PurchaseTransactionOperation]?
 
     func query<T: RecordProtocol>(
         indexName: String?,
@@ -139,7 +139,7 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
             returnAllNew)
     }
 
-    func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws {
+    func transactWrite(_ operations: [PurchaseTransactionOperation]) async throws {
         lastTransaction = operations
         guard let transactWriteHandler else { throw TestError.unimplemented }
         try await transactWriteHandler(operations)

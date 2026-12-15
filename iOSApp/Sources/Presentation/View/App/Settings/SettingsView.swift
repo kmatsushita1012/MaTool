@@ -20,7 +20,7 @@ struct SettingsScreen: View {
             selectedDistrict: $store.selectedDistrict,
             userGuide: store.userGuide,
             contact: store.contact,
-            appVersion: AppStatusClient.getCurrentVersion(),
+            appVersion: store.appVersion,
             userRole: store.userRole,
             isParticipationLoading: store.isParticipationLoading,
             isSignOutLoading: store.isSignOutLoading,

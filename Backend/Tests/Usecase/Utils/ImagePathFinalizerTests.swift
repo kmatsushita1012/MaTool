@@ -27,12 +27,12 @@ struct ImagePathFinalizerTests {
                 "validate:temporary/festivals/festival-1/stores/store-1/banner.jpg",
                 "validate:temporary/festivals/festival-1/stores/store-1/interstitial.jpg",
                 "publish:temporary/festivals/festival-1/stores/store-1/banner.jpg",
-                "publish:temporary/festivals/festival-1/stores/store-1/interstitial.jpg",
+                "publish:temporary/festivals/festival-1/stores/store-1/interstitial.jpg"
             ])
         #expect(
             await spy.publishCalls.map(\.1) == [
                 "festivals/festival-1/stores/store-1/banner.jpg",
-                "festivals/festival-1/stores/store-1/interstitial.jpg",
+                "festivals/festival-1/stores/store-1/interstitial.jpg"
             ])
     }
 
@@ -87,7 +87,7 @@ struct ImagePathFinalizerTests {
         #expect(
             await spy.events == [
                 "validate:temporary/festivals/festival-1/light.jpg",
-                "publish:temporary/festivals/festival-1/light.jpg",
+                "publish:temporary/festivals/festival-1/light.jpg"
             ])
     }
 
@@ -142,7 +142,7 @@ struct ImagePathFinalizerTests {
         for path in [
             "temporary/festivals/another/light.jpg",
             "temporary/festivals/festival-1/dark.jpg",
-            "https://external.example/image.jpg",
+            "https://external.example/image.jpg"
         ] {
             let spy = ImageStorageClientSpy()
             await #expect(throws: Error.self) {

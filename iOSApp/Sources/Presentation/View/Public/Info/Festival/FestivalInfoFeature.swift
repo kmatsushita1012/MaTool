@@ -93,7 +93,7 @@ struct FestivalInfoFeature {
                         let pack = try await fetchDistrictUseCase(districtId: districtID)
                         await imageCacheClient.preload(paths: [
                             pack.district.image.light,
-                            pack.district.image.dark,
+                            pack.district.image.dark
                         ])
                         await send(.districtReceived(.success(pack)))
                     } catch {

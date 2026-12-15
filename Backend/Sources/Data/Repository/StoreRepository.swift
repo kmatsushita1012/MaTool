@@ -23,8 +23,7 @@ protocol StoreRepositoryProtocol: Sendable {
 }
 
 struct StoreRepository: StoreRepositoryProtocol {
-    private let store: any DynamoDBTransactionalDataStore
-    private let encoder = DynamoDBEncoder()
+    private let store: any DataStore
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
@@ -42,7 +41,7 @@ struct StoreRepository: StoreRepositoryProtocol {
             indexName: "index-TYPE",
             keyConditions: [
                 .equals("type", String(describing: Store.self).uppercased()),
-                .equals("sk", "STORE#\(id)"),
+                .equals("sk", "STORE#\(id)")
             ],
             filterConditions: [],
             limit: 1,
@@ -100,18 +99,9 @@ struct StoreRepository: StoreRepositoryProtocol {
     func create(_ item: Store) async throws {
         let ownerReference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let creditAccount = CreditAccount(storeId: item.id, balance: 0)
-        try await store.transactWrite([
-            .put(
-                item: try encoder.encode(StoreRecord(item)), conditionExpression: "attribute_not_exists(#pk)",
-                expressionAttributeNames: ["#pk": "pk"], expressionAttributeValues: [:]),
-            .put(
-                item: try encoder.encode(OwnerRecord(ownerId: item.ownerId, content: ownerReference)),
-                conditionExpression: "attribute_not_exists(#pk)", expressionAttributeNames: ["#pk": "pk"],
-                expressionAttributeValues: [:]),
-            .put(
-                item: try encoder.encode(CreditRecord(creditAccount)), conditionExpression: "attribute_not_exists(#pk)",
-                expressionAttributeNames: ["#pk": "pk"], expressionAttributeValues: [:]),
-        ])
+        try await store.put(StoreRecord(item))
+        try await store.put(OwnerRecord(ownerId: item.ownerId, content: ownerReference))
+        try await store.put(CreditRecord(creditAccount))
     }
 
     func update(_ item: Store) async throws -> Store {

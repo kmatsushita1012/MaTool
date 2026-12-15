@@ -27,7 +27,7 @@ struct SelectFestivalUseCaseTests {
         let appState = Shared<AppState?>(value: AppState(festivalPack: currentPack))
         let originalAppState = appState.wrappedValue
         let dataFetcher = SelectFestivalDataFetcherSpy(responses: [
-            .failure(SelectFestivalTestError.fetch), .success(nextPack),
+            .failure(SelectFestivalTestError.fetch), .success(nextPack)
         ])
         let userDefaults = DefaultUserDefaultsSpy()
         let signOutSpy = SignInSignOutSpy()
@@ -208,22 +208,4 @@ struct SelectFestivalUseCaseTests {
 
 private enum SelectFestivalTestError: Error {
     case fetch
-}
-
-private struct SupersedingFestivalFetcherSpy: SceneDataFetcherProtocol {
-    let response: LaunchFestivalPack
-    let sessionCoordinator: SceneSessionCoordinatorSpy
-
-    func launchFestival(festivalId: Festival.ID) async throws -> LaunchFestivalPack {
-        _ = await sessionCoordinator.beginSession()
-        return response
-    }
-
-    func launchFestival(districtId: District.ID) async throws -> LaunchFestivalPack {
-        throw CancellationError()
-    }
-
-    func launchDistrict(districtId: District.ID, periodId: Period.ID?) async throws -> LaunchDistrictPack {
-        throw CancellationError()
-    }
 }

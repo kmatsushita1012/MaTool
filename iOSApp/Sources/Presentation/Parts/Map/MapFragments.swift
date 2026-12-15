@@ -77,15 +77,13 @@ extension PointAnnotationView {
     static let identifier = "PointAnnotationView"
 
     static func view(for mapView: MKMapView, annotation: PointAnnotation) -> MKAnnotationView {
-        var annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? PointAnnotationView
-
-        if annotationView == nil {
-            annotationView = PointAnnotationView(annotation: annotation, reuseIdentifier: identifier)
-        } else {
-            annotationView?.annotation = annotation
+        if let annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+            as? PointAnnotationView
+        {
+            annotationView.annotation = annotation
+            return annotationView
         }
-
-        return annotationView!
+        return PointAnnotationView(annotation: annotation, reuseIdentifier: identifier)
     }
 }
 
@@ -140,7 +138,8 @@ final class FloatAnnotationView: MKAnnotationView {
         }
 
         guard let annotation else { return }
-        guard let title = annotation.title else { return }
+        guard let optionalTitle = annotation.title else { return }
+        guard let annotationTitle = optionalTitle else { return }
 
         // ベース画像（赤い丸）
         guard let baseImage = UIImage(systemName: "circle.circle.fill") else { return }
@@ -168,7 +167,7 @@ final class FloatAnnotationView: MKAnnotationView {
             weight: .black)
         // テキストサイズを計算
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        let textSize = (title! as NSString).size(withAttributes: attributes)
+        let textSize = (annotationTitle as NSString).size(withAttributes: attributes)
 
         // 全体サイズ（画像の下にテキスト分スペースを確保）
         let newSize = CGSize(
@@ -203,19 +202,19 @@ final class FloatAnnotationView: MKAnnotationView {
             tintedImage.draw(in: CGRect(origin: baseOrigin, size: baseSize))
 
             // 1. アウトライン用（少し大きめフォント、白）
-            (title! as NSString).draw(
+            (annotationTitle as NSString).draw(
                 at: textOrigin,
                 withAttributes: [
                     .font: outlineFont,
-                    .foregroundColor: outlineColor,
+                    .foregroundColor: outlineColor
                 ])
 
             // 2. 本体文字（黒）
-            (title! as NSString).draw(
+            (annotationTitle as NSString).draw(
                 at: textOrigin,
                 withAttributes: [
                     .font: font,
-                    .foregroundColor: textColor,
+                    .foregroundColor: textColor
                 ])
         }
 
@@ -234,15 +233,13 @@ final class FloatAnnotationView: MKAnnotationView {
 
 extension FloatAnnotationView {
     static func view(for mapView: MKMapView, annotation: FloatAnnotation) -> MKAnnotationView {
-        var annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? FloatAnnotationView
-
-        if annotationView == nil {
-            annotationView = FloatAnnotationView(annotation)
-        } else {
-            annotationView?.annotation = annotation
+        if let annotationView = mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+            as? FloatAnnotationView
+        {
+            annotationView.annotation = annotation
+            return annotationView
         }
-
-        return annotationView!
+        return FloatAnnotationView(annotation)
     }
 }
 
@@ -272,7 +269,7 @@ let districtAreaPalette: [UIColor] = [
     .systemPurple,
     .systemPink,
     .systemMint,
-    .systemOrange,
+    .systemOrange
 ]
 
 final class DistrictPolygonOverlay: NSObject, MKOverlay {
@@ -360,7 +357,7 @@ final class DistrictAreaLabelAnnotationView: MKAnnotationView {
                 in: textRect,
                 withAttributes: [
                     .font: font,
-                    .foregroundColor: UIColor.white,
+                    .foregroundColor: UIColor.white
                 ]
             )
         }

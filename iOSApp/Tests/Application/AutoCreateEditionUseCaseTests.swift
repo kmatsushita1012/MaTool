@@ -41,7 +41,7 @@ struct AutoCreateEditionUseCaseTests {
         #expect(result.periods[0].id != sourcePeriod.id)
         #expect(
             await fetcher.calls() == [
-                .fetch("festival", 2025), .create("festival", 2026), .update(2026, [result.periods[0].id]),
+                .fetch("festival", 2025), .create("festival", 2026), .update(2026, [result.periods[0].id])
             ])
     }
 

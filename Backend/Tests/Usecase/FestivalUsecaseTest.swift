@@ -150,7 +150,7 @@ struct FestivalUsecaseTest {
         let temporaryKey = "temporary/festivals/festival-1/light.jpg"
         let malformedJPEG = Data([
             0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x08, 0x08, 0x00, 0x01,
-            0x00, 0x01, 0x00, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9,
+            0x00, 0x01, 0x00, 0xFF, 0xDA, 0x00, 0x02, 0xFF, 0xD9
         ])
         let oldImage = ImagePath(
             light: "https://cdn.example/old-light.jpg?v=7",
@@ -211,7 +211,7 @@ struct FestivalUsecaseTest {
         for imagePath in [
             "temporary/festivals/another/light.jpg",
             "temporary/festivals/festival-1/dark.jpg",
-            "https://external.example/image.jpg",
+            "https://external.example/image.jpg"
         ] {
             let repository = FestivalRepositorySpy(festivals: [current])
             let imageStorage = ImageStorageClientSpy()

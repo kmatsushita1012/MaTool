@@ -16,16 +16,16 @@ import UIKit
 
 struct PublicMapBannerAdSection: View {
     @Dependency(\.values) var values
-    @Dependency(\.adManager) var adManager
+    @Dependency(\.publicMapBannerAdUseCase) var adUseCase
 
     var body: some View {
-        if adManager.isEnabled,
+        if adUseCase.isEnabled,
             let unitID = values.publicMapBannerAdUnitId,
             !unitID.isEmpty
         {
             #if canImport(GoogleMobileAds)
                 let adSize = AdMobBannerView.currentAdSize
-                AdMobBannerView(unitID: unitID, adSize: adSize, adManager: adManager)
+                AdMobBannerView(unitID: unitID, adSize: adSize, adUseCase: adUseCase)
                     .frame(width: adSize.size.width, height: adSize.size.height)
                     .frame(maxWidth: .infinity)
             #endif
@@ -36,7 +36,7 @@ struct PublicMapBannerAdSection: View {
 private struct AdMobBannerView: UIViewRepresentable {
     let unitID: String
     let adSize: AdSize
-    let adManager: any AdManagerProtocol
+    let adUseCase: any PublicMapBannerAdUseCaseProtocol
 
     private static let logger = Logger(subsystem: "com.studiomk.MaTool", category: "AdMob")
 
@@ -57,10 +57,10 @@ private struct AdMobBannerView: UIViewRepresentable {
             NSLayoutConstraint.activate([
                 bannerView.centerXAnchor.constraint(equalTo: container.centerXAnchor),
                 bannerView.topAnchor.constraint(equalTo: container.topAnchor),
-                bannerView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+                bannerView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
             ])
             context.coordinator.bannerView = bannerView
-            context.coordinator.loadIfPossible(adManager: adManager)
+            context.coordinator.loadIfPossible(adUseCase: adUseCase)
             return container
         #else
             return UIView(frame: .zero)
@@ -70,7 +70,7 @@ private struct AdMobBannerView: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {
         #if canImport(GoogleMobileAds)
             context.coordinator.bannerView?.adSize = adSize
-            context.coordinator.loadIfPossible(adManager: adManager)
+            context.coordinator.loadIfPossible(adUseCase: adUseCase)
         #endif
     }
 
@@ -84,7 +84,7 @@ private struct AdMobBannerView: UIViewRepresentable {
             private var didLoadRequest = false
 
             @MainActor
-            func loadIfPossible(adManager: any AdManagerProtocol) {
+            func loadIfPossible(adUseCase: any PublicMapBannerAdUseCaseProtocol) {
                 guard !didLoadRequest,
                     let bannerView,
                     let rootViewController = UIApplication.shared.topViewController()
@@ -92,7 +92,7 @@ private struct AdMobBannerView: UIViewRepresentable {
                     return
                 }
 
-                adManager.configureIfNeeded()
+                adUseCase.configureIfNeeded()
                 bannerView.rootViewController = rootViewController
                 bannerView.load(Request())
                 didLoadRequest = true

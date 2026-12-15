@@ -414,7 +414,7 @@ extension Array where Element == MKPointOfInterestCategory {
         [
             .nightlife,
             .restaurant,
-            .beauty,
+            .beauty
         ]
     }
 
@@ -449,7 +449,7 @@ extension Array where Element == MKPointOfInterestCategory {
             .landmark,
             .mailbox,
             .musicVenue,
-            .nationalMonument,
+            .nationalMonument
         ]
     }
 }

@@ -161,11 +161,38 @@ Swift Testing（`import Testing`）を使い、ソースとテストを1ファ�
 - Backend の実装変更では実際の入口を呼び、応答と副作用を確認します。
 - iOS と Backend の同時変更時の開発環境・一時 URL の扱いは AGENTS.md に従います。
 
+## Swift 品質チェック
+
+Swift の品質ツールは `.swift-tools.env` に固定したバージョンを使います。初回だけリポジトリルートで
+`make install-swift-tools` を実行してください。ツール本体は無視対象の `.tools/` に保存されます。
+macOS では固定バージョンの Swift と Xcode Command Line Tools、Linux では同じ Swift バージョンが必要です。
+
+| コマンド | 内容 |
+| --- | --- |
+| `make format` | Backend・Shared・iOSApp の Swift ソース、テスト、Package.swift を整形 |
+| `make format-check` | Formatter の差分を検査 |
+| `make lint` | 固定ルールの SwiftLint を全対象へ実行 |
+| `make check` | リポジトリ規約、アーキテクチャ検査、検査器のテスト、SwiftLint、Formatter を実行 |
+| `make install-hooks` | この worktree の Git pre-commit hook を有効化 |
+
+pre-commit hook はステージ済みツリーだけに `make check` 相当の検査を実行します。部分ステージした変更も
+コミット内容のスナップショットで確認します。CI の `Swift quality checks` は全 PR で同じ検査を行い、
+変更パスに依存する既存テストジョブとは独立しています。main のブランチ保護ではこのチェックを必須にします。
+
+アーキテクチャ検査は Swift の字句構造を追跡し、レイヤー別の import・既知の型参照・呼び出し、
+テストとソースの対応、重複テスト名、テストダブルの配置を検査します。コメントや文字列内の記述は
+コードとして扱いません。検査対象の依存や名前を別の形に隠す変更、責務の意味的な妥当性、実行時の
+動作、画面の見た目は静的検査だけでは判定できないため、通常のコードレビューとテストで確認します。
+違反を除外・抑制する既存例外や基準スナップショットは設けません。
+購入処理は既存の条件付き更新とトランザクションを維持するため、`PurchaseRepository` に限り
+Database の transaction operation を利用します。他の Repository は汎用 `DataStore` のみに依存します。
+
 ## CI と配布
 
 `.github/workflows/` の定義が実際の実行条件です。
 
 - main 向け PR は変更パスに応じてテストします。Shared の変更時は3モジュールを検証します。
+- `Swift quality checks` は全 PR で独立して実行し、main の必須ステータスチェックにします。
 - 現行のテスト workflow は Xcode 26.6 を指定しています。
 - `backend/**`・`main`・`release-backend` への push は Backend のデプロイ workflow を起動します。
 - `release-ios` への push は iOS の配布 workflow を起動し、配布成功後にアプリのバージョンに対応するタグを設定します。

@@ -18,6 +18,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -47,6 +48,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -66,6 +68,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         await emptyStore.send(.autoCreateTapped) {
             $0.isCreationAlertPresented = false
@@ -122,6 +125,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = fetcher
+            $0.editionUseCase = EditionUseCase()
             $0[ActivateEditionUseCaseKey.self] = activate
             $0[AutoCreateEditionUseCaseKey.self] = autoCreate
         }
@@ -206,6 +210,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
 
         await store.send(.onAppear) { $0.isLoading = true }
@@ -234,6 +239,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -257,6 +263,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -287,6 +294,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -319,6 +327,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = editionFetcher
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 

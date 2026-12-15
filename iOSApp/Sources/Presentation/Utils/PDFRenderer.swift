@@ -20,8 +20,8 @@ final class PDFRenderer: Sendable {
     }
 
     func addPage(with image: UIImage) {
-        let page = PDFPage(image: image)
-        pdfDocument.insert(page!, at: pageIndex)
+        guard let page = PDFPage(image: image) else { return }
+        pdfDocument.insert(page, at: pageIndex)
         pageIndex += 1
     }
 
@@ -207,7 +207,7 @@ struct ActionTableSnapshotter: Sendable {
 
         let titleAttributes: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: titleFontSize, weight: .bold),
-            .foregroundColor: UIColor.black,
+            .foregroundColor: UIColor.black
         ]
         let titleSize = titleText.size(withAttributes: titleAttributes)
         titleText.draw(
@@ -217,7 +217,7 @@ struct ActionTableSnapshotter: Sendable {
 
         let textAttr: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: subtitleFontSize, weight: .bold),
-            .foregroundColor: UIColor.black,
+            .foregroundColor: UIColor.black
         ]
         dateText.draw(at: CGPoint(x: 42, y: 218 + pageLift), withAttributes: textAttr)
 
@@ -331,7 +331,7 @@ struct ActionTableSnapshotter: Sendable {
         let attrs: [NSAttributedString.Key: Any] = [
             .font: UIFont.systemFont(ofSize: fontSize, weight: .medium),
             .foregroundColor: UIColor.black,
-            .paragraphStyle: paragraph,
+            .paragraphStyle: paragraph
         ]
         let availableRect = CGRect(
             x: rect.minX + 4,
@@ -379,7 +379,7 @@ struct ActionTableSnapshotter: Sendable {
         for char in chars {
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: fontSize, weight: .semibold),
-                .foregroundColor: UIColor.black,
+                .foregroundColor: UIColor.black
             ]
             let size = char.size(withAttributes: attrs)
             let x = rect.midX - size.width / 2

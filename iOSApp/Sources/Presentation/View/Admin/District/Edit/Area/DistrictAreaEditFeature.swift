@@ -35,7 +35,7 @@ struct DistrictAreaEditFeature {
     var body: some ReducerOf<DistrictAreaEditFeature> {
         BindingReducer()
         Reduce { state, action in
-            switch (action) {
+            switch action {
             case .binding:
                 return .none
             case .mapTapped(let coordinate):
@@ -46,7 +46,7 @@ struct DistrictAreaEditFeature {
             case .dismissTapped:
                 return .dismiss
             case .undoTapped:
-                if (!state.coordinates.isEmpty) {
+                if !state.coordinates.isEmpty {
                     state.coordinates.removeLast()
                 }
                 return .none

@@ -11,7 +11,7 @@ struct AdvertisementUsecaseTest {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             businessHours: "",
             bannerImagePath: "https://cdn.example/banner.jpg"
@@ -117,7 +117,7 @@ struct AdvertisementUsecaseTest {
             adStore(id: "b-2", ownerId: "owner-b"),
             pausedStore,
             wrongPlacementStore,
-            zeroDeliveryStore,
+            zeroDeliveryStore
         ]
         let randomIndex = AdvertisementRandomIndexSpy()
         let candidate = try await withDependencies {
@@ -126,7 +126,7 @@ struct AdvertisementUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = activeEditionRepository(festival)
             $0[EditionRepositoryKey.self] = editionRepository(festival)
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
-                platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c"),
+                platinum(ownerId: "owner-a"), platinum(ownerId: "owner-b"), platinum(ownerId: "owner-c")
             ])
             $0[AdvertisementRandomIndexKey.self] = { randomIndex.select($0) }
             $0[AdvertisingEnvironmentKey.self] = AdvertisingEnvironment(environment: [
@@ -155,7 +155,7 @@ struct AdvertisementUsecaseTest {
                     grantedAt: .now),
                 Sponsorship(
                     id: "revoked", editionId: "edition-1", ownerId: "revoked-owner", name: "Revoked", plan: .platinum,
-                    grantedAt: .now, revokedAt: .now),
+                    grantedAt: .now, revokedAt: .now)
             ])
         } operation: {
             try await AdvertisementUsecase().next(festivalId: festival.id, placement: .banner)
@@ -259,7 +259,7 @@ struct AdvertisementUsecaseTest {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             businessHours: "",
             bannerImagePath: "https://cdn.example/banner.jpg",

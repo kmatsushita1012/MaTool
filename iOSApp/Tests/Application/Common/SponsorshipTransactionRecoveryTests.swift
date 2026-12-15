@@ -32,7 +32,7 @@ struct SponsorshipTransactionRecoveryTests {
         #expect(
             await fetcher.calls() == [
                 .lookup(transaction.signedTransactionInfo),
-                .claim("draft-festival", transaction.signedTransactionInfo, "Sponsor"),
+                .claim("draft-festival", transaction.signedTransactionInfo, "Sponsor")
             ])
         #expect(await storeKit.finishedTransactionIDs == [transaction.transactionId])
     }
@@ -73,7 +73,7 @@ struct SponsorshipTransactionRecoveryTests {
         #expect(
             await fetcher.calls() == [
                 .lookup(transaction.signedTransactionInfo),
-                .claim("original-festival", transaction.signedTransactionInfo, "Original"),
+                .claim("original-festival", transaction.signedTransactionInfo, "Original")
             ])
         #expect(await storeKit.finishedTransactionIDs == [transaction.transactionId])
     }
@@ -135,7 +135,7 @@ struct SponsorshipTransactionRecoveryTests {
                 transaction(productId: "sponsorship.silver.single", token: ownerToken), nil,
                 .advertiser(ownerToken.uuidString)
             ),
-            (transaction(productId: "sponsorship.gold.single", token: ownerToken), nil, .guest),
+            (transaction(productId: "sponsorship.gold.single", token: ownerToken), nil, .guest)
         ]
 
         for (transaction, draft, role) in cases {
@@ -201,8 +201,8 @@ struct SponsorshipTransactionRecoveryTests {
     }
 }
 
-private let ownerToken = UUID(uuidString: "00000000-0000-0000-0000-000000000041")!
-private let otherOwnerToken = UUID(uuidString: "00000000-0000-0000-0000-000000000042")!
+private let ownerToken = UUID.fixture("00000000-0000-0000-0000-000000000041")
+private let otherOwnerToken = UUID.fixture("00000000-0000-0000-0000-000000000042")
 
 private func transaction(productId: String, token: UUID) -> StoreKitTransactionInfo {
     StoreKitTransactionInfo(

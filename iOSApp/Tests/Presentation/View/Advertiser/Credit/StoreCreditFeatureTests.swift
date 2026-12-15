@@ -122,7 +122,7 @@ struct StoreCreditFeatureTests {
         }
         #expect(
             await usecase.calls() == [
-                .purchase("store", products[0].id), .balance("store"), .history("store"),
+                .purchase("store", products[0].id), .balance("store"), .history("store")
             ])
         await store.finish()
     }
@@ -231,7 +231,7 @@ struct StoreCreditFeatureTests {
     private func makeProducts() -> [StoreCreditProduct] {
         [
             StoreCreditProduct(id: "credit-500", displayName: "500", description: "", displayPrice: "¥500"),
-            StoreCreditProduct(id: "credit-1000", displayName: "1000", description: "", displayPrice: "¥1,000"),
+            StoreCreditProduct(id: "credit-1000", displayName: "1000", description: "", displayPrice: "¥1,000")
         ]
     }
 
@@ -245,7 +245,7 @@ struct StoreCreditFeatureTests {
     private func makeStoreModel() -> AdvertiserStore {
         Store(
             id: "store", festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Shop", businessHours: "10:00-18:00"
         )
     }

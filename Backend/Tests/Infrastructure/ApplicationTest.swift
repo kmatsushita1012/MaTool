@@ -295,7 +295,7 @@ struct ApplicationTest {
         #expect(
             await sequence.values == [
                 "first-before", "second-before", "third-before", "endpoint", "third-after", "second-after",
-                "first-after",
+                "first-after"
             ])
     }
 }
@@ -313,28 +313,5 @@ private actor ReceivedValues {
 
     func append(_ value: String) {
         values.append(value)
-    }
-}
-
-private actor RouteUserRecorder {
-    private(set) var user: UserRole?
-
-    func set(_ user: UserRole?) {
-        self.user = user
-    }
-}
-
-private struct RouteRouterSpy: Router {
-    let recorder: RouteUserRecorder
-
-    init(recorder: RouteUserRecorder) {
-        self.recorder = recorder
-    }
-
-    func body(_ app: Application) {
-        app.get(path: "/route") { request, _ in
-            await recorder.set(request.user)
-            return try .success()
-        }
     }
 }

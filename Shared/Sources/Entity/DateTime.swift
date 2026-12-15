@@ -76,7 +76,7 @@ public struct SimpleTime: Entity {
 
 extension SimpleTime: Comparable {
     public static func < (lhs: SimpleTime, rhs: SimpleTime) -> Bool {
-        if (lhs.hour != rhs.hour) {
+        if lhs.hour != rhs.hour {
             return lhs.hour < rhs.hour
         } else {
             return lhs.minute < rhs.minute

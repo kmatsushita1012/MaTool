@@ -13,7 +13,7 @@ struct DynamoDBDecoderTests {
             "approved": .bool(true),
             "tags": .l([.s("a"), .s("b")]),
             "nested": .m(["total_count": .n("3")]),
-            "missing": .null(true),
+            "missing": .null(true)
         ]
 
         let result = try DynamoDBDecoder().decode(values, as: Model.self)

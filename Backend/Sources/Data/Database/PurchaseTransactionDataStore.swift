@@ -2,7 +2,7 @@ import AWSDynamoDB
 
 typealias DynamoDBAttribute = DynamoDBClientTypes.AttributeValue
 
-enum DynamoDBTransactionOperation: Sendable {
+enum PurchaseTransactionOperation: Sendable {
     case put(
         item: [String: DynamoDBAttribute],
         conditionExpression: String?,
@@ -24,7 +24,9 @@ enum DynamoDBTransactionOperation: Sendable {
     )
 }
 
-protocol DynamoDBTransactionalDataStore: DataStore {
+/// 購入処理のうち、金銭取引の原子性を保つ必要がある箇所に限って使います。
+/// 購入処理以外でこの protocol を利用してはいけません。通常の保存・検索は `DataStore` を使います。
+protocol PurchaseTransactionDataStore: DataStore {
     func updateItem(
         keys: [String: DynamoDBAttribute],
         updateExpression: String,
@@ -34,5 +36,5 @@ protocol DynamoDBTransactionalDataStore: DataStore {
         returnAllNew: Bool
     ) async throws -> [String: DynamoDBAttribute]?
 
-    func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws
+    func transactWrite(_ operations: [PurchaseTransactionOperation]) async throws
 }

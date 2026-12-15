@@ -14,6 +14,13 @@ enum StoreCreditPurchaseResult: Equatable, Sendable {
     case cancelled
 }
 
+struct StoreCreditProduct: Equatable, Sendable, Identifiable {
+    let id: String
+    let displayName: String
+    let description: String
+    let displayPrice: String
+}
+
 struct StoreCreditProductCatalog: Equatable, Sendable {
     var products: [StoreCreditProduct] = []
     var errorMessage: String?
@@ -36,7 +43,14 @@ struct StoreCreditUsecase: StoreCreditUsecaseProtocol {
     @Dependency(\.values) private var values
 
     func loadProducts() async throws -> [StoreCreditProduct] {
-        try await storeKitClient.products()
+        try await storeKitClient.products().map {
+            StoreCreditProduct(
+                id: $0.id,
+                displayName: $0.displayName,
+                description: $0.description,
+                displayPrice: $0.displayPrice
+            )
+        }
     }
 
     func loadBalance(storeId: Store.ID) async throws -> CreditAccount {

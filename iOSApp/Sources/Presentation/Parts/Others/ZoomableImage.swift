@@ -41,7 +41,7 @@ struct ZoomableImage: UIViewRepresentable {
             imageView.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             imageView.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             imageView.widthAnchor.constraint(equalTo: scrollView.widthAnchor),
-            imageView.heightAnchor.constraint(equalTo: scrollView.heightAnchor),
+            imageView.heightAnchor.constraint(equalTo: scrollView.heightAnchor)
         ])
 
         return scrollView

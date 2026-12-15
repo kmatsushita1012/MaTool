@@ -78,7 +78,7 @@ struct DistrictDashboardFeature {
         case routeCreatePrepared
         case locationPrepared(
             isTracking: Bool,
-            interval: Interval?,
+            interval: Int?,
             permissionState: LocationPermissionState
         )
         case onLocation
@@ -183,7 +183,8 @@ struct DistrictDashboardFeature {
                     LocationTrackingFeature.State(
                         id: state.district.id,
                         isTracking: isTracking,
-                        selectedInterval: interval ?? Interval.sample,
+                        selectedInterval: interval.flatMap { value in Interval.options.first { $0.value == value } }
+                            ?? Interval.sample,
                         permissionState: permissionState,
                         appState: state.$appState
                     )

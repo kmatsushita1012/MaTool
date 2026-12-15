@@ -249,7 +249,7 @@ struct StoreRepositoryTest {
                     Record(
                         pk: "USER#owner-1", sk: "STORE#old",
                         content: StoreOwnerReference(storeId: "old", festivalId: "festival-1")
-                    ),
+                    )
                 ])
             }
         )
@@ -263,11 +263,12 @@ struct StoreRepositoryTest {
         #expect(result.map(\.id) == ["old", "new"])
     }
 
-    @Test("店舗登録はStore本体・Owner参照・初期Creditを同一トランザクションで保存する")
-    func createAtomicallyInsertsStoreReferenceAndCredit() async throws {
+    @Test("店舗登録はStore本体・Owner参照・初期Creditを汎用putで保存する")
+    func createInsertsStoreReferenceAndCredit() async throws {
         let item = makeStore()
-        let dataStore = DataStoreMock(transactWriteHandler: { operations in
-            #expect(operations.count == 3)
+        var putTypes: [Any.Type] = []
+        let dataStore = DataStoreMock(putHandler: { record in
+            putTypes.append(type(of: record))
         })
 
         try await withDependencies {
@@ -276,15 +277,11 @@ struct StoreRepositoryTest {
             try await StoreRepository().create(item)
         }
 
-        let writes = try #require(dataStore.lastTransaction)
-        #expect(writes.count == 3)
-        for write in writes {
-            guard case let .put(_, condition, _, _) = write else {
-                Issue.record("店舗登録が条件付きPutではありません")
-                continue
-            }
-            #expect(condition == "attribute_not_exists(#pk)")
-        }
+        #expect(dataStore.putCallCount == 3)
+        #expect(
+            putTypes.map { String(describing: $0) } == [
+                "Record<Store>", "Record<StoreOwnerReference>", "Record<CreditAccount>"
+            ])
     }
 
 }
@@ -298,7 +295,7 @@ private func makeStore(
         id: "store-1",
         festivalId: "festival-1",
         ownerId: "owner-1",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Store",
         address: address,
         coordinate: coordinate,

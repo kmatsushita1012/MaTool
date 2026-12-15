@@ -536,7 +536,7 @@ struct RootFeature {
                     let pack = try await fetchDistrictUseCase(districtId: districtId)
                     await imageCacheClient.preload(paths: [
                         pack.district.image.light,
-                        pack.district.image.dark,
+                        pack.district.image.dark
                     ])
                     await send(.introductionPrepared(.success(.district(festival, pack, locationTimestamp))))
                 } else {

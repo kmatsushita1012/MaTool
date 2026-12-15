@@ -153,7 +153,7 @@ struct RouteEditFeatureTests {
                     time: SimpleTime(hour: 10, minute: 0),
                     anchor: .end,
                     index: 1
-                ),
+                )
             ],
             passages: [
                 RoutePassage(id: "source-passage", routeId: sourceRoute.id, districtId: district.id, order: 0)
@@ -695,7 +695,7 @@ struct RouteEditFeatureTests {
             (.save, .saveReceived(.failure(failure))),
             (.delete, .deleteReceived(.failure(failure))),
             (.source, .copyPrepared(.failure(failure))),
-            (.export, .previewPrepared(.failure(failure))),
+            (.export, .previewPrepared(.failure(failure)))
         ]
         for (loading, action) in operations {
             var state = try makeState(mode: .update)
@@ -893,7 +893,7 @@ struct RouteEditFeatureTests {
             EditionRouteGroup(
                 edition: Edition(id: "empty", festivalId: "festival", year: 2025),
                 entries: [currentEntry]
-            ),
+            )
         ]
         let spy = RouteEditHistoryUseCaseSpy(history: history)
         let store = TestStore(initialState: initialState) {
@@ -1061,7 +1061,7 @@ struct RouteEditFeatureTests {
                 area: [
                     Coordinate(latitude: 35, longitude: 139),
                     Coordinate(latitude: 35.1, longitude: 139),
-                    Coordinate(latitude: 35, longitude: 139.1),
+                    Coordinate(latitude: 35, longitude: 139.1)
                 ],
                 center: Coordinate(latitude: 35.03, longitude: 139.03),
                 colorIndex: 0
@@ -1139,7 +1139,7 @@ struct RouteEditFeatureTests {
         )
         for (action, expected) in [
             (PointEditFeature.Action.insertBeforeTapped, RouteEditFeature.Operation.insert(0)),
-            (PointEditFeature.Action.insertAfterTapped, RouteEditFeature.Operation.insert(1)),
+            (PointEditFeature.Action.insertAfterTapped, RouteEditFeature.Operation.insert(1))
         ] {
             var initial = try makeState(mode: .update, points: [first, second])
             initial.point = PointEditFeature.State(

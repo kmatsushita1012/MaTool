@@ -160,7 +160,7 @@ struct CreditTests {
             "plan",
             "purchasedAt",
             "environment",
-            "refundStatus",
+            "refundStatus"
         ] {
             var malformedObject = object
             malformedObject.removeValue(forKey: key)
@@ -205,7 +205,7 @@ struct CreditTests {
 
     @Test("広告主の購入はownerId・Token・取引系列・期限を保持する")
     func advertiserPurchaseRecordRoundTrips() throws {
-        let token = UUID(uuidString: "D2719A17-0F90-4B15-8B90-21C5D54D3253")!
+        let token = UUID.fixture("D2719A17-0F90-4B15-8B90-21C5D54D3253")
         let record = PurchaseRecord(
             transactionId: "transaction-3",
             originalTransactionId: "original-3",

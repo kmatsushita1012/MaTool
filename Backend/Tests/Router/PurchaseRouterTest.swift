@@ -15,7 +15,7 @@ struct PurchaseRouterTest {
         let paths = [
             "/v1/festivals/festival-1/purchases",
             "/v1/purchases/lookup",
-            "/v1/festivals/festival-1/sponsorships/entitlement",
+            "/v1/festivals/festival-1/sponsorships/entitlement"
         ]
 
         for path in paths {
@@ -25,7 +25,7 @@ struct PurchaseRouterTest {
         for path in [
             "/festivals/festival-1/purchases",
             "/purchases/lookup",
-            "/festivals/festival-1/sponsorships/entitlement",
+            "/festivals/festival-1/sponsorships/entitlement"
         ] {
             let response = await app.handle(.make(method: .post, path: path))
             #expect(response.statusCode == 404)

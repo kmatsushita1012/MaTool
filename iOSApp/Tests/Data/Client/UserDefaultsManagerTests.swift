@@ -6,7 +6,7 @@ struct UserDefaultsManagerTests {
     @Test("購入draftを保存し別インスタンスから復元できる")
     func persistsPurchaseDrafts() throws {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let draft = SponsorshipPurchaseDraft(
             festivalId: "festival", productId: .silverAnnual, name: "Sponsor",
@@ -21,9 +21,9 @@ struct UserDefaultsManagerTests {
     }
 
     @Test("UserDefaultsManagerは専用Suiteへ各選択項目と許可フラグを保存する")
-    func managerPersistsAllSelectionsInAnIsolatedSuite() {
+    func managerPersistsAllSelectionsInAnIsolatedSuite() throws {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let manager = UserDefaltsManager(defaults: defaults)
 
@@ -63,9 +63,9 @@ struct UserDefaultsManagerTests {
 
     #if DEBUG
         @Test("Debug API環境と任意のステージ名を保存・削除する")
-        func managerPersistsDebugAPISelection() {
+        func managerPersistsDebugAPISelection() throws {
             let suiteName = "MaToolUnitTest-" + UUID().uuidString
-            let defaults = UserDefaults(suiteName: suiteName)!
+            let defaults = try makeUserDefaultsTestSuite(named: suiteName)
             defer { defaults.removePersistentDomain(forName: suiteName) }
             let manager = UserDefaltsManager(defaults: defaults)
 

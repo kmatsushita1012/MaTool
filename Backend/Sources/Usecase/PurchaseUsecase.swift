@@ -60,7 +60,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         }
         if let existingRecord,
             existingRecord.editionId == nil,
-            (existingRecord.festivalId != nil || existingRecord.ownerId != nil)
+            existingRecord.festivalId != nil || existingRecord.ownerId != nil
         {
             guard existingRecord.festivalId == festivalId,
                 existingRecord.ownerId == ownerId,
@@ -207,7 +207,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         if let record, record.editionId != nil {
             guard let festivalId = record.festivalId, let editionId = record.editionId,
                 record.plan == product.plan,
-                (product.plan == .silver ? record.ownerId == nil : record.ownerId != nil),
+                product.plan == .silver ? record.ownerId == nil : record.ownerId != nil,
                 let sponsorship = try await sponsorships.query(editionId: editionId).first(where: {
                     $0.sourceTransactionIds.contains(verified.transactionId)
                 })
@@ -349,7 +349,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             }
             guard record.festivalId != nil,
                 record.plan == plan,
-                (plan == .silver ? record.ownerId == nil : record.ownerId != nil)
+                plan == .silver ? record.ownerId == nil : record.ownerId != nil
             else {
                 throw Error.conflict("購入系列の確定済み協賛情報が不完全です。")
             }
@@ -628,7 +628,7 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 if old.festivalId != nil || old.editionId != nil || old.ownerId != nil {
                     guard old.festivalId != nil,
                         old.plan == product.plan,
-                        (product.plan == .silver ? old.ownerId == nil : old.ownerId != nil)
+                        product.plan == .silver ? old.ownerId == nil : old.ownerId != nil
                     else {
                         throw Error.conflict("購入台帳の確定済み協賛情報が不完全です。")
                     }
@@ -647,15 +647,15 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 }
             }
             if let old, let linked,
-                (old.festivalId != nil || old.ownerId != nil),
-                (old.festivalId != linked.festivalId || old.ownerId != linked.ownerId)
+                old.festivalId != nil || old.ownerId != nil,
+                old.festivalId != linked.festivalId || old.ownerId != linked.ownerId
             {
                 throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
             }
             if let linked {
                 guard linked.festivalId != nil,
                     linked.plan == product.plan,
-                    (product.plan == .silver ? linked.ownerId == nil : linked.ownerId != nil)
+                    product.plan == .silver ? linked.ownerId == nil : linked.ownerId != nil
                 else {
                     throw Error.conflict("Apple 通知の取引系列が確定済みの広告主情報と一致しません。")
                 }
@@ -701,8 +701,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             if linked != nil,
                 editionId == nil,
                 product.kind == .annual,
-                (notification.type == .subscribed || notification.type == .didRenew
-                    || notification.type == .refundReversed),
+                notification.type == .subscribed || notification.type == .didRenew
+                    || notification.type == .refundReversed,
                 updated.refundStatus == .active,
                 verified.revocationDate == nil,
                 let festivalId,
@@ -815,8 +815,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 for sponsorship in editionSponsorships {
                     var sourceTransactionIds = sponsorship.sourceTransactionIds
                     if sponsorship.editionId == updated.editionId,
-                        (notification.type == .subscribed || notification.type == .didRenew
-                            || notification.type == .refundReversed)
+                        notification.type == .subscribed || notification.type == .didRenew
+                            || notification.type == .refundReversed
                     {
                         sourceTransactionIds.insert(verified.transactionId)
                     }

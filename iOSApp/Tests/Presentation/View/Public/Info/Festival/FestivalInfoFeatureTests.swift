@@ -78,7 +78,7 @@ struct FestivalInfoFeatureTests {
         let districts = [
             District(id: "b2", name: "あ", festivalId: festival.id, group: "B"),
             District(id: "a2", name: "い", festivalId: festival.id, group: "A"),
-            District(id: "a1", name: "あ", festivalId: festival.id, group: "A"),
+            District(id: "a1", name: "あ", festivalId: festival.id, group: "A")
         ]
         let appState = Shared<AppState?>(
             value: AppState(
@@ -147,7 +147,7 @@ struct FestivalInfoFeatureTests {
                     edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
                     districts: [
                         District(id: "z", name: "同名", festivalId: festival.id, group: "A"),
-                        District(id: "a", name: "同名", festivalId: festival.id, group: "A"),
+                        District(id: "a", name: "同名", festivalId: festival.id, group: "A")
                     ],
                     periods: [],
                     locations: [],
@@ -190,13 +190,5 @@ private struct FestivalInfoFixture {
 
     func makeState() -> FestivalInfoFeature.State {
         FestivalInfoFeature.State(festival, appState: appState)
-    }
-}
-
-private struct FailingFestivalInfoDistrictSpy: FetchDistrictUseCaseProtocol {
-    let error: AppError
-
-    func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
-        throw error
     }
 }

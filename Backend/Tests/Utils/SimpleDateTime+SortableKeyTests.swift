@@ -20,12 +20,12 @@ struct SimpleDateTimeSortableKeyTests {
         let dates = [
             SimpleDate(year: 2026, month: 10, day: 1),
             SimpleDate(year: 2026, month: 2, day: 10),
-            SimpleDate(year: 2026, month: 10, day: 2),
+            SimpleDate(year: 2026, month: 10, day: 2)
         ]
         let times = [
             SimpleTime(hour: 12, minute: 0),
             SimpleTime(hour: 9, minute: 59),
-            SimpleTime(hour: 12, minute: 1),
+            SimpleTime(hour: 12, minute: 1)
         ]
 
         #expect(dates.map(\.sortableKey).sorted() == ["2026-02-10", "2026-10-01", "2026-10-02"])

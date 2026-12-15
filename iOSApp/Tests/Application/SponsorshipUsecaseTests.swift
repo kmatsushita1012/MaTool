@@ -217,7 +217,7 @@ struct SponsorshipUsecaseTests {
         #expect(try await usecase.loadAdvertiserPurchases().isEmpty)
         #expect(
             await fetcher.calls() == [
-                .publicSponsorships("festival"), .advertiserSponsorships, .advertiserPurchases,
+                .publicSponsorships("festival"), .advertiserSponsorships, .advertiserPurchases
             ])
     }
 
@@ -630,7 +630,7 @@ struct SponsorshipUsecaseTests {
             lookupResult: unclaimedLookup,
             lookupResultsBySignedTransactionInfo: [
                 "historical-jws": claimedLookup,
-                "pending-jws": unclaimedLookup,
+                "pending-jws": unclaimedLookup
             ]
         )
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
@@ -679,7 +679,7 @@ struct SponsorshipUsecaseTests {
             lookupResult: unclaimedLookup,
             lookupResultsBySignedTransactionInfo: [
                 "historical-jws": claimedLookup,
-                "pending-jws": unclaimedLookup,
+                "pending-jws": unclaimedLookup
             ]
         )
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
@@ -688,7 +688,7 @@ struct SponsorshipUsecaseTests {
             try await usecase.restorePurchases(userRole: .advertiser(token.uuidString))
                 == .restored([
                     .alreadyClaimed(claimedLookup),
-                    .requiresInput(transactionId: "pending-tx", productId: .goldSingle),
+                    .requiresInput(transactionId: "pending-tx", productId: .goldSingle)
                 ]))
         #expect(await fetcher.calls() == [.lookup("historical-jws"), .lookup("pending-jws")])
         #expect(await storeKit.finishedTransactionIDs == ["historical-tx"])
@@ -739,7 +739,7 @@ struct SponsorshipUsecaseTests {
             lookupResult: unclaimedLookup,
             lookupResultsBySignedTransactionInfo: [
                 "historical-jws": claimedLookup,
-                "pending-jws": unclaimedLookup,
+                "pending-jws": unclaimedLookup
             ]
         )
         let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher, defaults: defaults)
@@ -747,13 +747,13 @@ struct SponsorshipUsecaseTests {
         #expect(
             try await usecase.restorePurchases(userRole: .advertiser(token.uuidString))
                 == .restored([
-                    .alreadyClaimed(claimedLookup), .claimed(purchaseResult(plan: .gold)),
+                    .alreadyClaimed(claimedLookup), .claimed(purchaseResult(plan: .gold))
                 ]))
         #expect(
             await fetcher.calls() == [
                 .lookup("historical-jws"),
                 .lookup("pending-jws"),
-                .claim("new-festival", "pending-jws", "New sponsor"),
+                .claim("new-festival", "pending-jws", "New sponsor")
             ])
         #expect(await storeKit.finishedTransactionIDs == ["historical-tx", "pending-tx"])
         #expect(try loadDrafts(from: defaults).isEmpty)
@@ -787,7 +787,7 @@ struct SponsorshipUsecaseTests {
         #expect(
             await fetcher.calls() == [
                 .lookup("unclaimed-jws"),
-                .claim("confirmed-festival", "unclaimed-jws", "Confirmed sponsor"),
+                .claim("confirmed-festival", "unclaimed-jws", "Confirmed sponsor")
             ])
         #expect(await storeKit.purchases.isEmpty)
         #expect(await storeKit.finishedTransactionIDs == ["unclaimed-tx"])
@@ -810,7 +810,7 @@ struct SponsorshipUsecaseTests {
             ) == .completed(purchaseResult(plan: .gold)))
         #expect(
             await finishedFetcher.calls() == [
-                .lookup("finished-jws"), .claim("festival", "finished-jws", "Gold"),
+                .lookup("finished-jws"), .claim("festival", "finished-jws", "Gold")
             ])
         #expect(await finishedStoreKit.finishedTransactionIDs == ["finished-tx"])
 
@@ -852,7 +852,7 @@ struct SponsorshipUsecaseTests {
             SponsorshipPurchaseDraft(
                 festivalId: "festival-b", productId: .goldSingle, name: "Sponsor B",
                 ownerId: token.uuidString, appAccountToken: token, transactionId: nil
-            ),
+            )
         ]
         let defaults = SponsorshipDefaultsSpy()
         try saveDrafts(drafts, to: defaults)
@@ -992,7 +992,7 @@ struct SponsorshipUsecaseTests {
     }
 }
 
-private let ownerID = UUID(uuidString: "00000000-0000-0000-0000-000000000051")!
+private let ownerID = UUID.fixture("00000000-0000-0000-0000-000000000051")
 
 private func transaction(productId: String, token: UUID) -> StoreKitTransactionInfo {
     StoreKitTransactionInfo(

@@ -12,7 +12,7 @@ struct SponsorshipProductTests {
                 product(.goldSingle, .nonRenewingSubscription, displayPrice: "¥2,000"),
                 product(.goldAnnual, .autoRenewableSubscription, displayPrice: "¥3,000", groupID: "gold-group"),
                 product(.platinumSingle, .nonRenewingSubscription, displayPrice: "¥5,000"),
-                product(.platinumAnnual, .autoRenewableSubscription, displayPrice: "¥6,000", groupID: "platinum-group"),
+                product(.platinumAnnual, .autoRenewableSubscription, displayPrice: "¥6,000", groupID: "platinum-group")
             ]
         )
 
@@ -48,7 +48,7 @@ struct SponsorshipProductTests {
             product(.silverAnnual, .autoRenewableSubscription, groupID: "silver-group"),
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "gold-group"),
-            product(.platinumSingle, .nonRenewingSubscription),
+            product(.platinumSingle, .nonRenewingSubscription)
         ]
 
         #expect(
@@ -81,7 +81,7 @@ struct SponsorshipProductTests {
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "gold-group"),
             product(.platinumSingle, .nonRenewingSubscription),
-            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group"),
+            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group")
         ]
 
         #expect(throws: AppError.validation(.badRequest("年額協賛商品の購読期間は1年にしてください。"))) {
@@ -97,7 +97,7 @@ struct SponsorshipProductTests {
             product(.goldSingle, .nonRenewingSubscription),
             product(.goldAnnual, .autoRenewableSubscription, groupID: "shared-group"),
             product(.platinumSingle, .nonRenewingSubscription),
-            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group"),
+            product(.platinumAnnual, .autoRenewableSubscription, groupID: "platinum-group")
         ]
 
         #expect(throws: AppError.validation(.badRequest("協賛プランごとに別の購読グループを設定してください。"))) {
