@@ -319,7 +319,7 @@ struct RouteEditFeature{
                 state.route = pack.route.copyWith(districtId: state.district.id, periodId: state.period.id)
                 state.mode = .create
                 state.points = pack.points.sorted().copyWith(routeId: state.route.id).normalized().reindexed()
-                state.passages = pack.passages
+                state.passages = passagesForEditing(pack.passages, districts: state.districts)
                     .sorted { $0.order < $1.order }
                     .copyWith(routeId: state.route.id)
                     .reindexed()
@@ -495,7 +495,7 @@ extension RouteEditFeature.State {
         self._appState = appState
         self.mode = mode
         self.manager = EditManager(draft.points.sorted().normalized().reindexed())
-        self.passages = draft.passages
+        self.passages = passagesForEditing(draft.passages, districts: current.festivalState.districts)
         self.route = draft.route
         self.district = district
         self.festival = current.festivalState.festival
@@ -504,6 +504,14 @@ extension RouteEditFeature.State {
         let origin = district.base ?? current.festivalState.festival.base
         self.region = makeRegion(points: draft.points, origin: origin, spanDelta: spanDelta)
         self.tab = .info
+    }
+}
+
+private func passagesForEditing(_ passages: [RoutePassage], districts: [District]) -> [RoutePassage] {
+    let participatingDistrictIds = Set(districts.map(\.id))
+    return passages.filter { passage in
+        guard let districtId = passage.districtId else { return true }
+        return participatingDistrictIds.contains(districtId)
     }
 }
 
