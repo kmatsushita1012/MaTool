@@ -488,7 +488,16 @@ struct HeadquarterDistrictDetailFeatureTests {
         let passage = RoutePassage(
             id: "passage-1", routeId: route.id, districtId: "district", order: 0
         )
-        let draft = RouteDraft(route: route, points: [point], passages: [passage])
+        let inactivePassage = RoutePassage(
+            id: "inactive-passage", routeId: route.id,
+            districtId: "inactive-district", memo: "非参加町", order: 1
+        )
+        let memoPassage = RoutePassage(
+            id: "memo-passage", routeId: route.id, memo: "自由入力", order: 2
+        )
+        let draft = RouteDraft(
+            route: route, points: [point], passages: [passage, inactivePassage, memoPassage]
+        )
         let appState = Shared<AppState?>(value: AppStateFixture.state())
         var initial = HeadquarterDistrictDetailFeature.State(
             AppStateFixture.district(), appState: appState
@@ -496,6 +505,7 @@ struct HeadquarterDistrictDetailFeatureTests {
         initial.destination = .route(try RouteEditFeature.State(
             mode: .preview, draft: draft, appState: appState
         ))
+        #expect(initial.destination?.route?.passages.map(\.id) == ["passage-1", "memo-passage"])
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
         } withDependencies: { $0.installTestSpies() }
@@ -505,7 +515,7 @@ struct HeadquarterDistrictDetailFeatureTests {
         let savedDraft = try #require(store.state.routeDrafts[route.id])
         #expect(savedDraft.route.id == route.id)
         #expect(savedDraft.points.map(\.id) == ["point-1"])
-        #expect(savedDraft.passages.map(\.id) == ["passage-1"])
+        #expect(savedDraft.passages.map(\.id) == ["passage-1", "memo-passage"])
         await store.finish()
     }
 

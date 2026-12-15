@@ -393,9 +393,9 @@ struct ActionTableSnapshotter: Sendable {
             let entries: [String] = {
                 guard let route = slot.route else { return [] }
                 let passages = routePacks.first { $0.route.id == route.id }?.passages ?? []
-                return passages.prefix(linesPerPeriod * columnsPerLine).map {
+                return Array(passages.compactMap {
                     Self.passageTitle($0, routeDistrictId: route.districtId, districts: districts)
-                }
+                }.prefix(linesPerPeriod * columnsPerLine))
             }()
             return Row(
                 period: slot.period,
@@ -408,21 +408,15 @@ struct ActionTableSnapshotter: Sendable {
         _ passage: RoutePassage,
         routeDistrictId: District.ID,
         districts: [District]
-    ) -> String {
-        if passage.districtId == routeDistrictId {
-            return "自町"
+    ) -> String? {
+        if let districtId = passage.districtId {
+            guard let district = districts.first(where: { $0.id == districtId }) else {
+                return nil
+            }
+            return districtId == routeDistrictId ? "自町" : district.name
         }
 
-        if let districtId = passage.districtId,
-           let district = districts.first(where: { $0.id == districtId }) {
-            return district.name
-        }
-
-        if let memo = passage.memo?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !memo.isEmpty {
-            return memo
-        }
-
-        return "(未設定)"
+        let memo = passage.memo?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return memo?.isEmpty == false ? memo : "(未設定)"
     }
 }
