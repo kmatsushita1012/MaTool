@@ -96,6 +96,87 @@ struct HeadquarterDistrictDetailFeatureTests {
         #expect(!state.isExportLoading)
     }
 
+    @Test("運行Sectionの表示は編集下書きでなく保存済み参加状態に従う")
+    func operationAvailabilityUsesSavedParticipationState() {
+        let active = AppStateFixture.district()
+        var state = HeadquarterDistrictDetailFeature.State(
+            active, appState: Shared(value: Optional(AppStateFixture.state()))
+        )
+        state.isEditable = true
+        state.district.isActive = false
+        #expect(state.canManageOperations)
+
+        var inactive = AppStateFixture.district()
+        inactive.isActive = false
+        state = HeadquarterDistrictDetailFeature.State(
+            inactive,
+            appState: Shared(value: Optional(AppStateFixture.state(districts: [], selectedDistrictId: nil)))
+        )
+        state.isEditable = true
+        state.district.isActive = true
+        #expect(!state.canManageOperations)
+    }
+
+    @Test("非参加町では運行・出力操作を開始しない")
+    @MainActor
+    func inactiveDistrictIgnoresOperationalActions() async {
+        var inactive = AppStateFixture.district()
+        inactive.isActive = false
+        var initial = HeadquarterDistrictDetailFeature.State(
+            inactive,
+            appState: Shared(value: Optional(AppStateFixture.state(districts: [], selectedDistrictId: nil)))
+        )
+        let route = AppStateFixture.route()
+        initial.routeDrafts[route.id] = RouteDraft(route: route, points: [], passages: [])
+        let store = TestStore(initialState: initial) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: { $0.installTestSpies() }
+        store.exhaustivity = .off
+
+        await store.send(.routeSelected(.init(period: AppStateFixture.period(), route: route)))
+        await store.send(.batchExportTapped)
+        await store.send(.tableExportTapped)
+        await store.send(.resetDraftsTapped)
+
+        #expect(!store.state.isLoading)
+        #expect(!store.state.isExportLoading)
+        #expect(store.state.routeDrafts[route.id] != nil)
+        await store.finish()
+    }
+
+    @Test("再参加の保存後は既存UseCaseで運行状態を読み込む")
+    @MainActor
+    func reactivationLoadsOperationalState() async {
+        let district = AppStateFixture.district()
+        let loadSpy = DistrictLoadSpy(response: LaunchDistrictPack(
+            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+        ))
+        var initial = HeadquarterDistrictDetailFeature.State(
+            district, appState: Shared(value: Optional(AppStateFixture.state(
+                districts: [district], selectedDistrictId: nil
+            )))
+        )
+        initial.isEditable = true
+        let store = TestStore(initialState: initial) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LoadDistrictStateUseCaseKey.self] = loadSpy
+        }
+
+        await store.send(.updateReceived(.success(district))) {
+            $0.isLoading = true
+            $0.isSaving = false
+            $0.district = district
+            $0.isEditable = false
+        }
+        await store.receive(.districtStateLoadReceived(.success)) {
+            $0.isLoading = false
+        }
+        #expect(await loadSpy.receivedDistrictIDs() == [district.id])
+        await store.finish()
+    }
+
     @Test("編集開始はAppStateから地区の最新値を読み込み編集可能にする")
     @MainActor
     func editTappedRefreshesDistrict() async {

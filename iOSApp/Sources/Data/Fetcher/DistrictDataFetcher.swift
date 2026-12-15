@@ -49,7 +49,10 @@ struct DistrictDataFetcher: DistrictDataFetcherProtocol {
     }
 
     func fetchAll(festivalID: Festival.ID) async throws -> [District] {
-        try await client.get(path: "/festivals/\(festivalID)/districts")
+        try await client.get(
+            path: "/festivals/\(festivalID)/districts",
+            accessToken: try await getRequiredToken()
+        )
     }
 
     func fetch(districtID: District.ID) async throws -> DistrictPack {

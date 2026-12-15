@@ -15,7 +15,11 @@ struct HeadquarterDistrictListView: View {
     var body: some View {
         Form {
             Section {
-                if store.isReordering {
+                if !store.hasLoadedDistricts {
+                    if store.isDistrictsLoading {
+                        ProgressView()
+                    }
+                } else if store.isReordering {
                     ForEach(store.draftDistricts ?? store.districts.sorted()) { district in
                         Text(district.name)
                     }
@@ -26,11 +30,12 @@ struct HeadquarterDistrictListView: View {
                     ForEach(store.filteredDistricts) { district in
                         NavigationItemView(
                             title: district.name,
+                            status: district.isActive ? "参加" : "非参加",
                             onTap: {
                                 store.send(.selected(district))
                             }
                         )
-                        .disabled(store.isLoading)
+                        .disabled(store.isLoading || !store.hasLoadedDistricts)
                     }
                 }
             }
@@ -44,7 +49,7 @@ struct HeadquarterDistrictListView: View {
             }
             #endif
         }
-        .navigationTitle("参加町")
+        .navigationTitle("町管理")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $store.searchText, prompt: "町名で検索", isEnabled: !store.isReordering)
         .sheet(item: $store.folder){ folder in
@@ -78,7 +83,7 @@ struct HeadquarterDistrictListView: View {
                     Button("並替") {
                         store.send(.reorderTapped)
                     }
-                    .disabled(store.isReorderDisabled || store.isLoading)
+                    .disabled(store.isReorderDisabled || store.isLoading || !store.hasLoadedDistricts)
                 }
             }
             if #available(iOS 26.0, *) {
@@ -89,11 +94,12 @@ struct HeadquarterDistrictListView: View {
                     Button("追加") {
                         store.send(.createTapped)
                     }
-                    .disabled(store.isLoading)
+                    .disabled(store.isLoading || !store.hasLoadedDistricts)
                 }
             }
         }
         .environment(\.editMode, .constant(store.isReordering ? .active : .inactive))
+        .onAppear { store.send(.onAppear) }
     }
 }
 

@@ -30,7 +30,8 @@ struct DistrictReissueFeatureTests {
             DistrictReissueFeature()
         } withDependencies: { $0.installTestSpies() }
 
-        await store.send(.reissueReceived(.success)) {
+        let pack = DistrictPack(district: AppStateFixture.district(), performances: [])
+        await store.send(.reissueReceived(.success(pack))) {
             $0.isLoading = false
         }
         await store.finish()
@@ -130,7 +131,9 @@ struct DistrictReissueFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.reissueTapped)
-        await store.receive(.reissueReceived(.success))
+        await store.receive(.reissueReceived(.success(DistrictPack(
+            district: district, performances: []
+        ))))
         #expect(await spy.calls == [
             ReissueDistrictUseCaseSpy.Call(
                 districtId: district.id, email: "updated@example.com"

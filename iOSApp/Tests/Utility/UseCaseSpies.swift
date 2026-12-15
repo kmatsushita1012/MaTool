@@ -7,9 +7,14 @@ import Testing
 
 actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
     let pack: DistrictPack?
+    let districts: [District]?
     private(set) var requestedIDs: [District.ID] = []
+    private(set) var requestedFestivalIDs: [Festival.ID] = []
 
-    init(pack: DistrictPack? = nil) { self.pack = pack }
+    init(pack: DistrictPack? = nil, districts: [District]? = nil) {
+        self.pack = pack
+        self.districts = districts
+    }
 
     func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
         requestedIDs.append(districtId)
@@ -18,6 +23,15 @@ actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
             throw SpyInvocationError.unexpected("FetchDistrictUseCase \(districtId)")
         }
         return pack
+    }
+
+    func fetchAll(festivalId: Festival.ID) async throws -> [District] {
+        requestedFestivalIDs.append(festivalId)
+        guard let districts else {
+            Issue.record("Unexpected FetchDistrictUseCaseSpy fetchAll call: \(festivalId)")
+            throw SpyInvocationError.unexpected("FetchDistrictUseCase.fetchAll \(festivalId)")
+        }
+        return districts
     }
 }
 
@@ -103,6 +117,7 @@ actor StoreAdBannerUsecaseSpy: StoreAdBannerUsecaseProtocol {
 actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
     private let response: LaunchDistrictPack
     private var periodId: Period.ID?
+    private var districtIDs: [District.ID] = []
 
     init(response: LaunchDistrictPack) { self.response = response }
 
@@ -112,10 +127,12 @@ actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
         appState: Shared<AppState?>
     ) async throws -> DistrictStateLoadResult {
         self.periodId = periodId
+        districtIDs.append(districtId)
         return .loaded(response)
     }
 
     func receivedPeriodId() -> Period.ID? { periodId }
+    func receivedDistrictIDs() -> [District.ID] { districtIDs }
 }
 
 struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {

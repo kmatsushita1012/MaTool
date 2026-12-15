@@ -27,16 +27,16 @@ struct HeadquarterDistrictListFeature {
         @ObservationStateIgnored
         var festival: Festival
 
-        var districts: [District] {
-            appState?.festivalState.districts ?? []
-        }
+        var districts: [District]
+        var isDistrictsLoading = false
+        var hasLoadedDistricts = false
         var draftDistricts: [District]? = nil
         var isReordering: Bool = false
         var searchText: String = ""
 
         var loadingDistrictID: District.ID? = nil
         var isReorderingSaving = false
-        var isLoading: Bool { loadingDistrictID != nil || isReorderingSaving }
+        var isLoading: Bool { isDistrictsLoading || loadingDistrictID != nil || isReorderingSaving }
         var isExportLoading: Bool = false
         var folder: ExportedFolder? = nil
         @Presents var destination: Destination.State?
@@ -45,16 +45,19 @@ struct HeadquarterDistrictListFeature {
         init(_ festival: Festival, appState: Shared<AppState?>) {
             self._appState = appState
             self._festival = festival
+            self.districts = appState.wrappedValue?.festivalState.districts ?? []
         }
     }
     
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
+        case onAppear
+        case districtsReceived(AppResult<[District]>)
         case selected(District)
         case createTapped
         case reorderTapped
         case districtMoved(from: IndexSet, to: Int)
-        case reorderReceived(VoidAppResult)
+        case reorderReceived(AppResult<[District]>)
         case batchExportTapped
         case tableExportTapped
         case selectedReceived(AppResult<District>)
@@ -65,6 +68,7 @@ struct HeadquarterDistrictListFeature {
     
     @Dependency(FetchRouteUseCaseKey.self) var fetchRouteUseCase
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
+    @Dependency(FetchDistrictUseCaseKey.self) var fetchDistrictUseCase
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     @Dependency(SaveDistrictUseCaseKey.self) var saveDistrictUseCase
     
@@ -79,7 +83,26 @@ struct HeadquarterDistrictListFeature {
                 return .none
             case .binding:
                 return .none
+            case .onAppear:
+                guard !state.hasLoadedDistricts, !state.isDistrictsLoading else { return .none }
+                state.isDistrictsLoading = true
+                return .task(Action.districtsReceived) { [festivalId = state.festival.id] in
+                    try await fetchDistrictUseCase.fetchAll(festivalId: festivalId)
+                }
+            case .districtsReceived(.success(let districts)):
+                state.isDistrictsLoading = false
+                state.hasLoadedDistricts = true
+                state.districts = districts
+                return .none
+            case .districtsReceived(.failure(let error)):
+                state.isDistrictsLoading = false
+                state.alert = AlertFeature.error(error.message)
+                return .none
             case .selected(let district):
+                guard district.isActive else {
+                    state.destination = .detail(.init(district, appState: state.$appState))
+                    return .none
+                }
                 state.loadingDistrictID = district.id
                 return .task(Action.selectedReceived) { [appState = state.$appState] in
                     _ = try await loadDistrictStateUseCase(districtId: district.id, appState: appState)
@@ -98,12 +121,15 @@ struct HeadquarterDistrictListFeature {
                     }
                     state.isReorderingSaving = true
                     return .task(Action.reorderReceived) { [appState = state.$appState] in
+                        var updatedDistricts: [District] = []
                         for district in changed {
-                            _ = try await saveDistrictUseCase(district: district, appState: appState)
+                            let updated = try await saveDistrictUseCase(district: district, appState: appState)
+                            updatedDistricts.append(updated)
                         }
+                        return updatedDistricts
                     }
                 } else {
-                    guard state.searchText.isEmpty else { return .none }
+                    guard state.hasLoadedDistricts, state.searchText.isEmpty else { return .none }
                     state.draftDistricts = state.districts.sorted()
                     state.isReordering = true
                     return .none
@@ -117,10 +143,13 @@ struct HeadquarterDistrictListFeature {
                 }
                 state.draftDistricts = draftDistricts
                 return .none
-            case .reorderReceived(.success):
+            case .reorderReceived(.success(let updatedDistricts)):
                 state.isReorderingSaving = false
                 state.isReordering = false
                 state.draftDistricts = nil
+                for district in updatedDistricts {
+                    upsert(district, in: &state.districts)
+                }
                 return .none
             case .batchExportTapped:
                 state.isExportLoading = true
@@ -144,6 +173,15 @@ struct HeadquarterDistrictListFeature {
                 state.isExportLoading = false
                 state.alert = AlertFeature.error(error.message)
                 return .none
+            case .destination(.presented(.create(.createReceived(.success(let pack))))):
+                upsert(pack.district, in: &state.districts)
+                return .none
+            case .destination(.presented(.detail(.updateReceived(.success(let district))))):
+                upsert(district, in: &state.districts)
+                return .none
+            case .destination(.presented(.detail(.destination(.presented(.reissue(.reissueReceived(.success(let pack)))))))):
+                upsert(pack.district, in: &state.districts)
+                return .none
             case .destination:
                 return .none
             case .alert:
@@ -158,7 +196,7 @@ struct HeadquarterDistrictListFeature {
         .task(Action.batchExportReceived) {
             var urls: [URL] = []
             //非同期並列にするとBEでアクセス過多
-            for district in state.districts {
+            for district in state.appState?.festivalState.districts ?? [] {
                 let suffix = includesRouteMap ? "" : "_行動表"
                 let renderer = await PDFRenderer(path: district.pdfFileName(suffix: suffix))
                 guard let festivalState = state.appState?.festivalState,
@@ -217,6 +255,14 @@ extension HeadquarterDistrictListFeature.Destination.State: Equatable {}
 extension HeadquarterDistrictListFeature.Destination.Action: Equatable {}
 
 private extension HeadquarterDistrictListFeature {
+    func upsert(_ district: District, in districts: inout [District]) {
+        if let index = districts.firstIndex(where: { $0.id == district.id }) {
+            districts[index] = district
+        } else {
+            districts.append(district)
+        }
+    }
+
     func changedDistricts(_ state: State) -> [District] {
         guard let draftDistricts = state.draftDistricts else { return [] }
         let orderMap = Dictionary(uniqueKeysWithValues: state.districts.map { ($0.id, $0.order) })
