@@ -124,7 +124,7 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
             id: id,
             festivalId: current.festivalId
         )
-        let district = try await repository.update(current: current, with: mergedDistrict)
+        let district = try await repository.update(item: mergedDistrict)
         if current.visibility != district.visibility {
             try await applyVisibilityToLatestYearRoutes(
                 districtId: id,
@@ -153,7 +153,7 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
             throw Error.unauthorized("アクセス権限がありません")
         }
         let merged = mergeForHQRole(current: current, incoming: district)
-        let result = try await repository.update(current: current, with: merged)
+        let result = try await repository.update(item: merged)
         
         return result
     }

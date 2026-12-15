@@ -44,7 +44,7 @@ final class DistrictRepositoryMock: DistrictRepositoryProtocol, @unchecked Senda
     init(
         getHandler: ((String) async throws -> District?)? = nil,
         queryHandler: ((String) async throws -> [District])? = nil,
-        updateHandler: ((District, District) async throws -> District)? = nil,
+        updateHandler: ((District) async throws -> District)? = nil,
         postHandler: ((District) async throws -> District)? = nil
     ) {
         self.getHandler = getHandler
@@ -70,11 +70,11 @@ final class DistrictRepositoryMock: DistrictRepositoryProtocol, @unchecked Senda
     }
 
     private(set) var updateCallCount = 0
-    private let updateHandler: ((District, District) async throws -> District)?
-    func update(current: District, with item: District) async throws -> District {
+    private let updateHandler: ((District) async throws -> District)?
+    func update(item: District) async throws -> District {
         updateCallCount += 1
         guard let updateHandler else { throw TestError.unimplemented }
-        return try await updateHandler(current, item)
+        return try await updateHandler(item)
     }
 
     private(set) var postCallCount = 0

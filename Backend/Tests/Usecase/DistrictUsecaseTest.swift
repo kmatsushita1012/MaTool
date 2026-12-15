@@ -387,8 +387,8 @@ struct DistrictUsecaseTest {
                 lastCalledGetId = id
                 return current
             },
-            updateHandler: { current, item in
-                lastCalledPutId = current.id
+            updateHandler: { item in
+                lastCalledPutId = item.id
                 merged = item
                 return item
             }
@@ -459,7 +459,7 @@ struct DistrictUsecaseTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { _ in current },
-            updateHandler: { _, _ in incoming }
+            updateHandler: { _ in incoming }
         )
         let routeRepository = RouteRepositoryMock(
             queryByYearHandler: { _, _ in
@@ -506,8 +506,8 @@ struct DistrictUsecaseTest {
                 lastCalledGetId = id
                 return current
             },
-            updateHandler: { current, item in
-                lastCalledPutId = current.id
+            updateHandler: { item in
+                lastCalledPutId = item.id
                 merged = item
                 return item
             }

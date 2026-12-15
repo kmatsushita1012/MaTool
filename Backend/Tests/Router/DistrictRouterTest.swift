@@ -227,7 +227,7 @@ struct DistrictPackScopeHTTPTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { id in id == ownerDistrictID ? persistedDistrict : nil },
-            updateHandler: { _, item in
+            updateHandler: { item in
                 persistedDistrict = item
                 return item
             }
@@ -294,7 +294,7 @@ struct DistrictPackScopeHTTPTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { id in id == districtID ? persistedDistrict : nil },
-            updateHandler: { _, item in
+            updateHandler: { item in
                 persistedDistrict = item
                 return item
             }
