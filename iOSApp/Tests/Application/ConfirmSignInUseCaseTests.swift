@@ -39,7 +39,7 @@ struct ConfirmSignInUseCaseTests {
 
         let role = try await useCase(password: "ValidPass123", appState: state)
 
-        #expect(role == .headquarter("festival"))
+        #expect(role == .signedIn(.headquarter("festival")))
         #expect(state.wrappedValue?.festivalState.festival.id == "festival")
         #expect(state.wrappedValue?.districtState == nil)
         #expect(defaults.defaultFestivalId == "festival")
@@ -64,12 +64,44 @@ struct ConfirmSignInUseCaseTests {
 
         let role = try await useCase(password: "ValidPass123", appState: state)
 
-        #expect(role == .district("district"))
+        #expect(role == .signedIn(.district("district")))
         #expect(state.wrappedValue?.selectedDistrict?.id == "district")
         #expect(state.wrappedValue?.routeState?.route.id == "route")
         #expect(defaults.defaultFestivalId == "festival")
         #expect(defaults.defaultDistrictId == "district")
         #expect(Set(await fetcher.requestedResources()) == Set(["district", "festival"]))
+    }
+
+    @Test("初回パスワード変更後に祭典がログイン不可ならゲストへ戻す")
+    func passwordConfirmationHonorsLoginRestriction() async throws {
+        let restrictedPack = LaunchFestivalPack(
+            festival: AppStateFixture.festival(), edition: nil,
+            districts: [AppStateFixture.district()], periods: [], locations: [],
+            checkpoints: [], hazardSections: [], isLoginAllowed: false
+        )
+        let defaults = DefaultUserDefaultsSpy(festivalId: "previous", districtId: "district")
+        let fetcher = SignInSceneDataFetcherSpy(festivalPack: restrictedPack, districtPack: districtPack())
+        let signout = SignInSignOutSpy()
+        var auth = AuthProviderSpy().client
+        auth.confirmSignIn = { _ in }
+        auth.getUserRole = { .headquarter("festival") }
+        auth.signOut = { await signout.record() }
+        let state = Shared<AppState?>(value: nil)
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[UserDefaltsManagerKey.self] = defaults
+        } operation: { ConfirmSignInUseCase() }
+
+        let result = try await useCase(password: "ValidPass123", appState: state)
+
+        #expect(result == .notAllowed)
+        #expect(state.wrappedValue?.festivalState.festival.id == "festival")
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(defaults.defaultFestivalId == "festival")
+        #expect(defaults.defaultDistrictId == nil)
+        #expect(await signout.count() == 1)
     }
 
     @Test("ゲストのロールでは管理者用の起動データを取得しない")
@@ -85,7 +117,7 @@ struct ConfirmSignInUseCaseTests {
             $0[SceneDataFetcherKey.self] = fetcher
         } operation: { ConfirmSignInUseCase() }
 
-        #expect(try await useCase(password: "ValidPass123", appState: state) == .guest)
+        #expect(try await useCase(password: "ValidPass123", appState: state) == .signedIn(.guest))
         #expect(state.wrappedValue == nil)
         #expect(await fetcher.requestedResources().isEmpty)
     }
@@ -141,7 +173,7 @@ struct ConfirmSignInUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
         } operation: { ConfirmSignInUseCase() }
 
-        #expect(try await useCase(password: "ValidPass123", appState: nil) == .headquarter("festival"))
+        #expect(try await useCase(password: "ValidPass123", appState: nil) == .signedIn(.headquarter("festival")))
         #expect(defaults.defaultFestivalId == "festival")
         #expect(await fetcher.requestedResources() == ["festival"])
     }

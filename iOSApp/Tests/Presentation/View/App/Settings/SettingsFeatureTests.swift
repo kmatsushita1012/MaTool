@@ -234,7 +234,7 @@ struct SettingsFeatureTests {
             SettingsFeature()
         } withDependencies: { $0.installTestSpies() }
 
-        await store.send(.districtSelectReceived(.success("route-1"))) {
+        await store.send(.districtSelectReceived(.success(.selected("route-1")))) {
             $0.isParticipationLoading = false
         }
         await store.receive(.delegate(.sceneSelectionChanged(.guest, "route-1")))
@@ -640,7 +640,7 @@ struct SettingsFeatureTests {
             $0.selectedDistrict = nil
             $0.isParticipationLoading = true
         }
-        await store.receive(.districtSelectReceived(.success("new-route"))) {
+        await store.receive(.districtSelectReceived(.success(.selected("new-route")))) {
             $0.isParticipationLoading = false
             $0.confirmedDistrict = nil
         }
@@ -786,9 +786,9 @@ private actor SuccessfulSelectDistrictUseCaseSpy: SelectDistrictUseCaseProtocol 
 
     func callAsFunction(
         districtId: District.ID?, appState: Shared<AppState?>?
-    ) async throws -> Route.ID? {
+    ) async throws -> DistrictSelectionResult {
         districtIDs.append(districtId)
-        return routeId
+        return .selected(routeId)
     }
 }
 

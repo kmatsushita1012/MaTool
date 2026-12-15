@@ -50,7 +50,7 @@ struct OnboardingFeature {
         case adminTapped
         case districtSelected(District)
         case festivalDidSet(VoidAppResult)
-        case districtDidSet(AppResult<Route.ID?>)
+        case districtDidSet(AppResult<DistrictSelectionResult>)
     }
 
     enum Delegate: Equatable {
@@ -119,10 +119,17 @@ struct OnboardingFeature {
             case .festivalDidSet(.failure(_)):
                 state.isFestivalLoading = false
                 return .none
-            case .districtDidSet(.success(let routeId)):
+            case .districtDidSet(.success(.selected(let routeId))):
                 state.isDistrictLoading = false
                 state.$launchState.withLock{ $0 = .district(.guest, routeId) }
                 return .send(.delegate(.districtSelected(routeId)))
+            case .districtDidSet(.success(.unavailable)), .districtDidSet(.success(.notAllowed)):
+                state.isDistrictLoading = false
+                state.$launchState.withLock { $0 = .festival(.guest) }
+                return .send(.delegate(.continueAsGuest))
+            case .districtDidSet(.success(.stale)):
+                state.isDistrictLoading = false
+                return .none
             case .districtDidSet(.failure(_)):
                 state.isDistrictLoading = false
                 return .none

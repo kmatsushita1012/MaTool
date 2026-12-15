@@ -179,6 +179,41 @@ struct SignInUseCaseTests {
         #expect(await fetcher.requestedResources() == ["festival"])
     }
 
+    @Test("本部ログイン不可時はサインアウトして祭典のみのAppStateを返す")
+    func headquarterSignInDeniedByFestivalPack() async throws {
+        let festivalPack = LaunchFestivalPack(
+            festival: AppStateFixture.festival(), edition: nil,
+            districts: [AppStateFixture.district()], periods: [], locations: [],
+            checkpoints: [], hazardSections: [], isLoginAllowed: false
+        )
+        let fetcher = SignInSceneDataFetcherSpy(
+            festivalPack: festivalPack,
+            districtPack: LaunchDistrictPack(performances: [], routes: [], points: [], passages: [], currentRouteId: nil)
+        )
+        let signout = SignInSignOutSpy()
+        var auth = AuthProviderSpy().client
+        auth.signOut = { await signout.record() }
+        auth.signIn = { _, _ in .success }
+        auth.getUserRole = { .headquarter("festival") }
+        let defaults = DefaultUserDefaultsSpy(festivalId: "previous", districtId: "district")
+        let state = Shared<AppState?>(value: nil)
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[UserDefaltsManagerKey.self] = defaults
+        } operation: { SignInUseCase() }
+
+        let result = try await useCase(username: "admin", password: "secret", appState: state)
+
+        #expect(result == .notAllowed)
+        #expect(state.wrappedValue?.festivalState.festival.id == "festival")
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(defaults.defaultFestivalId == "festival")
+        #expect(defaults.defaultDistrictId == nil)
+        #expect(await signout.count() == 2)
+    }
+
     @Test("ロール取得に成功してゲストであれば管理者のデータを取得しない")
     func guestLoginSkipsAdminFetch() async throws {
         var auth = AuthProviderSpy().client

@@ -13,7 +13,7 @@ import Shared
 struct PublicMapFeature {
     struct DistrictLaunchResult: Equatable {
         let districtId: District.ID
-        let routeId: Route.ID?
+        let outcome: DistrictStateLoadResult
     }
     
     enum Content: Hashable {
@@ -131,6 +131,7 @@ struct PublicMapFeature {
         case routePrepared(District.ID, Route.ID?)
         case districtContentEvaluated(District, Bool)
         case districtLaunchReceived(AppResult<DistrictLaunchResult>)
+        case sessionNotAllowed
         case errorCaught(AppError)
         case delegate(Delegate)
         case destination(PresentationAction<Destination.Action>)
@@ -192,7 +193,21 @@ struct PublicMapFeature {
                     )
                 }
             case .districtLaunchReceived(.success(let result)):
-                return .send(.routePrepared(result.districtId, result.routeId))
+                switch result.outcome {
+                case .loaded(let pack):
+                    return .send(.routePrepared(result.districtId, pack.currentRouteId))
+                case .unavailable:
+                    state.isLoading = false
+                    state.selectedContent = .locations
+                    return .send(.contentSelected(.locations))
+                case .notAllowed:
+                    state.isLoading = false
+                    state.selectedContent = .locations
+                    return .send(.sessionNotAllowed)
+                case .stale:
+                    state.isLoading = false
+                    return .none
+                }
             case .districtLaunchReceived(.failure(let error)):
                 state.isLoading = false
                 state.$toast.withLock { $0 = .error(error, title: "地区情報を取得できませんでした") }
@@ -225,6 +240,8 @@ struct PublicMapFeature {
             case .errorCaught(let error):
                 state.$toast.withLock { $0 = .error(error, title: "地図を表示できませんでした") }
                 return .none
+            case .sessionNotAllowed:
+                return .none
             case .destination:
                 return .none
             }
@@ -238,12 +255,12 @@ struct PublicMapFeature {
         appState: Shared<AppState?>
     ) -> Effect<Action> {
         .task(Action.districtLaunchReceived) {
-            let response = try await loadDistrictStateUseCase(
+            let outcome = try await loadDistrictStateUseCase(
                 districtId: district.id,
                 periodId: periodId,
                 appState: appState
             )
-            return DistrictLaunchResult(districtId: district.id, routeId: response.currentRouteId)
+            return DistrictLaunchResult(districtId: district.id, outcome: outcome)
         }
     }
 }

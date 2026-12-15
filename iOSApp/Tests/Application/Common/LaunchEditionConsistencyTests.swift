@@ -66,7 +66,30 @@ struct LaunchEditionConsistencyTests {
         #expect(await spy.callCounts().district == 2)
     }
 
-    private func festivalPack(edition: Edition?, periods: [Period] = []) -> LaunchFestivalPack {
+    @Test("ログイン不可時は不要な地区取得が失敗しても祭典パックを保持する")
+    func ignoredDistrictFailurePreservesFestivalFallback() async {
+        let festivalPack = festivalPack(edition: nil, periods: [], isLoginAllowed: false)
+        let spy = FestivalSuccessDistrictFailureDataFetcherSpy(festivalPack: festivalPack)
+
+        let result = await resolveLaunchPacks(
+            districtID: "district",
+            using: spy,
+            shouldLoadDistrict: { $0.isLoginAllowed }
+        )
+
+        #expect(await spy.callCounts() == (festival: 1, district: 1))
+        if case .festivalOnly(let returnedPack) = result {
+            #expect(returnedPack.festival.id == festivalPack.festival.id)
+        } else {
+            Issue.record("不要な地区取得の失敗で祭典へのfallbackを失いました")
+        }
+    }
+
+    private func festivalPack(
+        edition: Edition?,
+        periods: [Period] = [],
+        isLoginAllowed: Bool = true
+    ) -> LaunchFestivalPack {
         LaunchFestivalPack(
             festival: AppStateFixture.festival(),
             edition: edition,
@@ -74,7 +97,8 @@ struct LaunchEditionConsistencyTests {
             periods: periods,
             locations: [],
             checkpoints: [],
-            hazardSections: []
+            hazardSections: [],
+            isLoginAllowed: isLoginAllowed
         )
     }
 

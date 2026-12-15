@@ -59,7 +59,7 @@ struct SelectDistrictUseCaseTests {
 
         let selectedRouteId = try await useCase(districtId: district.id, appState: appState)
 
-        #expect(selectedRouteId == route.id)
+        #expect(selectedRouteId == .selected(route.id))
         #expect(await dataFetcher.districtLaunchCallCount() == 1)
         #expect(appState.wrappedValue?.districtState?.districtId == district.id)
         #expect(appState.wrappedValue?.districtState?.routes == [route])
@@ -82,7 +82,7 @@ struct SelectDistrictUseCaseTests {
 
         let routeId = try await useCase(districtId: nil, appState: state)
 
-        #expect(routeId == nil)
+        #expect(routeId == .selected(nil))
         #expect(defaults.defaultDistrictId == nil)
         #expect(state.wrappedValue?.districtState == nil)
         #expect(state.wrappedValue?.routeState == nil)
@@ -105,13 +105,13 @@ struct SelectDistrictUseCaseTests {
 
         let routeId = try await useCase(districtId: "district", appState: nil)
 
-        #expect(routeId == "route")
+        #expect(routeId == .selected("route"))
         #expect(defaults.defaultDistrictId == "district")
         #expect(await fetcher.districtLaunchCallCount() == 1)
     }
 
-    @Test("存在しない地区IDの読み込み結果は選択せず既定地区を変更しない")
-    func rejectedDistrictDoesNotPersist() async throws {
+    @Test("参加町一覧にない地区は祭全体へ戻し保存済み選択を解除する")
+    func unavailableDistrictClearsSelection() async throws {
         let pack = LaunchDistrictPack(
             performances: [], routes: [], points: [],
             passages: [], currentRouteId: nil
@@ -127,8 +127,8 @@ struct SelectDistrictUseCaseTests {
 
         let result = try await useCase(districtId: "missing", appState: state)
 
-        #expect(result == nil)
-        #expect(defaults.defaultDistrictId == "old")
+        #expect(result == .unavailable)
+        #expect(defaults.defaultDistrictId == nil)
         #expect(state.wrappedValue?.districtState == nil)
     }
 
@@ -146,6 +146,78 @@ struct SelectDistrictUseCaseTests {
             try await useCase(districtId: "district", appState: state)
         }
         #expect(defaults.defaultDistrictId == "previous")
+    }
+
+    @Test("地区選択時にログイン許可がなくなったら位置共有を止めゲスト祭典へ戻す")
+    func selectingDistrictWithLoginRestrictionSignsOut() async throws {
+        let festivalPack = LaunchFestivalPack(
+            festival: AppStateFixture.festival(), edition: nil,
+            districts: [AppStateFixture.district()], periods: [], locations: [],
+            checkpoints: [], hazardSections: [], isLoginAllowed: false
+        )
+        let districtPack = LaunchDistrictPack(
+            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+        )
+        let fetcher = SceneDataFetcherSpy(response: districtPack, festivalPack: festivalPack)
+        let defaults = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "old-district")
+        let signout = SignInSignOutSpy()
+        let location = LocationUsecaseSpy()
+        var auth = AuthProviderSpy().client
+        auth.signOut = { await signout.record() }
+        let state = Shared<AppState?>(value: AppStateFixture.state())
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[UserDefaltsManagerKey.self] = defaults
+            $0.locationUsecase = location
+            $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: true)
+        } operation: { SelectDistrictUseCase() }
+
+        let result = try await useCase(districtId: "district", appState: state)
+
+        #expect(result == .notAllowed)
+        #expect(state.wrappedValue?.festivalState.festival.id == "festival")
+        #expect(state.wrappedValue?.districtState == nil)
+        #expect(defaults.defaultDistrictId == nil)
+        #expect(await signout.count() == 1)
+        #expect(await location.stoppedIDs == ["old-district"])
+    }
+
+    @Test("古い地区選択の参加不可応答では新しいセッションをログアウトしない")
+    func staleDistrictSelectionDoesNotSignOutCurrentSession() async throws {
+        let festivalPack = LaunchFestivalPack(
+            festival: AppStateFixture.festival(), edition: nil,
+            districts: [AppStateFixture.district()], periods: [], locations: [],
+            checkpoints: [], hazardSections: [], isLoginAllowed: false
+        )
+        let fetcher = SceneDataFetcherSpy(
+            response: LaunchDistrictPack(performances: [], routes: [], points: [], passages: [], currentRouteId: nil),
+            festivalPack: festivalPack
+        )
+        let defaults = DefaultUserDefaultsSpy(festivalId: "festival", districtId: "old-district")
+        let signout = SignInSignOutSpy()
+        let location = LocationUsecaseSpy()
+        var auth = AuthProviderSpy().client
+        auth.signOut = { await signout.record() }
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneDataFetcherKey.self] = fetcher
+            $0[UserDefaltsManagerKey.self] = defaults
+            $0.locationUsecase = location
+            $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: false)
+        } operation: { SelectDistrictUseCase() }
+
+        let result = try await useCase(
+            districtId: "district",
+            appState: Shared(value: AppStateFixture.state())
+        )
+
+        #expect(result == .stale)
+        #expect(await signout.count() == 0)
+        #expect(await location.stoppedIDs.isEmpty)
+        #expect(defaults.defaultDistrictId == "old-district")
     }
 
 }
