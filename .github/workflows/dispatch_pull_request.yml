@@ -33,8 +33,8 @@ jobs:
           path: .tools
           key: swift-quality-${{ runner.os }}-${{ env.SWIFT_VERSION }}-${{ env.SWIFT_FORMAT_TAG }}-${{ env.SWIFTLINT_VERSION }}
 
-      - name: Install curl
-        run: apt-get update && apt-get install -y --no-install-recommends curl
+      - name: Install curl and Python
+        run: apt-get update && apt-get install -y --no-install-recommends curl python3
 
       - name: Install pinned Swift quality tools
         run: ./scripts/install-swift-tools.sh
