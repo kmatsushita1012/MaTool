@@ -31,7 +31,8 @@ struct DistrictRouter: Router {
         app.put(path: "/districts/:districtId/locations", locationController.put)
         app.delete(path: "/districts/:districtId/locations", locationController.delete)
         // MARK: - HQ District
-        app.put(path: "/districts/:districtId/core", districtController.updateDistrict)
+        app.put(path: "/v2/districts/:districtId/core", districtController.updateDistrict)
+        app.put(path: "/districts/:districtId/core") { _, _ in .gone() }
         app.post(path: "/districts/:districtId/reissue", districtController.postReissue)
         // MARK: - District
         app.get(path: "/districts/:districtId", districtController.get)

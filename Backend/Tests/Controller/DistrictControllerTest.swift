@@ -27,8 +27,10 @@ struct DistrictControllerTest {
     func query_正常() async throws {
         let expected = [District.mock(id: "district-1", festivalId: "festival-1")]
         var lastCalledFestivalId: String?
-        let mock = DistrictUsecaseMock(queryHandler: { festivalId in
+        var lastCalledUser: UserRole?
+        let mock = DistrictUsecaseMock(queryHandler: { festivalId, user in
             lastCalledFestivalId = festivalId
+            lastCalledUser = user
             return expected
         })
         let subject = make(usecase: mock)
@@ -40,6 +42,7 @@ struct DistrictControllerTest {
         #expect(response.statusCode == 200)
         #expect(actual == expected)
         #expect(lastCalledFestivalId == "festival-1")
+        #expect(lastCalledUser == .guest)
     }
 
     @Test

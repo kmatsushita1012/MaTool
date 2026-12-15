@@ -111,7 +111,7 @@ struct DistrictDataFetcherTests {
         #expect(sentPack.performances == [performance])
     }
 
-    @Test("地区基本情報だけの更新では/coreパスを使用する")
+    @Test("本部地区の基本情報更新はv2の/coreパスを使用する")
     func updateDistrictCore() async throws {
         let district = AppStateFixture.district()
         let spy = try RecordingHTTPClientSpy(response: district)
@@ -127,7 +127,7 @@ struct DistrictDataFetcherTests {
 
         #expect(result == district)
         let call = try #require(await spy.calls().first)
-        #expect(call.path == "/districts/district/core")
+        #expect(call.path == "/v2/districts/district/core")
         #expect(call.method == "PUT")
         #expect(call.accessToken == "token")
     }

@@ -12,7 +12,8 @@ struct PackTests {
             periods: [],
             locations: [],
             checkpoints: [],
-            hazardSections: []
+            hazardSections: [],
+            isLoginAllowed: false
         )
 
         let data = try JSONEncoder().encode(pack)
@@ -20,7 +21,15 @@ struct PackTests {
 
         #expect(object["edition"] is NSNull)
         #expect(object["year"] == nil)
+        #expect(object["isLoginAllowed"] as? Bool == false)
         #expect(try JSONDecoder().decode(LaunchFestivalPack.self, from: data) == pack)
+
+        var legacyObject = object
+        legacyObject.removeValue(forKey: "isLoginAllowed")
+        let legacyData = try JSONSerialization.data(withJSONObject: legacyObject)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(LaunchFestivalPack.self, from: legacyData)
+        }
     }
 
     @Test("LaunchDistrictPack encodes a missing editionId as null")

@@ -55,27 +55,39 @@ struct SceneUsecase: SceneUsecaseProtocol {
     func fetchLaunchFestivalPack(festivalId: Festival.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack {
         switch user {
         case .guest, .advertiser:
-            return try await fetchUserLaunchPack(festivalId: festivalId, now: now)
+            return try await fetchUserLaunchPack(festivalId: festivalId, now: now, isLoginAllowed: true)
         case let .headquarter(userFestivalId):
             guard userFestivalId == festivalId else {
-                return try await fetchUserLaunchPack(festivalId: festivalId, now: now)
+                return try await fetchUserLaunchPack(festivalId: festivalId, now: now, isLoginAllowed: true)
             }
-            return try await fetchAdminLaunchPack(festivalId: festivalId, user: user, now: now)
+            return try await fetchAdminLaunchPack(festivalId: festivalId, user: user, now: now, isLoginAllowed: true)
         case let .district(userDistrictId):
-            // fetchAdminLaunchPackでも必要な地区一覧を認可確認に使い、DBアクセスを重複させない。
+            // 認証元Districtの状態確認に対象祭の一覧を使い、不要なgetを避ける。
             let districts = try await districtRepository.query(by: festivalId)
-            guard districts.contains(where: { $0.id == userDistrictId && $0.festivalId == festivalId }) else {
+            let userDistrict = districts.first { $0.id == userDistrictId && $0.festivalId == festivalId }
+            let isLoginAllowed: Bool
+            if let userDistrict {
+                isLoginAllowed = userDistrict.isActive
+            } else if let userDistrict = try await districtRepository.get(id: userDistrictId) {
+                isLoginAllowed = userDistrict.isActive
+            } else {
+                isLoginAllowed = false
+            }
+
+            guard let userDistrict, userDistrict.isActive else {
                 return try await fetchUserLaunchPack(
                     festivalId: festivalId,
                     now: now,
-                    prefetchedDistricts: districts
+                    prefetchedDistricts: districts,
+                    isLoginAllowed: isLoginAllowed
                 )
             }
             return try await fetchAdminLaunchPack(
                 festivalId: festivalId,
                 user: user,
                 now: now,
-                prefetchedDistricts: districts
+                prefetchedDistricts: districts,
+                isLoginAllowed: isLoginAllowed
             )
         }
     }
@@ -92,7 +104,8 @@ struct SceneUsecase: SceneUsecaseProtocol {
         festivalId: Festival.ID,
         user: UserRole,
         now: Date,
-        prefetchedDistricts: [District]? = nil
+        prefetchedDistricts: [District]? = nil,
+        isLoginAllowed: Bool
     ) async throws -> LaunchFestivalPack {
         async let festivalTask = festivalRepository.get(id: festivalId)
         async let checkpointsTask = checkpointRepository.query(by: festivalId)
@@ -133,11 +146,12 @@ struct SceneUsecase: SceneUsecaseProtocol {
         return LaunchFestivalPack(
             festival: festival,
             edition: edition,
-            districts: districts,
+            districts: districts.filter(\.isActive),
             periods: periods,
             locations: locations,
             checkpoints: try await checkpointsTask,
-            hazardSections: try await hazardSectionsTask
+            hazardSections: try await hazardSectionsTask,
+            isLoginAllowed: isLoginAllowed
         )
     }
 
@@ -145,7 +159,8 @@ struct SceneUsecase: SceneUsecaseProtocol {
     private func fetchUserLaunchPack(
         festivalId: Festival.ID,
         now: Date,
-        prefetchedDistricts: [District]? = nil
+        prefetchedDistricts: [District]? = nil,
+        isLoginAllowed: Bool
     ) async throws -> LaunchFestivalPack {
         async let festivalTask = festivalRepository.get(id: festivalId)
         async let editionTask = resolveActiveEdition(
@@ -181,11 +196,12 @@ struct SceneUsecase: SceneUsecaseProtocol {
         return LaunchFestivalPack(
             festival: festival,
             edition: edition,
-            districts: districts,
+            districts: districts.filter(\.isActive),
             periods: periods,
             locations: locations,
             checkpoints: [],
-            hazardSections: []
+            hazardSections: [],
+            isLoginAllowed: isLoginAllowed
         )
     }
 
