@@ -28,9 +28,27 @@ struct DistrictRepositoryTest {
     func update_正常_地区を既存Storeに保存する() async throws {
         var updated = District.mock(id: "district-1", festivalId: "festival-1", name: "Old")
         updated.isActive = false
+        updated.subname = nil
+        updated.group = nil
+        updated.description = nil
+        updated.base = nil
         var savedRecord: Record<District>?
+        var isActiveStoredAsBool = false
+        var preservesNullAttributes = false
         let dataStore = DataStoreMock(putHandler: { item in
-            savedRecord = try decodeFromEncodable(item, as: Record<District>.self)
+            let attributes = try DynamoDBEncoder().encode(item)
+            guard case .m(let content)? = attributes["content"] else {
+                Issue.record("District content map was missing")
+                return
+            }
+            if case .bool(false)? = content["is_active"] {
+                isActiveStoredAsBool = true
+            }
+            preservesNullAttributes = ["subname", "group", "description", "base"].allSatisfy { key in
+                if case .null(true)? = content[key] { return true }
+                return false
+            }
+            savedRecord = try DynamoDBDecoder().decode(attributes, as: Record<District>.self)
         })
         let subject = make(dataStore: dataStore)
 
@@ -41,6 +59,26 @@ struct DistrictRepositoryTest {
         #expect(savedRecord?.pk == "FESTIVAL#festival-1")
         #expect(savedRecord?.sk == "DISTRICT#district-1")
         #expect(savedRecord?.content == updated)
+        #expect(isActiveStoredAsBool)
+        #expect(preservesNullAttributes)
+    }
+
+    @Test("旧DynamoDB Districtで欠落したis_activeをtrueとして復元する")
+    func decodesLegacyDistrictWithoutIsActive() throws {
+        var legacyDistrict = District.mock(id: "district-1", festivalId: "festival-1")
+        legacyDistrict.isActive = false
+        var attributes = try DynamoDBEncoder().encode(Record(legacyDistrict))
+        guard case .m(var content)? = attributes["content"] else {
+            Issue.record("District content map was missing")
+            return
+        }
+        content.removeValue(forKey: "is_active")
+        attributes["content"] = .m(content)
+
+        let restored = try DynamoDBDecoder().decode(attributes, as: Record<District>.self)
+
+        #expect(restored.content.id == legacyDistrict.id)
+        #expect(restored.content.isActive)
     }
 
     @Test
