@@ -126,6 +126,9 @@ struct HeadquarterDistrictDetailFeature {
                 state.routeDrafts = [:]
                 return .none
             case .updateReceived(.success(let district)):
+                if !district.isActive {
+                    state.routeDrafts = [:]
+                }
                 let shouldLoadOperationalState = district.isActive
                     && state.appState?.districtState?.districtId != district.id
                 state.isLoading = shouldLoadOperationalState

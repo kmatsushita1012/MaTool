@@ -177,6 +177,54 @@ struct HeadquarterDistrictDetailFeatureTests {
         await store.finish()
     }
 
+    @Test("非参加化の保存後に経路ドラフトを破棄し再参加時に復活させない")
+    @MainActor
+    func deactivationDiscardsRouteDraftsBeforeReactivation() async {
+        let district = AppStateFixture.district()
+        let appState = Shared<AppState?>(value: Optional(AppStateFixture.state(
+            districts: [district], selectedDistrictId: nil
+        )))
+        let route = AppStateFixture.route()
+        var initial = HeadquarterDistrictDetailFeature.State(district, appState: appState)
+        initial.routeDrafts[route.id] = RouteDraft(route: route, points: [], passages: [])
+        initial.isEditable = true
+        initial.isLoading = true
+        initial.isSaving = true
+        let loadSpy = DistrictLoadSpy(response: LaunchDistrictPack(
+            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+        ))
+        let store = TestStore(initialState: initial) {
+            HeadquarterDistrictDetailFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LoadDistrictStateUseCaseKey.self] = loadSpy
+        }
+
+        var inactive = district
+        inactive.isActive = false
+        await store.send(.updateReceived(.success(inactive))) {
+            $0.routeDrafts = [:]
+            $0.isLoading = false
+            $0.isSaving = false
+            $0.district = inactive
+            $0.isEditable = false
+        }
+        #expect(store.state.routeDrafts.isEmpty)
+
+        await store.send(.updateReceived(.success(district))) {
+            $0.isLoading = true
+            $0.isSaving = false
+            $0.district = district
+            $0.isEditable = false
+        }
+        await store.receive(.districtStateLoadReceived(.success)) {
+            $0.isLoading = false
+        }
+        #expect(store.state.routeDrafts.isEmpty)
+        #expect(await loadSpy.receivedDistrictIDs() == [district.id])
+        await store.finish()
+    }
+
     @Test("編集開始はAppStateから地区の最新値を読み込み編集可能にする")
     @MainActor
     func editTappedRefreshesDistrict() async {
