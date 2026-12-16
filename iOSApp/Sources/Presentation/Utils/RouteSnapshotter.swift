@@ -453,6 +453,8 @@ struct RouteSnapshotter: Equatable {
         }
         color.setStroke()
         path.lineWidth = lineWidth
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
         path.stroke()
     }
 
