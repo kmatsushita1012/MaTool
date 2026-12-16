@@ -66,7 +66,7 @@ struct ImageEditContentView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if #available(iOS 26.0, *) {
                 modePicker
-                    .glassEffect(.regular)
+                    .glassEffect(.regular, in: ConcentricRectangle(corners: .concentric, isUniform: true))
                     .padding(.horizontal)
                     .padding(.vertical, 8)
             } else {
@@ -156,7 +156,7 @@ struct ImageEditContentView: View {
             .contentShape(.rect)
             .disabled(isUploading || isSaving)
         }
-        .background(.background, in: RoundedRectangle(cornerRadius: 16))
+        .modifier(ImageActionsSurface())
     }
 
     @ViewBuilder
@@ -181,6 +181,20 @@ struct ImageEditContentView: View {
             .loadingIndicator(isLoading: isUploading)
             .disabled(isSaving)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct ImageActionsSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .background(.background, in: ConcentricRectangle(corners: .concentric, isUniform: true))
+                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+        } else {
+            content
+                .background(.background, in: RoundedRectangle(cornerRadius: 16))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 }

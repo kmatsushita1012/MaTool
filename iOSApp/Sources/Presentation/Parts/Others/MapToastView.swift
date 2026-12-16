@@ -77,9 +77,11 @@ private struct MapToastSurface: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *), !isLiquidGlassDisabled {
             content
-                .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+                .glassEffect(.regular, in: ConcentricRectangle(corners: .concentric, isUniform: true))
         } else {
             content
+                .clipShape(RoundedRectangle(cornerRadius: 16))
                 .background {
                     RoundedRectangle(cornerRadius: 16)
                         .fill(.ultraThinMaterial)

@@ -24,6 +24,16 @@ struct CardView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .background(backgroundColor)
-        .cornerRadius(8)
+        .modifier(CardCornerClip())
+    }
+}
+
+private struct CardCornerClip: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+        } else {
+            content.cornerRadius(8)
+        }
     }
 }

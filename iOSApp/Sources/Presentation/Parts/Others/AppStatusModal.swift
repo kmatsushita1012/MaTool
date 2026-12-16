@@ -37,10 +37,7 @@ struct AppStatusModal: View {
                         Text("終了予定日:\(until.text(of: "yyyy/MM/dd"))")
                     }
                     .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(
-                        RoundedRectangle(cornerRadius: 16)
-                    )
+                    .modifier(AppStatusCardSurface())
                 case .updateRequired(let storeURL):
                     VStack(spacing: 16) {
                         Text("アップデートが必要です")
@@ -49,10 +46,7 @@ struct AppStatusModal: View {
                     }
                     .padding()
                     .frame(maxWidth: .infinity)
-                    .background(.ultraThinMaterial)
-                    .clipShape(
-                        RoundedRectangle(cornerRadius: 16)
-                    )
+                    .modifier(AppStatusCardSurface())
                     Button("App Storeでアップデート") {
                         openURL(storeURL)
                     }
@@ -67,6 +61,20 @@ struct AppStatusModal: View {
 
             }
             .padding()
+        }
+    }
+}
+
+private struct AppStatusCardSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .background(.ultraThinMaterial, in: ConcentricRectangle(corners: .concentric, isUniform: true))
+                .clipShape(ConcentricRectangle(corners: .concentric, isUniform: true))
+        } else {
+            content
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
         }
     }
 }
