@@ -1,40 +1,27 @@
-import AWSDynamoDB
+/// Purchase transactions use storage-neutral predicates and records so repositories
+/// do not construct database expressions or SDK values.
+enum PurchaseTransactionCondition: Sendable {
+    enum Predicate: Sendable {
+        case exists([String])
+        case absent([String])
+        case equals([String], any Codable & Sendable)
+        case isNull([String])
+    }
 
-typealias DynamoDBAttribute = DynamoDBClientTypes.AttributeValue
+    let predicates: [Predicate]
 
-enum PurchaseTransactionOperation: Sendable {
-    case put(
-        item: [String: DynamoDBAttribute],
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute]
-    )
-    case update(
-        keys: [String: DynamoDBAttribute],
-        updateExpression: String,
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute]
-    )
-    case conditionCheck(
-        keys: [String: DynamoDBAttribute],
-        conditionExpression: String,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute]
-    )
+    init(_ predicates: [Predicate]) {
+        self.predicates = predicates
+    }
 }
 
-/// 金銭に関わる購入 transaction の原子性を維持する場合だけに限定した例外用 protocol です。
-/// 使用禁止: 金銭取引の購入処理以外から依存してはいけません。通常の保存・検索には `DataStore` を使ってください。
-protocol LimitedMonetaryPurchaseTransactionDataStore: DataStore {
-    func updateItem(
-        keys: [String: DynamoDBAttribute],
-        updateExpression: String,
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute],
-        returnAllNew: Bool
-    ) async throws -> [String: DynamoDBAttribute]?
+enum PurchaseTransactionOperation: Sendable {
+    case put(record: any RecordProtocol, condition: PurchaseTransactionCondition?)
+    case conditionCheck(keys: [String: String], condition: PurchaseTransactionCondition)
+}
 
-    func transactWrite(_ operations: [PurchaseTransactionOperation]) async throws
+/// 金銭に関わる購入処理の原子性を維持する場合だけに限定した例外用 protocol です。
+/// 使用禁止: 購入以外の処理から依存してはいけません。通常の保存・検索には `DataStore` を使ってください。
+protocol LimitedMonetaryPurchaseTransactionDataStore: DataStore {
+    func writeAtomically(_ operations: [PurchaseTransactionOperation]) async throws
 }

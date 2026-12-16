@@ -190,57 +190,33 @@ struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
         return records
     }
 
-    func updateItem(
-        keys: [String: DynamoDBAttribute],
-        updateExpression: String,
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute],
-        returnAllNew: Bool
-    ) async throws -> [String: DynamoDBAttribute]? {
-        let input = UpdateItemInput(
-            conditionExpression: conditionExpression,
-            expressionAttributeNames: expressionAttributeNames,
-            expressionAttributeValues: expressionAttributeValues,
-            key: keys,
-            returnValues: returnAllNew ? .allNew : DynamoDBClientTypes.ReturnValue.none,
-            tableName: tableName,
-            updateExpression: updateExpression
-        )
-        return try await client.updateItem(input: input).attributes
-    }
-
-    func transactWrite(_ operations: [PurchaseTransactionOperation]) async throws {
-        let items = operations.map { operation -> DynamoDBClientTypes.TransactWriteItem in
+    func writeAtomically(_ operations: [PurchaseTransactionOperation]) async throws {
+        let items = try operations.map { operation -> DynamoDBClientTypes.TransactWriteItem in
             switch operation {
-            case let .put(item, condition, names, values):
+            case let .put(record, condition):
+                let (conditionExpression, names, values): (String?, [String: String], [String: AttributeValue])
+                if let condition {
+                    (conditionExpression, names, values) = try makeCondition(condition)
+                } else {
+                    (conditionExpression, names, values) = (nil, [:], [:])
+                }
                 var transactionItem = DynamoDBClientTypes.TransactWriteItem()
                 transactionItem.put = .init(
-                    conditionExpression: condition,
+                    conditionExpression: conditionExpression,
                     expressionAttributeNames: names.isEmpty ? nil : names,
                     expressionAttributeValues: values.isEmpty ? nil : values,
-                    item: item,
+                    item: try encoder.encode(record),
                     tableName: tableName
                 )
                 return transactionItem
-            case let .update(keys, updateExpression, condition, names, values):
-                var transactionItem = DynamoDBClientTypes.TransactWriteItem()
-                transactionItem.update = .init(
-                    conditionExpression: condition,
-                    expressionAttributeNames: names.isEmpty ? nil : names,
-                    expressionAttributeValues: values.isEmpty ? nil : values,
-                    key: keys,
-                    tableName: tableName,
-                    updateExpression: updateExpression
-                )
-                return transactionItem
-            case let .conditionCheck(keys, condition, names, values):
+            case let .conditionCheck(keys, condition):
+                let (conditionExpression, names, values) = try makeCondition(condition)
                 var transactionItem = DynamoDBClientTypes.TransactWriteItem()
                 transactionItem.conditionCheck = .init(
-                    conditionExpression: condition,
+                    conditionExpression: conditionExpression,
                     expressionAttributeNames: names.isEmpty ? nil : names,
                     expressionAttributeValues: values.isEmpty ? nil : values,
-                    key: keys,
+                    key: try keys.mapValues { try encoder.encodeKey($0) },
                     tableName: tableName
                 )
                 return transactionItem
@@ -249,11 +225,63 @@ struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
         _ = try await client.transactWriteItems(input: .init(transactItems: items))
     }
 
+    private func makeCondition(
+        _ condition: PurchaseTransactionCondition
+    ) throws -> (String?, [String: String], [String: AttributeValue]) {
+        var names: [String: String] = [:]
+        var values: [String: AttributeValue] = [:]
+        var expressions: [String] = []
+
+        for (predicateIndex, predicate) in condition.predicates.enumerated() {
+            let path: [String]
+            switch predicate {
+            case let .exists(fieldPath), let .absent(fieldPath), let .equals(fieldPath, _), let .isNull(fieldPath):
+                path = fieldPath
+            }
+            let expressionPath = path.enumerated().map { pathIndex, field in
+                let alias = "#p\(predicateIndex)_\(pathIndex)"
+                names[alias] = field.toSnakeCase()
+                return alias
+            }.joined(separator: ".")
+
+            switch predicate {
+            case .exists:
+                expressions.append("attribute_exists(\(expressionPath))")
+            case .absent:
+                expressions.append("attribute_not_exists(\(expressionPath))")
+            case let .equals(_, value):
+                let valueAlias = ":v\(predicateIndex)"
+                values[valueAlias] = try encoder.encodeValue(value)
+                expressions.append("\(expressionPath) = \(valueAlias)")
+            case .isNull:
+                values[":nullType"] = try encoder.encodeValue("NULL")
+                expressions.append("attribute_type(\(expressionPath), :nullType)")
+            }
+        }
+
+        return (expressions.isEmpty ? nil : expressions.joined(separator: " AND "), names, values)
+    }
+
     static func make(tableName: String) -> DynamoDBStore {
         guard let store = try? DynamoDBStore(tableName: tableName) else {
             fatalError("DynamoDBStore could not be initialized.")
         }
         return store
+    }
+}
+
+private extension String {
+    func toSnakeCase() -> String {
+        var result = ""
+        for character in self {
+            if character.isUppercase {
+                result.append("_")
+                result.append(character.lowercased())
+            } else {
+                result.append(character)
+            }
+        }
+        return result
     }
 }
 

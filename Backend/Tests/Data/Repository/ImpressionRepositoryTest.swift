@@ -32,7 +32,7 @@ struct ImpressionRepositoryTest {
         }
 
         #expect(dataStore.putCallCount == 1)
-        #expect(dataStore.lastTransaction == nil)
+        #expect(dataStore.lastAtomicWrite == nil)
         #expect(saved?.pk == "STORE#store-1")
         #expect(saved?.sk == "IMPRESSION#impression-1")
         #expect(saved?.content.editionId == "edition-1")

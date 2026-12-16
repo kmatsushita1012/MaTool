@@ -85,10 +85,10 @@ class SwiftArchitectureLintTests(unittest.TestCase):
         self.assertIn("dynamodb-type-alias-boundary", rules)
         self.assertIn("dynamodb-operation-boundary", rules)
 
-    def test_purchase_repository_may_keep_existing_transaction_operations(self):
+    def test_purchase_repository_may_use_limited_storage_neutral_transactions(self):
         self.write(
             "Backend/Sources/Data/Database/PurchaseTransactionDataStore.swift",
-            "enum PurchaseTransactionOperation {}\nprotocol LimitedMonetaryPurchaseTransactionDataStore {}",
+            "enum PurchaseTransactionCondition {}\nenum PurchaseTransactionOperation {}\nprotocol LimitedMonetaryPurchaseTransactionDataStore {}",
         )
         self.write(
             "Backend/Sources/Data/Repository/PurchaseRepository.swift",
@@ -97,12 +97,36 @@ class SwiftArchitectureLintTests(unittest.TestCase):
                 let store: any LimitedMonetaryPurchaseTransactionDataStore
                 func savePurchase() async throws {
                     let operation: PurchaseTransactionOperation = .init()
-                    try await store.transactWrite([operation])
+                    try await store.writeAtomically([operation])
                 }
             }
             """,
         )
         self.assertEqual(self.diagnostics(), [])
+
+    def test_purchase_transaction_exception_does_not_allow_dynamodb_leakage(self):
+        self.write(
+            "Backend/Sources/Data/Database/PurchaseTransactionDataStore.swift",
+            "enum PurchaseTransactionCondition {}\nenum PurchaseTransactionOperation {}\nprotocol LimitedMonetaryPurchaseTransactionDataStore {}",
+        )
+        self.write(
+            "Backend/Sources/Data/Repository/PurchaseRepository.swift",
+            """
+            import AWSDynamoDB
+            struct PurchaseRepository {
+                let store: any LimitedMonetaryPurchaseTransactionDataStore
+                let attribute: DynamoDBClientTypes.AttributeValue
+                func save() async throws {
+                    store.updateItem(conditionExpression: "attribute_exists(pk)")
+                    try await store.transactWrite([])
+                }
+            }
+            """,
+        )
+        rules = self.rules()
+        self.assertIn("dynamodb-import-boundary", rules)
+        self.assertIn("dynamodb-type-boundary", rules)
+        self.assertIn("dynamodb-operation-boundary", rules)
 
     def test_transaction_exception_does_not_apply_to_other_repositories(self):
         self.write(
@@ -114,13 +138,15 @@ class SwiftArchitectureLintTests(unittest.TestCase):
             """
             struct StoreRepository {
                 let store: any LimitedMonetaryPurchaseTransactionDataStore
-                func create() async throws { try await store.transactWrite([]) }
+                func create() async throws {
+                    try await store.writeAtomically([])
+                }
             }
             """,
         )
-        self.assertIn("repository-datastore-boundary", self.rules())
-        self.assertIn("dynamodb-operation-boundary", self.rules())
-        self.assertIn("purchase-transaction-boundary", self.rules())
+        rules = self.rules()
+        self.assertIn("repository-datastore-boundary", rules)
+        self.assertIn("purchase-transaction-boundary", rules)
 
     def test_comments_and_plain_strings_do_not_trigger_rules_but_interpolation_is_scanned(self):
         self.write(
@@ -190,6 +216,25 @@ class SwiftArchitectureLintTests(unittest.TestCase):
         self.assertIn("duplicate-test-file", rules)
         self.assertIn("test-file-name", rules)
         self.assertIn("test-double-location", rules)
+
+    def test_sources_reject_test_named_and_test_only_protocol_implementations(self):
+        self.write(
+            "Shared/Sources/Entity/DateFetcher.swift",
+            """
+            protocol DateFetching {}
+            struct DateFetcher: DateFetching {}
+            struct TestDateFetcher: DateFetching {}
+            """,
+        )
+        self.write(
+            "Shared/Tests/Entity/DateFetcherTests.swift",
+            """
+            import Testing
+            let dateFetcher: DateFetcher? = nil
+            let testDateFetcher: TestDateFetcher? = nil
+            """,
+        )
+        self.assertIn("test-double-in-sources", self.rules())
 
     def test_backend_layer_boundaries_are_enforced(self):
         self.write("Backend/Sources/Data/Repository/AccountRepository.swift", "struct AccountRepository {}")
@@ -277,6 +322,10 @@ class SwiftArchitectureLintTests(unittest.TestCase):
                 return .none
             }
             """,
+        )
+        self.write(
+            "iOSApp/Sources/Presentation/Feature/UnexpectedInitialization.swift",
+            "struct UnexpectedInitialization { func run() { try authProvider.initialize() } }",
         )
 
         rules = self.rules()

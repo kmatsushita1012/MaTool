@@ -217,6 +217,14 @@ def _is_utility_test(path: str) -> bool:
     return "/Tests/Utility/" in f"/{path}/"
 
 
+def _looks_like_test_double(name: str) -> bool:
+    return bool(re.search(r"(?i)(?:Mock|Spy|Stub|Fake)(?:[A-Z]|$)", name))
+
+
+def _looks_like_test_only_source_type(name: str) -> bool:
+    return _looks_like_test_double(name) or bool(re.match(r"^Test[A-Z]", name))
+
+
 def _nominal_declarations(tokens: list[Token]) -> list[tuple[str, Token, str]]:
     declarations: list[tuple[str, Token, str]] = []
     declaration_kinds = {"actor", "class", "enum", "protocol", "struct", "typealias"}
@@ -344,9 +352,6 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
         "DynamoDBClientTypes",
         "DynamoDBDecoder",
         "DynamoDBEncoder",
-        "PurchaseTransactionOperation",
-        "LimitedMonetaryPurchaseTransactionDataStore",
-        "LimitedMonetaryPurchaseTransactionDataStoreFactory",
         "TransactWriteItemsInput",
         "TransactWriteItem",
         "UpdateItemInput",
@@ -360,6 +365,11 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
         "updateExpression",
     }
     common_sdk_refs = dynamo_names | dynamo_labels
+    purchase_transaction_symbols = {
+        "PurchaseTransactionCondition",
+        "PurchaseTransactionOperation",
+        "LimitedMonetaryPurchaseTransactionDataStore",
+    }
     local_aliases: dict[str, set[str]] = defaultdict(set)
     for path, tokens in infos.items():
         for index, token in _pairs(tokens, "typealias"):
@@ -431,6 +441,53 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
                 if index + 1 < len(tokens) and tokens[index + 1].kind == "identifier":
                     common_functions[tokens[index + 1].value] = token
 
+    source_protocols: dict[str, set[str]] = defaultdict(set)
+    source_references: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    test_references: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for path, tokens in infos.items():
+        if "/Sources/" in path:
+            module = path.split("/Sources/", 1)[0]
+            for name, _, kind in _nominal_declarations(tokens):
+                if kind == "protocol":
+                    source_protocols[module].add(name)
+            for token in tokens:
+                if token.kind == "identifier":
+                    source_references[module][token.value] += 1
+        elif "/Tests/" in path:
+            module = path.split("/Tests/", 1)[0]
+            for token in tokens:
+                if token.kind == "identifier":
+                    test_references[module][token.value] += 1
+
+    test_only_implementations: list[tuple[str, Token, str]] = []
+    for path, tokens in infos.items():
+        if "/Sources/" not in path:
+            continue
+        module = path.split("/Sources/", 1)[0]
+        protocols = source_protocols[module]
+        for index, token in enumerate(tokens[:-2]):
+            if token.value not in {"class", "struct", "enum"} or tokens[index + 1].kind != "identifier":
+                continue
+            name = tokens[index + 1].value
+            if _looks_like_test_only_source_type(name):
+                continue
+            header_end = next(
+                (cursor for cursor in range(index + 2, len(tokens)) if tokens[cursor].value == "{"),
+                len(tokens),
+            )
+            header = tokens[index + 2 : header_end]
+            if not any(part.value == ":" for part in header):
+                continue
+            conformances = {part.value for part in header if part.kind == "identifier"} & protocols
+            if not conformances:
+                continue
+            if any(part.value == "main" for part in tokens[max(0, index - 3) : index]):
+                continue
+            if any(part.value in {"public", "open", "package"} for part in tokens[max(0, index - 4) : index]):
+                continue
+            if source_references[module][name] == 1 and test_references[module][name] > 0:
+                test_only_implementations.append((path, token, name))
+
     for path, tokens in infos.items():
         modules = _imports(tokens)
         module_names = {name for name, _ in modules}
@@ -468,6 +525,7 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
                 name in {
                     "LimitedMonetaryPurchaseTransactionDataStore",
                     "LimitedMonetaryPurchaseTransactionDataStoreFactory",
+                    "PurchaseTransactionCondition",
                     "PurchaseTransactionOperation",
                 }
                 and path.startswith("Backend/Sources/")
@@ -479,7 +537,6 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
             if (
                 check_dynamodb_boundary
                 and not in_database
-                and not purchase_transaction_exception
                 and (name in common_sdk_refs or is_attribute_value)
             ):
                 # A project-local type with the same name is not an SDK symbol.
@@ -488,19 +545,24 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
             if (
                 check_dynamodb_boundary
                 and not in_database
-                and not purchase_transaction_exception
                 and name in local_aliases
                 and any(_is_database_path(source) for source in local_aliases[name])
             ):
                 add(path, token.line, "dynamodb-type-alias-boundary", f"Database 内の SDK 別名 {name} は境界外へ露出できません")
             if check_dynamodb_boundary and not in_database and name in {"transactWrite", "transactWriteItems", "updateItem", "putItem", "deleteItem"}:
-                if not (purchase_transaction_exception and name == "transactWrite"):
-                    add(path, token.line, "dynamodb-operation-boundary", f"SDK 固有操作 {name} は Database 内に限定してください")
+                add(path, token.line, "dynamodb-operation-boundary", f"SDK 固有操作 {name} は Database 内に限定してください")
+            if (
+                path.startswith("Backend/Sources/")
+                and not in_database
+                and name == "writeAtomically"
+                and not purchase_transaction_exception
+            ):
+                add(path, token.line, "purchase-transaction-boundary", "購入専用の原子的書き込みは PurchaseRepository に限定してください")
 
         if path.startswith("Backend/Sources/Data/Repository/"):
             for token in tokens:
                 if token.kind == "identifier" and token.value in all_database_symbols:
-                    if not (purchase_transaction_exception and token.value in dynamo_names):
+                    if not (purchase_transaction_exception and token.value in purchase_transaction_symbols):
                         add(path, token.line, "repository-datastore-boundary", f"Repository は Database 実装 {token.value} に依存できません")
 
         if path.startswith("Backend/Sources/Controller/"):
@@ -560,16 +622,20 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
 
         if "Tests" in Path(path).parts and not _is_utility_test(path):
             for name, token, kind in _nominal_declarations(tokens):
-                if kind in {"class", "struct", "enum"} and re.search(r"(?i)(?:Mock|Spy|Stub|Fake)(?:[A-Z]|$)", name):
+                if kind in {"class", "struct", "enum"} and _looks_like_test_double(name):
                     add(path, token.line, "test-double-location", f"テスト用 {name} は Tests/Utility/ に移してください")
 
         if path.startswith(("Backend/Sources/", "Shared/Sources/", "iOSApp/Sources/")):
             for name, token, kind in _nominal_declarations(tokens):
-                if kind in {"class", "struct", "enum"} and re.search(r"(?i)(?:Mock|Spy|Stub|Fake)(?:[A-Z]|$)", name):
+                if kind in {"class", "struct", "enum"} and _looks_like_test_only_source_type(name):
                     if "Preview" not in name and "Previews" not in Path(path).parts:
                         add(path, token.line, "test-double-in-sources", f"本番 Sources にテスト用候補 {name} を置けません")
 
-        if path.startswith("iOSApp/Sources/") and source_layer == "Application":
+        for implementation_path, implementation_token, name in test_only_implementations:
+            if implementation_path == path:
+                add(path, implementation_token.line, "test-double-in-sources", f"テストでのみ利用する {name} は本番 Sources に置けません")
+
+        if path.startswith("iOSApp/Sources/"):
             for index, token in enumerate(tokens[:-3]):
                 if (
                     token.value == "authProvider"
