@@ -41,6 +41,7 @@ struct PublicRouteFeature {
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
+        var loadedRouteId: Route.ID?
         var appStateDistrict: District? {
             appState?.district(id: districtId)
         }
@@ -78,7 +79,7 @@ struct PublicRouteFeature {
         case onAppear
         case binding(BindingAction<State>)
         case selected(RouteEntry)
-        case routeLoaded(AppResult<RoutePack?>)
+        case routeLoaded(routeId: Route.ID, result: AppResult<RoutePack?>)
         case pointTapped(PointEntry)
         case locationTapped(FloatEntry)
         case userFocusTapped
@@ -111,6 +112,8 @@ struct PublicRouteFeature {
                 }
                 if let routeId = state.selectedRouteId {
                     state.isRouteLoading = true
+                    state.loadedRouteId = nil
+                    state.replay = .initial(routeId)
                     effects.append(loadRouteEffect(routeId: routeId, appState: state.$appState))
                 }
                 if let adBanner = state.adBanner,
@@ -126,20 +129,25 @@ struct PublicRouteFeature {
                 state.$toast.withLock { $0 = nil }
                 state.selectedRouteId = entry.id
                 state.replay = .initial(entry.id)
+                state.loadedRouteId = nil
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 state.isRouteLoading = true
                 return .merge(
                     .cancel(id: CancelID.toastDismissal),
                     loadRouteEffect(routeId: entry.id, appState: state.$appState)
                 )
-            case .routeLoaded(.success(let pack)):
+            case .routeLoaded(let routeId, .success(let pack)):
+                guard routeId == state.selectedRouteId else { return .none }
                 state.isRouteLoading = false
-                guard let pack else { return .none }
-                guard pack.route.id == state.selectedRouteId else { return .none }
+                state.loadedRouteId = nil
+                guard let pack, pack.route.id == routeId else { return .none }
+                state.loadedRouteId = routeId
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 return .none
-            case .routeLoaded(.failure(let error)):
+            case .routeLoaded(let routeId, .failure(let error)):
+                guard routeId == state.selectedRouteId else { return .none }
                 state.isRouteLoading = false
+                state.loadedRouteId = nil
                 state.$toast.withLock { $0 = .error(error.message, title: "ルートを取得できませんでした") }
                 return toastDismissEffect()
             case .pointTapped(let value):
@@ -157,7 +165,7 @@ struct PublicRouteFeature {
             case .replayTapped:
                 if state.replay.isRunning {
                     state.replay = .stop
-                } else {
+                } else if state.isReplayEnable {
                     state.replay = .start
                 }
                 return .none
@@ -208,7 +216,7 @@ struct PublicRouteFeature {
     }
 
     private func loadRouteEffect(routeId: Route.ID, appState: Shared<AppState?>) -> Effect<Action> {
-        .task(Action.routeLoaded) {
+        .task({ .routeLoaded(routeId: routeId, result: $0) }) {
             try await loadRouteStateUseCase(routeId: routeId, appState: appState)
         }
     }
@@ -223,6 +231,7 @@ extension PublicRouteFeature.State {
         districtId: District.ID,
         district: District,
         routeId: Route.ID?,
+        loadedRouteId: Route.ID? = nil,
         appState: Shared<AppState?>,
         mapRegion: Shared<MKCoordinateRegion>,
         toast: Shared<MapToast?>
@@ -231,6 +240,7 @@ extension PublicRouteFeature.State {
         self._appState = appState
         self._district = district
         self.selectedRouteId = routeId
+        self.loadedRouteId = loadedRouteId
         self._mapRegion = mapRegion
         self._toast = toast
         self.replay = .initial(routeId)
@@ -258,7 +268,12 @@ extension PublicRouteFeature.State {
     }
 
     var isReplayEnable: Bool {
-        selected != nil
+        guard let selectedRouteId,
+            selected != nil,
+            loadedRouteId == selectedRouteId,
+            !isRouteLoading
+        else { return false }
+        return !points.isEmpty
     }
 
     fileprivate func initialToast(now: Date) -> MapToast? {

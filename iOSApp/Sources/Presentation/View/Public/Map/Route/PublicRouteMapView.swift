@@ -80,6 +80,8 @@ struct PublicRouteMapView: View {
         }
         .onChange(of: store.selected) { _ in updateReplay() }
         .onChange(of: store.replay) { _ in updateReplay() }
+        .onChange(of: store.points) { _ in updateReplay() }
+        .onChange(of: store.isRouteLoading) { _ in updateReplay() }
     }
 
 }
@@ -203,7 +205,9 @@ extension PublicRouteMapView {
     func updateReplay() {
         switch store.replay {
         case .initial:
-            replayController.prepare(coordinates: store.points.map { $0.coordinate })
+            replayController.prepare(
+                coordinates: store.isReplayEnable ? store.points.map(\.coordinate) : nil
+            )
         case .start:
             replayController.start()
         case let .seek(progress):

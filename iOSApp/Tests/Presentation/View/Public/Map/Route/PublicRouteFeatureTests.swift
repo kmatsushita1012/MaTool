@@ -40,25 +40,59 @@ struct PublicRouteFeatureTests {
     @Test("再生・停止・シーク操作は再生状態に応じて正しく遷移する")
     @MainActor
     func playbackActionsRespectCurrentState() async {
-        let store = TestStore(initialState: makeState(routeId: "route")) {
+        let routePoint = point(id: "point", routeId: "route")
+        let store = TestStore(
+            initialState: makeState(
+                routeId: "route", points: [routePoint], loadedRouteId: "route"
+            )
+        ) {
             PublicRouteFeature()
         } withDependencies: {
             $0.installPublicRouteTestDependencies()
         }
+        store.exhaustivity = .off
 
         await store.send(.didSeek(0.5))
-        await store.send(.replayTapped) {
-            $0.replay = .start
-        }
-        await store.send(.didSeek(0.5)) {
-            $0.replay = .seek(0.5)
-        }
-        await store.send(.replayTapped) {
-            $0.replay = .stop
-        }
+        #expect(store.state.replay == .initial("route"))
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .start)
+        await store.send(.didSeek(0.5))
+        #expect(store.state.replay == .seek(0.5))
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .stop)
         await store.send(.didSeek(0.1))
         await store.send(.replayEnded)
         await store.finish()
+    }
+
+    @Test("再生には選択中経路の取得完了とPointが必要")
+    func replayRequiresLoadedRouteAndPoints() {
+        let route = AppStateFixture.route()
+        let routePoint = point(id: "point", routeId: route.id)
+        var loading = makeState(
+            routeId: route.id,
+            routes: [route],
+            points: [routePoint],
+            appStateRouteId: route.id
+        )
+        loading.isRouteLoading = true
+        let loaded = makeState(
+            routeId: route.id,
+            routes: [route],
+            points: [routePoint],
+            appStateRouteId: route.id,
+            loadedRouteId: route.id
+        )
+        let empty = makeState(
+            routeId: route.id,
+            routes: [route],
+            appStateRouteId: route.id,
+            loadedRouteId: route.id
+        )
+
+        #expect(!loading.isReplayEnable)
+        #expect(loaded.isReplayEnable)
+        #expect(!empty.isReplayEnable)
     }
 
     @Test("選択中の経路と異なる取得結果は現在の選択を上書きしない")
@@ -76,10 +110,10 @@ struct PublicRouteFeatureTests {
             points: [], passages: []
         )
 
-        await store.send(.routeLoaded(.success(pack))) {
-            $0.isRouteLoading = false
-        }
+        await store.send(.routeLoaded(routeId: "another-route", result: .success(pack)))
         #expect(store.state.selectedRouteId == "route")
+        #expect(store.state.isRouteLoading)
+        #expect(!store.state.isReplayEnable)
         await store.finish()
     }
 
@@ -94,10 +128,12 @@ struct PublicRouteFeatureTests {
             $0.installPublicRouteTestDependencies()
         }
 
-        await store.send(.routeLoaded(.success(nil))) {
+        await store.send(.routeLoaded(routeId: "route", result: .success(nil))) {
             $0.isRouteLoading = false
         }
         #expect(store.state.selectedRouteId == "route")
+        #expect(store.state.loadedRouteId == nil)
+        #expect(!store.state.isReplayEnable)
         await store.finish()
     }
 
@@ -180,9 +216,16 @@ struct PublicRouteFeatureTests {
             $0.installPublicRouteTestDependencies()
         }
         store.exhaustivity = .off
-        await store.send(.routeLoaded(.success(RoutePack(route: route, points: [], passages: []))))
+        await store.send(
+            .routeLoaded(
+                routeId: route.id,
+                result: .success(RoutePack(route: route, points: [], passages: []))
+            )
+        )
         #expect(!store.state.isRouteLoading)
         #expect(store.state.selectedRouteId == route.id)
+        #expect(store.state.loadedRouteId == route.id)
+        #expect(!store.state.isReplayEnable)
         await store.finish()
     }
 
@@ -214,7 +257,12 @@ struct PublicRouteFeatureTests {
         let selected = AppStateFixture.route(id: "selected")
         let backup = AppStateFixture.route(id: "backup")
         let newer = AppStateFixture.route(id: "newer")
-        let state = makeState(routeId: selected.id, routes: [backup, selected, newer])
+        let state = makeState(
+            routeId: selected.id,
+            routes: [backup, selected, newer],
+            points: [point(id: "selected-point", routeId: selected.id)],
+            loadedRouteId: selected.id
+        )
 
         #expect(state.selected?.id == selected.id)
         #expect(Set(state.others.map(\.id)) == Set([backup.id, newer.id]))
@@ -252,7 +300,10 @@ struct PublicRouteFeatureTests {
     private func makeState(
         routeId: Route.ID? = nil,
         routes: [Route] = [AppStateFixture.route()],
-        locations: [FloatLocation] = []
+        locations: [FloatLocation] = [],
+        points: [Point] = [],
+        appStateRouteId: Route.ID? = nil,
+        loadedRouteId: Route.ID? = nil
     ) -> PublicRouteFeature.State {
         let district = AppStateFixture.district()
         let mapRegion = Shared(
@@ -264,9 +315,25 @@ struct PublicRouteFeatureTests {
             districtId: district.id,
             district: district,
             routeId: routeId,
-            appState: Shared<AppState?>(value: AppStateFixture.state(routes: routes, locations: locations)),
+            loadedRouteId: loadedRouteId,
+            appState: Shared<AppState?>(
+                value: AppStateFixture.state(
+                    routes: routes,
+                    locations: locations,
+                    points: points,
+                    currentRouteId: appStateRouteId ?? loadedRouteId
+                )
+            ),
             mapRegion: mapRegion,
             toast: Shared<MapToast?>(value: nil)
+        )
+    }
+
+    private func point(id: String, routeId: Route.ID) -> Point {
+        Point(
+            id: id,
+            routeId: routeId,
+            coordinate: Coordinate(latitude: 35, longitude: 139)
         )
     }
     @Test("現在地取得に成功したら地図の中心を取得座標へ移動する")
@@ -365,11 +432,53 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
         let error = AppError.be(.network("offline"))
 
-        await store.send(.routeLoaded(.failure(error)))
+        await store.send(.routeLoaded(routeId: "route", result: .failure(error)))
         #expect(!store.state.isRouteLoading)
+        #expect(store.state.loadedRouteId == nil)
+        #expect(!store.state.isReplayEnable)
         #expect(store.state.toast != nil)
         await store.send(.toastDismissed)
         #expect(store.state.toast == nil)
+        await store.finish()
+    }
+
+    @Test("取得失敗後の再取得成功でPointが揃うと再生できる")
+    @MainActor
+    func routeRetryEnablesReplayAfterSuccessfulLoad() async throws {
+        let route = AppStateFixture.route()
+        let routePoint = point(id: "point", routeId: route.id)
+        let pack = RoutePack(route: route, points: [routePoint], passages: [])
+        var state = makeState(
+            routeId: route.id,
+            routes: [route],
+            points: [routePoint],
+            appStateRouteId: route.id
+        )
+        state.isRouteLoading = true
+        let entry = try #require(state.selected)
+        let store = TestStore(initialState: state) {
+            PublicRouteFeature()
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+            $0[LoadRouteStateUseCaseKey.self] = RouteLoadUseCaseSpy(
+                responses: [route.id: pack]
+            )
+        }
+        store.exhaustivity = .off
+
+        await store.send(.routeLoaded(routeId: route.id, result: .failure(.be(.network("offline")))))
+        #expect(!store.state.isRouteLoading)
+        #expect(!store.state.isReplayEnable)
+        await store.send(.toastDismissed)
+
+        await store.send(.selected(entry))
+        #expect(store.state.isRouteLoading)
+        #expect(!store.state.isReplayEnable)
+        await store.receive(.routeLoaded(routeId: route.id, result: .success(pack)))
+        #expect(store.state.loadedRouteId == route.id)
+        #expect(store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .start)
         await store.finish()
     }
 
@@ -388,7 +497,7 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.selected(entry))
-        await store.receive(.routeLoaded(.success(nil)))
+        await store.receive(.routeLoaded(routeId: entry.id, result: .success(nil)))
         #expect(store.state.selectedRouteId == entry.id)
         #expect(store.state.replay == .initial(entry.id))
         #expect(!store.state.isRouteLoading)
@@ -409,9 +518,70 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.onAppear)
-        await store.receive(.routeLoaded(.success(nil)))
+        await store.receive(.routeLoaded(routeId: "route", result: .success(nil)))
         #expect(!store.state.isRouteLoading)
         #expect(await spy.routeIDs == ["route"])
+        await store.finish()
+    }
+
+    @Test("A・Bの遅着応答でCのロード状態と再生対象を変えない")
+    @MainActor
+    func lateRouteResponsesDoNotReplaceLatestSelection() async throws {
+        let routeA = AppStateFixture.route(id: "route-a")
+        let routeB = AppStateFixture.route(id: "route-b")
+        let routeC = AppStateFixture.route(id: "route-c")
+        let pointA = point(id: "point-a", routeId: routeA.id)
+        let pointC = point(id: "point-c", routeId: routeC.id)
+        let packA = RoutePack(route: routeA, points: [pointA], passages: [])
+        let packC = RoutePack(route: routeC, points: [pointC], passages: [])
+        let initialState = makeState(
+            routes: [routeA, routeB, routeC],
+            points: [pointC],
+            appStateRouteId: routeC.id
+        )
+        let entryA = try #require(initialState.routes.first { $0.id == routeA.id })
+        let entryB = try #require(initialState.routes.first { $0.id == routeB.id })
+        let entryC = try #require(initialState.routes.first { $0.id == routeC.id })
+        let spy = RouteLoadUseCaseSpy(isDeferred: true)
+        let store = TestStore(initialState: initialState) {
+            PublicRouteFeature()
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+            $0[LoadRouteStateUseCaseKey.self] = spy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.selected(entryA))
+        await spy.waitForRequest(routeA.id)
+        await store.send(.selected(entryB))
+        await spy.waitForRequest(routeB.id)
+        await store.send(.selected(entryC))
+        await spy.waitForRequest(routeC.id)
+        #expect(store.state.selectedRouteId == routeC.id)
+        #expect(store.state.isRouteLoading)
+        #expect(!store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .initial(routeC.id))
+
+        await spy.complete(routeA.id, with: packA)
+        await store.receive(.routeLoaded(routeId: routeA.id, result: .success(nil)))
+        #expect(store.state.selectedRouteId == routeC.id)
+        #expect(store.state.isRouteLoading)
+        #expect(store.state.replay == .initial(routeC.id))
+
+        let error = AppError.be(.network("offline"))
+        await spy.fail(routeB.id, with: error)
+        await store.receive(.routeLoaded(routeId: routeB.id, result: .failure(error)))
+        #expect(store.state.selectedRouteId == routeC.id)
+        #expect(store.state.isRouteLoading)
+        #expect(store.state.toast == nil)
+
+        await spy.complete(routeC.id, with: packC)
+        await store.receive(.routeLoaded(routeId: routeC.id, result: .success(packC)))
+        #expect(store.state.loadedRouteId == routeC.id)
+        #expect(store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .start)
         await store.finish()
     }
 
@@ -493,15 +663,6 @@ private actor RouteMapLocationSpy: MapLocationProviderProtocol {
         return result
     }
     var isTracking: Bool { get async { false } }
-}
-
-private actor RouteLoadUseCaseSpy: LoadRouteStateUseCaseProtocol {
-    private(set) var routeIDs: [Route.ID] = []
-
-    func callAsFunction(routeId: Route.ID, appState: Shared<AppState?>) async throws -> RoutePack? {
-        routeIDs.append(routeId)
-        return nil
-    }
 }
 
 private extension DependencyValues {

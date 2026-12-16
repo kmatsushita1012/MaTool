@@ -73,6 +73,56 @@ actor FetchRoutePackUseCaseSpy: FetchRoutePackUseCaseProtocol {
     }
 }
 
+actor RouteLoadUseCaseSpy: LoadRouteStateUseCaseProtocol {
+    private let responses: [Route.ID: RoutePack]
+    private let isDeferred: Bool
+    private(set) var routeIDs: [Route.ID] = []
+    private var latestRouteId: Route.ID?
+    private var requestedRouteIDs: Set<Route.ID> = []
+    private var pending: [Route.ID: CheckedContinuation<RoutePack?, Error>] = [:]
+    private var requestWaiters: [Route.ID: [CheckedContinuation<Void, Never>]] = [:]
+
+    init(responses: [Route.ID: RoutePack] = [:], isDeferred: Bool = false) {
+        self.responses = responses
+        self.isDeferred = isDeferred
+    }
+
+    func callAsFunction(routeId: Route.ID, appState: Shared<AppState?>) async throws -> RoutePack? {
+        routeIDs.append(routeId)
+        latestRouteId = routeId
+
+        let response: RoutePack?
+        if isDeferred {
+            response = try await withCheckedThrowingContinuation { continuation in
+                pending[routeId] = continuation
+                requestedRouteIDs.insert(routeId)
+                requestWaiters.removeValue(forKey: routeId)?.forEach { $0.resume() }
+            }
+        } else {
+            requestedRouteIDs.insert(routeId)
+            requestWaiters.removeValue(forKey: routeId)?.forEach { $0.resume() }
+            response = responses[routeId]
+        }
+
+        return latestRouteId == routeId ? response : nil
+    }
+
+    func waitForRequest(_ routeId: Route.ID) async {
+        guard !requestedRouteIDs.contains(routeId) else { return }
+        await withCheckedContinuation { continuation in
+            requestWaiters[routeId, default: []].append(continuation)
+        }
+    }
+
+    func complete(_ routeId: Route.ID, with response: RoutePack?) {
+        pending.removeValue(forKey: routeId)?.resume(returning: response)
+    }
+
+    func fail(_ routeId: Route.ID, with error: AppError) {
+        pending.removeValue(forKey: routeId)?.resume(throwing: error)
+    }
+}
+
 actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
     struct Selection: Sendable {
         let userRole: UserRole
