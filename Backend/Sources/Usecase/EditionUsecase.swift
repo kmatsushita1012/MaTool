@@ -34,7 +34,9 @@ struct EditionUsecase: EditionUsecaseProtocol {
         let sortedEditions = editions.sorted { $0.year < $1.year }
 
         if let activeEdition,
-           activeEdition.festivalId != festivalId || !sortedEditions.contains(where: { $0.id == activeEdition.editionId }) {
+            activeEdition.festivalId != festivalId
+                || !sortedEditions.contains(where: { $0.id == activeEdition.editionId })
+        {
             throw Error.internalServerError("有効Editionの参照が不正です。")
         }
 
@@ -73,8 +75,9 @@ struct EditionUsecase: EditionUsecaseProtocol {
             throw Error.notFound("指定されたEditionが見つかりません。")
         }
         guard pack.edition.id == edition.id,
-              pack.edition.festivalId == festivalId,
-              pack.edition.year == year else {
+            pack.edition.festivalId == festivalId,
+            pack.edition.year == year
+        else {
             throw Error.badRequest("URLと送信されたEditionの情報が一致しません。")
         }
 
@@ -158,15 +161,17 @@ struct EditionUsecase: EditionUsecaseProtocol {
 
         for period in periods {
             guard !period.id.isEmpty,
-                  period.editionId == edition.id,
-                  period.date.isValid,
-                  period.start.isValid,
-                  period.end.isValid,
-                  period.start <= period.end else {
+                period.editionId == edition.id,
+                period.date.isValid,
+                period.start.isValid,
+                period.end.isValid,
+                period.start <= period.end
+            else {
                 throw Error.badRequest("日程のID、所属、日時が正しくありません。")
             }
             if let existing = try await periodRepository.get(id: period.id),
-               existing.editionId != edition.id {
+                existing.editionId != edition.id
+            {
                 throw Error.badRequest("別のEditionに所属する日程は移動できません。")
             }
         }

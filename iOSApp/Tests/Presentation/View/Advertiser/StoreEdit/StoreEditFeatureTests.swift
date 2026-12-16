@@ -52,10 +52,13 @@ struct StoreEditFeatureTests {
             $0.description = response.description ?? ""
             $0.coordinate = response.coordinate
         }
-        #expect(await fetcher.calls() == [.create(
-            festivalId: "festival", name: "Market", address: "Address", coordinate: nil,
-            businessHours: "10:00-18:00", description: "Description"
-        )])
+        #expect(
+            await fetcher.calls() == [
+                .create(
+                    festivalId: "festival", name: "Market", address: "Address", coordinate: nil,
+                    businessHours: "10:00-18:00", description: "Description"
+                )
+            ])
         await store.finish()
     }
 
@@ -115,14 +118,16 @@ struct StoreEditFeatureTests {
         let store = makeTestStore(initial: StoreEditFeature.State(festivals: [festival]))
 
         await store.send(.coordinateTapped) {
-            $0.destination = .coordinate(MapCoordinatePickerFeature.State(
-                coordinate: nil, regionOrigin: festival.base, title: "店舗位置"
-            ))
+            $0.destination = .coordinate(
+                MapCoordinatePickerFeature.State(
+                    coordinate: nil, regionOrigin: festival.base, title: "店舗位置"
+                ))
         }
         await store.send(.destination(.presented(.coordinate(.mapTapped(coordinate))))) {
-            $0.destination = .coordinate(MapCoordinatePickerFeature.State(
-                coordinate: coordinate, regionOrigin: festival.base, title: "店舗位置"
-            ))
+            $0.destination = .coordinate(
+                MapCoordinatePickerFeature.State(
+                    coordinate: coordinate, regionOrigin: festival.base, title: "店舗位置"
+                ))
         }
         await store.send(.destination(.presented(.coordinate(.doneTapped)))) {
             $0.coordinate = coordinate
@@ -174,7 +179,7 @@ struct StoreEditFeatureTests {
     ) -> AdvertiserStore {
         AdvertiserStore(
             id: "store", festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: name, address: address, businessHours: "10:00-18:00", description: description
         )
     }

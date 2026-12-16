@@ -12,10 +12,10 @@ import MapKit
 import Shared
 
 struct HazardSectionView: View {
-    
+
     @SwiftUI.Bindable var store: StoreOf<HazardSectionFeature>
     @Dependency(\.values.isLiquidGlassEnabled) var isLiquidGlassEnabled
-    
+
     var body: some View {
         Group {
             info
@@ -30,26 +30,25 @@ struct HazardSectionView: View {
             ToolbarDoneButton {
                 store.send(.doneTapped)
             }
-            if isLiquidGlassEnabled, #available(iOS 26.0, *)  {
+            if isLiquidGlassEnabled, #available(iOS 26.0, *) {
                 bottomBarAfterLiquidGlass
             } else {
                 bottomBarBeforeLiquidGlass
             }
         }
         .alert($store.scope(state: \.alert, action: \.alert))
-        .confirmationDialog(item: $store.selectedPin, title: {_ in Text("地点を編集")}) { item in
+        .confirmationDialog(item: $store.selectedPin, title: { _ in Text("地点を編集") }) { item in
             Button("この地点の前に新しい地点を挿入") { store.send(.insertBeforeTapped(item)) }
             Button("この地点の後に新しい地点を挿入") { store.send(.insertAfterTapped(item)) }
             Button("削除", role: .destructive) { store.send(.removeTapped(item)) }
             Button("キャンセル") { store.send(.menuClosed) }
         }
     }
-    
-    
+
     @ViewBuilder
     var info: some View {
         VStack(spacing: 16) {
-            VStack(alignment: .leading){
+            VStack(alignment: .leading) {
                 Text("タイトル")
                     .font(.headline)
                     .foregroundStyle(.gray)
@@ -61,7 +60,7 @@ struct HazardSectionView: View {
                 .background(.background)
                 .clipShape(.capsule)
             }
-            
+
             HazardSectionEditMap(
                 coordinates: store.item.coordinates,
                 region: $store.mapRegion,
@@ -72,11 +71,11 @@ struct HazardSectionView: View {
         }
         .padding()
     }
-    
+
     @ToolbarContentBuilder
     var bottomBarBeforeLiquidGlass: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
-            HStack(spacing:8){
+            HStack(spacing: 8) {
                 undoButton
                 redoButton
                 Spacer()
@@ -85,7 +84,7 @@ struct HazardSectionView: View {
             .padding(.horizontal, 8)
         }
     }
-    
+
     @available(iOS 26.0, *)
     @ToolbarContentBuilder
     var bottomBarAfterLiquidGlass: some ToolbarContent {
@@ -93,12 +92,12 @@ struct HazardSectionView: View {
             undoButton
             redoButton
         }
-        ToolbarSpacer(.flexible ,placement: .bottomBar)
+        ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             deleteButton
         }
     }
-    
+
     @ViewBuilder
     var undoButton: some View {
         Button("戻る", systemImage: "arrow.uturn.backward") {
@@ -106,7 +105,7 @@ struct HazardSectionView: View {
         }
         .disabled(!store.manager.canUndo)
     }
-    
+
     @ViewBuilder
     var redoButton: some View {
         Button("やり直す", systemImage: "arrow.uturn.forward") {
@@ -114,7 +113,7 @@ struct HazardSectionView: View {
         }
         .disabled(!store.manager.canRedo)
     }
-    
+
     @ViewBuilder
     var clearButton: some View {
         Button("クリア", systemImage: "arrow.counterclockwise", role: .destructive) {
@@ -122,7 +121,7 @@ struct HazardSectionView: View {
         }
         .tint(.red)
     }
-    
+
     @ViewBuilder
     var deleteButton: some View {
         Button("削除", systemImage: "trash", role: .destructive) {
@@ -131,7 +130,6 @@ struct HazardSectionView: View {
         .tint(.red)
     }
 }
-
 
 fileprivate struct HazardSectionEditMap: MapViewRepresentable {
     var coordinates: [Coordinate]
@@ -146,14 +144,15 @@ fileprivate struct HazardSectionEditMap: MapViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
-        
-        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+
+        let longPress = UILongPressGestureRecognizer(
+            target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         mapView.addGestureRecognizer(longPress)
-        
+
         if let region = region {
             mapView.setRegion(region, animated: false)
         }
-        
+
         return mapView
     }
 
@@ -168,13 +167,13 @@ fileprivate struct HazardSectionEditMap: MapViewRepresentable {
 
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began,
-                  let mapView = gesture.view as? MKMapView else { return }
+                let mapView = gesture.view as? MKMapView
+            else { return }
             let location = gesture.location(in: mapView)
             let coordinate = mapView.convert(location, toCoordinateFrom: mapView)
             parent.onMapLongPress(Coordinate.fromCL(coordinate))
         }
-        
-        
+
         override func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             super.mapView(mapView, didSelect: view)
             guard let coordinate = view.annotation?.coordinate else { return }
@@ -182,4 +181,3 @@ fileprivate struct HazardSectionEditMap: MapViewRepresentable {
         }
     }
 }
-

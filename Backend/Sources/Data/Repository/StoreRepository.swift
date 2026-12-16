@@ -23,8 +23,7 @@ protocol StoreRepositoryProtocol: Sendable {
 }
 
 struct StoreRepository: StoreRepositoryProtocol {
-    private let store: any DynamoDBTransactionalDataStore
-    private let encoder = DynamoDBEncoder()
+    private let store: any DataStore
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
@@ -33,7 +32,8 @@ struct StoreRepository: StoreRepositoryProtocol {
 
     func get(id: Store.ID, festivalId: Festival.ID, consistentRead: Bool = true) async throws -> Store? {
         let key = StoreRecord.keys(id: id, festivalId: festivalId)
-        return try await store.get(pk: key.pk, sk: key.sk, consistentRead: consistentRead, as: StoreRecord.self)?.content
+        return try await store.get(pk: key.pk, sk: key.sk, consistentRead: consistentRead, as: StoreRecord.self)?
+            .content
     }
 
     func find(id: Store.ID) async throws -> Store? {
@@ -53,9 +53,12 @@ struct StoreRepository: StoreRepositoryProtocol {
 
     func getOwned(id: Store.ID, ownerId: String) async throws -> Store? {
         let refKey = OwnerRecord.keys(ownerId: ownerId, storeId: id)
-        guard let reference = try await store.get(pk: refKey.pk, sk: refKey.sk, consistentRead: true, as: OwnerRecord.self)?.content,
-              let item = try await get(id: id, festivalId: reference.festivalId, consistentRead: true),
-              item.ownerId == ownerId else { return nil }
+        guard
+            let reference = try await store.get(
+                pk: refKey.pk, sk: refKey.sk, consistentRead: true, as: OwnerRecord.self)?.content,
+            let item = try await get(id: id, festivalId: reference.festivalId, consistentRead: true),
+            item.ownerId == ownerId
+        else { return nil }
         return item
     }
 
@@ -71,8 +74,11 @@ struct StoreRepository: StoreRepositoryProtocol {
         )
         var stores: [Store] = []
         for reference in references {
-            guard let item = try await get(id: reference.content.storeId, festivalId: reference.content.festivalId, consistentRead: true),
-                  item.ownerId == ownerId else { continue }
+            guard
+                let item = try await get(
+                    id: reference.content.storeId, festivalId: reference.content.festivalId, consistentRead: true),
+                item.ownerId == ownerId
+            else { continue }
             stores.append(item)
         }
         return stores.sorted { $0.createdAt < $1.createdAt }
@@ -93,11 +99,9 @@ struct StoreRepository: StoreRepositoryProtocol {
     func create(_ item: Store) async throws {
         let ownerReference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let creditAccount = CreditAccount(storeId: item.id, balance: 0)
-        try await store.transactWrite([
-            .put(item: try encoder.encode(StoreRecord(item)), conditionExpression: "attribute_not_exists(#pk)", expressionAttributeNames: ["#pk": "pk"], expressionAttributeValues: [:]),
-            .put(item: try encoder.encode(OwnerRecord(ownerId: item.ownerId, content: ownerReference)), conditionExpression: "attribute_not_exists(#pk)", expressionAttributeNames: ["#pk": "pk"], expressionAttributeValues: [:]),
-            .put(item: try encoder.encode(CreditRecord(creditAccount)), conditionExpression: "attribute_not_exists(#pk)", expressionAttributeNames: ["#pk": "pk"], expressionAttributeValues: [:])
-        ])
+        try await store.put(StoreRecord(item))
+        try await store.put(OwnerRecord(ownerId: item.ownerId, content: ownerReference))
+        try await store.put(CreditRecord(creditAccount))
     }
 
     func update(_ item: Store) async throws -> Store {

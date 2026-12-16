@@ -21,7 +21,8 @@ struct AppStoreNotificationHistoryClient: AppStoreNotificationHistoryClientProto
     @Dependency(\.advertisingEnvironment) private var advertisingEnvironment
 
     func failedNotifications(startDate: Date, endDate: Date) async throws -> [String] {
-        let client = try makeAppStoreServerAPIClient(environment: advertisingEnvironment.appStoreEnvironment, config: advertisingEnvironment)
+        let client = try makeAppStoreServerAPIClient(
+            environment: advertisingEnvironment.appStoreEnvironment, config: advertisingEnvironment)
         let request = NotificationHistoryRequest(startDate: startDate, endDate: endDate, onlyFailures: true)
         var paginationToken: String?
         var payloads: [String] = []
@@ -58,10 +59,11 @@ struct AppStoreNotificationHistoryRecovery: Sendable {
 
     func run(startDate startText: String, endDate endText: String) async throws -> Int {
         guard let startDate = Self.parse(startText),
-              let endDate = Self.parse(endText),
-              startDate < endDate,
-              startDate >= Date().addingTimeInterval(-180 * 24 * 60 * 60),
-              endDate <= Date() else {
+            let endDate = Self.parse(endText),
+            startDate < endDate,
+            startDate >= Date().addingTimeInterval(-180 * 24 * 60 * 60),
+            endDate <= Date()
+        else {
             throw Error.badRequest("開始・終了日時はUTC ISO 8601形式で指定し、過去180日以内の期間にしてください。")
         }
 

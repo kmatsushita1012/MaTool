@@ -60,10 +60,11 @@ struct DistrictIntroductionRootFeature {
                 }
             case .festivalImagePreloaded:
                 state.isLoading = false
-                state.destination = .festival(FestivalInfoFeature.State(
-                    state.festival,
-                    appState: state.$appState
-                ))
+                state.destination = .festival(
+                    FestivalInfoFeature.State(
+                        state.festival,
+                        appState: state.$appState
+                    ))
                 return .none
             case .district, .destination:
                 return .none

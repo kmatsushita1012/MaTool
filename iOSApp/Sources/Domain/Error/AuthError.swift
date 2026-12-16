@@ -49,10 +49,12 @@ extension AppError {
                 NSURLErrorCannotFindHost,
                 NSURLErrorCannotConnectToHost,
                 NSURLErrorDNSLookupFailed:
-                return .auth(.network(composeMessage(
-                    main: "通信環境が不安定なため処理に失敗しました。",
-                    recovery: "通信状況をご確認のうえ、時間をおいて再試行してください。"
-                )))
+                return .auth(
+                    .network(
+                        composeMessage(
+                            main: "通信環境が不安定なため処理に失敗しました。",
+                            recovery: "通信状況をご確認のうえ、時間をおいて再試行してください。"
+                        )))
             default:
                 break
             }
@@ -67,10 +69,12 @@ extension AppError {
     ) -> AppError {
         switch error {
         case .configuration(let description, let recovery, _):
-            return .auth(.configuration(localizedAmplifyMessage(
-                description: description,
-                recovery: recovery
-            )))
+            return .auth(
+                .configuration(
+                    localizedAmplifyMessage(
+                        description: description,
+                        recovery: recovery
+                    )))
         case .service(let description, let recovery, let underlyingError):
             if let localizedError = localizedCognitoServiceError(underlyingError) {
                 return localizedError
@@ -90,26 +94,33 @@ extension AppError {
         case .unknown(let description, _):
             return .auth(.unknown(localizedAmplifyDescription(description)))
         case .validation(_, let description, let recovery, _):
-            return .auth(.badRequest(localizedAmplifyMessage(
-                description: description,
-                recovery: recovery
-            )))
+            return .auth(
+                .badRequest(
+                    localizedAmplifyMessage(
+                        description: description,
+                        recovery: recovery
+                    )))
         case .notAuthorized(let description, let recovery, _):
-            let message = operation == "signIn"
+            let message =
+                operation == "signIn"
                 ? "ユーザー名またはパスワードが正しくありません。"
                 : localizedAmplifyMessage(description: description, recovery: recovery)
             return .auth(.unauthorized(message))
         case .invalidState(let description, let recovery, _):
-            return .auth(.unknown(localizedAmplifyMessage(
-                description: description,
-                recovery: recovery
-            )))
+            return .auth(
+                .unknown(
+                    localizedAmplifyMessage(
+                        description: description,
+                        recovery: recovery
+                    )))
         case .signedOut(let description, let recovery, _),
-             .sessionExpired(let description, let recovery, _):
-            return .auth(.unauthorized(localizedAmplifyMessage(
-                description: description,
-                recovery: recovery
-            )))
+            .sessionExpired(let description, let recovery, _):
+            return .auth(
+                .unauthorized(
+                    localizedAmplifyMessage(
+                        description: description,
+                        recovery: recovery
+                    )))
         }
     }
 

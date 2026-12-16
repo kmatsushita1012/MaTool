@@ -8,9 +8,9 @@
 import Dependencies
 
 struct OtherRouter: Router {
-    
+
     @Dependency(RouteControllerKey.self) var routeController
-    
+
     func body(_ app: Application) {
         // MARK: - Health
         app.get(path: "/health") { _, _ in

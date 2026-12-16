@@ -94,11 +94,12 @@ struct StoreDashboardFeatureTests {
     func imageAndStoreSaveOutcomes() async {
         let original = makeStore()
         var state = makeState(store: original)
-        state.destination = .storeAdImage(ImageEditFeature.State(
-            targetType: .store, targetID: original.id,
-            image: ImagePath(light: original.bannerImagePath, dark: original.interstitialImagePath),
-            selectedMode: .banner
-        ))
+        state.destination = .storeAdImage(
+            ImageEditFeature.State(
+                targetType: .store, targetID: original.id,
+                image: ImagePath(light: original.bannerImagePath, dark: original.interstitialImagePath),
+                selectedMode: .banner
+            ))
         let store = makeTestStore(initial: state)
         store.exhaustivity = .off
         let updated = makeStore(name: "Updated")
@@ -213,9 +214,16 @@ struct StoreDashboardFeatureTests {
         var purchasedCredit = initialCredit
         purchasedCredit.balance = purchasedBalance
         purchasedCredit.alert = AlertFeature.success("500ptを追加しました。")
-        await store.send(.destination(.presented(.credit(.purchaseReceived(.success(
-            StoreCreditPurchaseCompletion(result: .completed(purchaseResult), balance: purchasedBalance)
-        )))))) {
+        await store.send(
+            .destination(
+                .presented(
+                    .credit(
+                        .purchaseReceived(
+                            .success(
+                                StoreCreditPurchaseCompletion(
+                                    result: .completed(purchaseResult), balance: purchasedBalance)
+                            )))))
+        ) {
             $0.balance = purchasedBalance
             $0.hasPurchasedCredits = true
             $0.destination = .credit(purchasedCredit)
@@ -229,14 +237,23 @@ struct StoreDashboardFeatureTests {
         restoredCredit.balance = restoredBalance
         restoredCredit.hasLoadedHistory = true
         restoredCredit.alert = AlertFeature.success("購入情報を同期しました。")
-        let restoreStore = makeTestStore(initial: {
-            var state = makeState(store: original)
-            state.destination = .credit(initialCredit)
-            return state
-        }())
-        await restoreStore.send(.destination(.presented(.credit(.restoreReceived(.success(.restored(
-            StoreCreditRestoreCompletion(balance: restoredBalance, history: [], refreshErrorMessage: nil)
-        ))))))) {
+        let restoreStore = makeTestStore(
+            initial: {
+                var state = makeState(store: original)
+                state.destination = .credit(initialCredit)
+                return state
+            }())
+        await restoreStore.send(
+            .destination(
+                .presented(
+                    .credit(
+                        .restoreReceived(
+                            .success(
+                                .restored(
+                                    StoreCreditRestoreCompletion(
+                                        balance: restoredBalance, history: [], refreshErrorMessage: nil)
+                                ))))))
+        ) {
             $0.balance = restoredBalance
             $0.hasPurchasedCredits = true
             $0.destination = .credit(restoredCredit)
@@ -289,9 +306,12 @@ struct StoreDashboardFeatureTests {
         let store = makeTestStore(initial: state)
         let result = PurchaseResult(transactionId: "tx", creditedAmount: 500, balance: 500)
         let purchaseAction: StoreDashboardFeature.Action = .destination(
-            .presented(.credit(.purchaseReceived(.success(
-                StoreCreditPurchaseCompletion(result: .completed(result))
-            ))))
+            .presented(
+                .credit(
+                    .purchaseReceived(
+                        .success(
+                            StoreCreditPurchaseCompletion(result: .completed(result))
+                        ))))
         )
         var purchasedCredit = initialCredit
         purchasedCredit.alert = AlertFeature.success("500ptを追加しました。")
@@ -301,14 +321,21 @@ struct StoreDashboardFeatureTests {
             $0.destination = .credit(purchasedCredit)
         }
         let restoredBalance = CreditAccount(storeId: original.id, balance: 750)
-        let history = [PurchaseHistoryItem(
-            transactionId: "restored", productId: "credit-500", creditedAmount: 500,
-            purchasedAt: Date(timeIntervalSince1970: 1)
-        )]
+        let history = [
+            PurchaseHistoryItem(
+                transactionId: "restored", productId: "credit-500", creditedAmount: 500,
+                purchasedAt: Date(timeIntervalSince1970: 1)
+            )
+        ]
         let restoredAction: StoreDashboardFeature.Action = .destination(
-            .presented(.credit(.restoreReceived(.success(.restored(
-                StoreCreditRestoreCompletion(balance: restoredBalance, history: history, refreshErrorMessage: nil)
-            )))))
+            .presented(
+                .credit(
+                    .restoreReceived(
+                        .success(
+                            .restored(
+                                StoreCreditRestoreCompletion(
+                                    balance: restoredBalance, history: history, refreshErrorMessage: nil)
+                            )))))
         )
         var restoredCredit = purchasedCredit
         restoredCredit.balance = restoredBalance
@@ -322,9 +349,16 @@ struct StoreDashboardFeatureTests {
         }
         var emptyHistoryCredit = restoredCredit
         emptyHistoryCredit.purchaseHistory = []
-        await store.send(.destination(.presented(.credit(.restoreReceived(.success(.restored(
-            StoreCreditRestoreCompletion(balance: nil, history: [], refreshErrorMessage: nil)
-        ))))))) {
+        await store.send(
+            .destination(
+                .presented(
+                    .credit(
+                        .restoreReceived(
+                            .success(
+                                .restored(
+                                    StoreCreditRestoreCompletion(balance: nil, history: [], refreshErrorMessage: nil)
+                                ))))))
+        ) {
             $0.destination = .credit(emptyHistoryCredit)
         }
         #expect(store.state.hasPurchasedCredits == true)
@@ -373,7 +407,7 @@ struct StoreDashboardFeatureTests {
     private func makeStore(id: String = "store", name: String = "Shop") -> AdvertiserStore {
         AdvertiserStore(
             id: id, festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: name, businessHours: "10:00-18:00"
         )
     }

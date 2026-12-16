@@ -2,7 +2,9 @@ import Foundation
 
 public extension Route {
     func copyWith(districtId: District.ID, periodId: Period.ID) -> Self {
-        .init(id: UUID().uuidString, districtId: districtId, periodId: periodId, visibility: self.visibility, description: self.description)
+        .init(
+            id: UUID().uuidString, districtId: districtId, periodId: periodId, visibility: self.visibility,
+            description: self.description)
     }
 }
 

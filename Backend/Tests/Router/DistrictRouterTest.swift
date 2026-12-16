@@ -8,12 +8,13 @@ struct DistrictRouterTest {
     @Test
     func routesDistrictCoreV2ToUpdateDistrictController_正常() async {
         var lastCalledDistrictId: String?
-        let app = make(districtController: .init(
-            updateDistrictHandler: { request, _ in
-                lastCalledDistrictId = request.parameters["districtId"]
-                return try .success()
-            }
-        ))
+        let app = make(
+            districtController: .init(
+                updateDistrictHandler: { request, _ in
+                    lastCalledDistrictId = request.parameters["districtId"]
+                    return try .success()
+                }
+            ))
         let request = Application.Request.make(method: .put, path: "/v2/districts/district-9/core")
         let response = await app.handle(request)
 
@@ -34,12 +35,13 @@ struct DistrictRouterTest {
     @Test
     func routesDistrictReissueToDistrictController_正常() async {
         var lastCalledDistrictId: String?
-        let app = make(districtController: .init(
-            postReissueHandler: { request, _ in
-                lastCalledDistrictId = request.parameters["districtId"]
-                return try .success()
-            }
-        ))
+        let app = make(
+            districtController: .init(
+                postReissueHandler: { request, _ in
+                    lastCalledDistrictId = request.parameters["districtId"]
+                    return try .success()
+                }
+            ))
         let request = Application.Request.make(method: .post, path: "/districts/district-9/reissue")
         let response = await app.handle(request)
 
@@ -222,7 +224,7 @@ struct DistrictPackScopeHTTPTest {
         var persistedDistrict = originalDistrict
         var persistedPerformances = [
             originalPerformance.id: originalPerformance,
-            foreignPerformance.id: foreignPerformance,
+            foreignPerformance.id: foreignPerformance
         ]
 
         let districtRepository = DistrictRepositoryMock(
@@ -402,6 +404,5 @@ struct DistrictRoutePackOwnershipTest {
         #expect(passageRepository.postCallCount == 0)
         #expect(passageRepository.putCallCount == 0)
     }
-
 
 }

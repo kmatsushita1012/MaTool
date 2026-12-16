@@ -15,7 +15,9 @@ struct DistrictDashboardFeatureTests {
         initial.alert = .error("エクスポートに失敗しました")
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.binding(.set(\.url, nil)))
@@ -105,7 +107,9 @@ struct DistrictDashboardFeatureTests {
         initial.alert = AlertFeature.error("読み込みに失敗しました")
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.alert(.presented(.okTapped))) {
             $0.alert = nil
@@ -121,7 +125,9 @@ struct DistrictDashboardFeatureTests {
     func credentialChangeScreensAreDistinct() async {
         let passwordStore = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await passwordStore.send(.changePasswordTapped) {
             $0.destination = .changePassword(ChangePasswordFeature.State())
         }
@@ -129,7 +135,9 @@ struct DistrictDashboardFeatureTests {
 
         let emailStore = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await emailStore.send(.updateEmailTapped) {
             $0.destination = .updateEmail(UpdateEmailFeature.State())
         }
@@ -143,7 +151,9 @@ struct DistrictDashboardFeatureTests {
         state.isRouteLoading = true
         let store = TestStore(initialState: state) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.routeEditReceived(.success(nil))) {
             $0.isRouteLoading = false
         }
@@ -159,7 +169,9 @@ struct DistrictDashboardFeatureTests {
         routeState.isRouteLoading = true
         let routeStore = TestStore(initialState: routeState) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await routeStore.send(.routeEditReceived(.failure(error))) {
             $0.isRouteLoading = false
             $0.alert = AlertFeature.error(error.message)
@@ -170,7 +182,9 @@ struct DistrictDashboardFeatureTests {
         settingsState.isSettingsLoading = true
         let settingsStore = TestStore(initialState: settingsState) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await settingsStore.send(.settingsPrepared(.failure(error))) {
             $0.isSettingsLoading = false
             $0.alert = AlertFeature.error("設定画面の準備に失敗しました。\n\(error.message)")
@@ -185,7 +199,9 @@ struct DistrictDashboardFeatureTests {
         state.activeExportKind = .submission
         let store = TestStore(initialState: state) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let url = URL(string: "file:///tmp/district.pdf")!
 
         await store.send(.exportReceived(.success(url))) {
@@ -204,7 +220,9 @@ struct DistrictDashboardFeatureTests {
         state.activeExportKind = .table
         let store = TestStore(initialState: state) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.exportReceived(.failure(error))) {
             $0.activeExportKind = nil
@@ -221,7 +239,9 @@ struct DistrictDashboardFeatureTests {
         failureState.isAWSLoading = true
         let failureStore = TestStore(initialState: failureState) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await failureStore.send(.signOutReceived(.failure(error))) {
             $0.isAWSLoading = false
             $0.alert = AlertFeature.error("ログアウトに失敗しました。 \(error.message)")
@@ -232,7 +252,9 @@ struct DistrictDashboardFeatureTests {
         successState.isAWSLoading = true
         let successStore = TestStore(initialState: successState) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await successStore.send(.signOutReceived(.success(.onboarding))) {
             $0.isAWSLoading = false
         }
@@ -244,7 +266,9 @@ struct DistrictDashboardFeatureTests {
     func editTappedOpensLoadedDistrict() async {
         let store = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onEdit)
@@ -257,11 +281,15 @@ struct DistrictDashboardFeatureTests {
     func emptyRouteSlotOpensCreationMode() async {
         let store = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
-        await store.send(.onRouteEdit(RouteSlot(
-            period: AppStateFixture.period(), route: nil
-        )))
+        await store.send(
+            .onRouteEdit(
+                RouteSlot(
+                    period: AppStateFixture.period(), route: nil
+                )))
         #expect(store.state.destination?.route?.mode == .create)
         #expect(store.state.destination?.route?.route.periodId == "period")
         await store.finish()
@@ -276,7 +304,9 @@ struct DistrictDashboardFeatureTests {
         initial.isRouteLoading = true
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routeEditReceived(.success(pack)))
@@ -304,9 +334,10 @@ struct DistrictDashboardFeatureTests {
 
         await store.send(.onLocation)
         #expect(store.state.isLocationLoading)
-        await store.receive(.locationPrepared(
-            isTracking: false, interval: nil, permissionState: permission
-        ))
+        await store.receive(
+            .locationPrepared(
+                isTracking: false, interval: nil, permissionState: permission
+            ))
         #expect(!store.state.isLocationLoading)
         #expect(store.state.destination?.location?.selectedInterval == .sample)
         #expect(store.state.destination?.location?.isAlwaysLocationAuthorized == true)
@@ -321,15 +352,19 @@ struct DistrictDashboardFeatureTests {
         initial.isLocationLoading = true
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
-        await store.send(.locationPrepared(
-            isTracking: true,
-            interval: .init(label: "5分", value: 300),
-            permissionState: .init(authorizationStatus: .authorizedAlways,
-                                   hasRequestedAlwaysLocationPermission: true)
-        ))
+        await store.send(
+            .locationPrepared(
+                isTracking: true,
+                interval: 300,
+                permissionState: .init(
+                    authorizationStatus: .authorizedAlways,
+                    hasRequestedAlwaysLocationPermission: true)
+            ))
         #expect(!store.state.isLocationLoading)
         #expect(store.state.destination?.location?.id == "district")
         #expect(store.state.destination?.location?.selectedInterval.value == 300)
@@ -344,13 +379,18 @@ struct DistrictDashboardFeatureTests {
         initial.isSettingsLoading = true
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
-        await store.send(.settingsPrepared(.success(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: SceneSelection(festivalId: "festival", districtId: "district")
-        ))))
+        await store.send(
+            .settingsPrepared(
+                .success(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: SceneSelection(festivalId: "festival", districtId: "district")
+                    ))))
         #expect(!store.state.isSettingsLoading)
         #expect(store.state.destination?.settings?.userRole == .district("district"))
         await store.finish()
@@ -363,7 +403,9 @@ struct DistrictDashboardFeatureTests {
         initial.destination = .changePassword(.init())
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.destination(.presented(.changePassword(.received(.success))))) {
             $0.destination = nil
@@ -427,7 +469,9 @@ struct DistrictDashboardFeatureTests {
         )
         let store = TestStore(initialState: state) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onEdit)
@@ -453,9 +497,12 @@ struct DistrictDashboardFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.settingsTapped)
-        await store.receive(.settingsPrepared(.success(SettingsPreparation(
-            festivals: [festival], selection: selection
-        ))))
+        await store.receive(
+            .settingsPrepared(
+                .success(
+                    SettingsPreparation(
+                        festivals: [festival], selection: selection
+                    ))))
         #expect(await fetchSpy.calls == 1)
         #expect(selectionSpy.callCount == 1)
         #expect(store.state.destination?.settings?.userRole == .district("district"))
@@ -481,7 +528,6 @@ struct DistrictDashboardFeatureTests {
         await store.finish()
     }
 
-
     @Test("既に削除された期間の経路パックは編集画面を開かず取得失敗を表示する")
     @MainActor
     func missingPeriodInRoutePackPreventsEditor() async {
@@ -491,7 +537,9 @@ struct DistrictDashboardFeatureTests {
         initial.isRouteLoading = true
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routeEditReceived(.success(pack)))
@@ -509,7 +557,9 @@ struct DistrictDashboardFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onRouteEdit(RouteSlot(period: AppStateFixture.period(), route: nil)))
@@ -523,17 +573,20 @@ struct DistrictDashboardFeatureTests {
     func locationPreparationWithoutIntervalUsesDefault() async {
         let store = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
-        await store.send(.locationPrepared(
-            isTracking: false,
-            interval: nil,
-            permissionState: .init(
-                authorizationStatus: .notDetermined,
-                hasRequestedAlwaysLocationPermission: false
-            )
-        ))
+        await store.send(
+            .locationPrepared(
+                isTracking: false,
+                interval: nil,
+                permissionState: .init(
+                    authorizationStatus: .notDetermined,
+                    hasRequestedAlwaysLocationPermission: false
+                )
+            ))
         #expect(store.state.destination?.location?.id == "district")
         #expect(store.state.destination?.location?.selectedInterval == .sample)
         #expect(store.state.destination?.location?.isTracking == false)
@@ -545,7 +598,9 @@ struct DistrictDashboardFeatureTests {
     func districtEditCompletionResetsImageEditor() async {
         let store = TestStore(initialState: makeState()) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onEdit)
@@ -566,7 +621,9 @@ struct DistrictDashboardFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             DistrictDashboardFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         let route = AppStateFixture.route()
 

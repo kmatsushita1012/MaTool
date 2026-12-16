@@ -29,9 +29,10 @@ struct AutoCreateEditionUseCase: AutoCreateEditionUseCaseProtocol {
             let sourceComponents = calendar.dateComponents([.month, .weekOfMonth, .weekday], from: sourceDate)
             let targetComponents = calendar.dateComponents([.year, .month, .weekOfMonth, .weekday], from: targetDate)
             guard targetComponents.year == targetYear,
-                  targetComponents.month == sourceComponents.month,
-                  targetComponents.weekOfMonth == sourceComponents.weekOfMonth,
-                  targetComponents.weekday == sourceComponents.weekday else {
+                targetComponents.month == sourceComponents.month,
+                targetComponents.weekOfMonth == sourceComponents.weekOfMonth,
+                targetComponents.weekday == sourceComponents.weekday
+            else {
                 throw AppError.validation(.badRequest("コピー元の日程を指定年度に同じ月・第N曜日で移せません。"))
             }
 

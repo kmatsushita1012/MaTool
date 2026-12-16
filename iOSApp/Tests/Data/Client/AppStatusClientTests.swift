@@ -14,9 +14,8 @@ struct AppStatusClientTests {
         } else {
             maintenance = ""
         }
-        return "{" + maintenance +
-            #""update":{"ios":{"requiredVersion":""# + requiredVersion +
-            #"","storeUrl":"https://apps.apple.com/app/id123"}}}"#
+        return "{" + maintenance + #""update":{"ios":{"requiredVersion":""# + requiredVersion
+            + #"","storeUrl":"https://apps.apple.com/app/id123"}}}"#
     }
 
     @Test("必須バージョンに達している場合はアップデート不要")
@@ -37,8 +36,9 @@ struct AppStatusClientTests {
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
         )
 
-        #expect(await client.checkStatus(currentVersion: "2.9.9") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "2.9.9")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
     @Test("メンテナンス期間中はバージョン判定より先に停止を通知する")
@@ -71,8 +71,9 @@ struct AppStatusClientTests {
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
         )
 
-        #expect(await client.checkStatus(currentVersion: "2.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "2.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
     @Test("サーバーの500エラーでは状態を捏造せずnilを返す")
@@ -125,8 +126,9 @@ struct AppStatusClientTests {
             cachedStatus: status
         )
 
-        #expect(await client.checkStatus(currentVersion: "1.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "1.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
     @Test("引数省略のcheckStatusはアプリの現在バージョンを使用する")
@@ -135,10 +137,11 @@ struct AppStatusClientTests {
         #expect(!currentVersion.isEmpty)
         let status = AppStatus(
             maintenance: nil,
-            update: Update(ios: UpdateInfo(
-                requiredVersion: currentVersion,
-                storeUrl: URL(string: "https://apps.apple.com/app/id123")!
-            ), android: nil)
+            update: Update(
+                ios: UpdateInfo(
+                    requiredVersion: currentVersion,
+                    storeUrl: URL(string: "https://apps.apple.com/app/id123")!
+                ), android: nil)
         )
         let client = AppStatusClient(
             urlString: "invalid",
@@ -155,15 +158,17 @@ struct AppStatusClientTests {
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
         )
 
-        #expect(await client.checkStatus(currentVersion: "2.9.99") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "2.9.99")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
         #expect(await client.checkStatus(currentVersion: "2.10.0") == nil)
         #expect(await client.checkStatus(currentVersion: "2.11.0") == nil)
     }
 
     @Test("正常なHTTP応答でも日付の形式が不正ならメンテナンス情報を採用しない")
     func invalidMaintenanceDateReturnsNil() async {
-        let json = #"{"maintenance":{"message":"停止","until":"not-a-date"},"update":{"ios":{"requiredVersion":"9.0.0","storeUrl":"https://apps.apple.com/app/id123"}}}"#
+        let json =
+            #"{"maintenance":{"message":"停止","until":"not-a-date"},"update":{"ios":{"requiredVersion":"9.0.0","storeUrl":"https://apps.apple.com/app/id123"}}}"#
         let url = AppStatusURLProtocolSpy.makeURL(json: json)
         let client = AppStatusClient(
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
@@ -242,8 +247,9 @@ struct AppStatusClientTests {
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
         )
 
-        #expect(await client.checkStatus(currentVersion: "2.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "2.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
     @Test("HTTP 300は成功扱いせず更新要求を返さない")
@@ -258,7 +264,6 @@ struct AppStatusClientTests {
         #expect(await client.checkStatus(currentVersion: "2.0.0") == nil)
     }
 
-
     @Test("HTTP 299は成功範囲の上限として設定を受け入れる")
     func acceptsHTTP299Boundary() async {
         let url = AppStatusURLProtocolSpy.makeURL(
@@ -268,8 +273,9 @@ struct AppStatusClientTests {
             urlString: url.absoluteString, session: AppStatusURLProtocolSpy.makeSession()
         )
 
-        #expect(await client.checkStatus(currentVersion: "2.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "2.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
     @Test("HTTP 199は成功範囲外として設定を拒否する")
@@ -290,12 +296,14 @@ struct AppStatusClientTests {
         let url = AppStatusURLProtocolSpy.makeURL(json: statusJSON(requiredVersion: "4.0.0"))
         let client = AppStatusClient(urlString: url.absoluteString, session: session)
 
-        #expect(await client.checkStatus(currentVersion: "3.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "3.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
         session.invalidateAndCancel()
         #expect(await client.checkStatus(currentVersion: "4.0.0") == nil)
-        #expect(await client.checkStatus(currentVersion: "3.0.0") ==
-                .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
+        #expect(
+            await client.checkStatus(currentVersion: "3.0.0")
+                == .updateRequired(storeURL: URL(string: "https://apps.apple.com/app/id123")!))
     }
 
 }

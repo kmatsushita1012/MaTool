@@ -46,7 +46,8 @@ struct PeriodRepositoryTest {
         let store = DataStoreMock(
             getHandler: { keys, type in
                 getKeys = keys
-                return try JSONEncoder().encode(EditionRecord(.init(id: "edition-1", festivalId: "festival-1", year: 2026)))
+                return try JSONEncoder().encode(
+                    EditionRecord(.init(id: "edition-1", festivalId: "festival-1", year: 2026)))
             },
             queryHandler: { _, keys, _, _, _, _ in
                 queryConditions = keys
@@ -170,7 +171,8 @@ private extension PeriodRepositoryTest {
 
     func isEquals(_ condition: QueryCondition, field: String, value: String) -> Bool {
         guard case let .equals(actualField, actualValue) = condition,
-              let actualValue = actualValue as? String else { return false }
+            let actualValue = actualValue as? String
+        else { return false }
         return actualField == field && actualValue == value
     }
 

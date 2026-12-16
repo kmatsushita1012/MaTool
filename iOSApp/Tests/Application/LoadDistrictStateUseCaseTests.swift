@@ -17,7 +17,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let returned = try await useCase(districtId: "district", appState: state)
 
@@ -39,7 +41,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let result = try await useCase(districtId: "unknown", periodId: nil, appState: state)
 
@@ -59,7 +63,9 @@ struct LoadDistrictStateUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[SceneDataFetcherKey.self] = spy
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let protocolUseCase: any LoadDistrictStateUseCaseProtocol = useCase
         _ = try await protocolUseCase(districtId: "district", appState: state)
@@ -92,7 +98,9 @@ struct LoadDistrictStateUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0.locationUsecase = location
             $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: true)
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let result = try await useCase(districtId: "district", appState: state)
 
@@ -127,7 +135,9 @@ struct LoadDistrictStateUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0.locationUsecase = location
             $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: false)
-        } operation: { LoadDistrictStateUseCase() }
+        } operation: {
+            LoadDistrictStateUseCase()
+        }
 
         let result = try await useCase(districtId: "district", appState: Shared(value: AppStateFixture.state()))
 

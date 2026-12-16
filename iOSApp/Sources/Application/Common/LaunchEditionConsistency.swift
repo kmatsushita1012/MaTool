@@ -1,13 +1,5 @@
 import Shared
 
-enum LaunchPacksResolution: Sendable {
-    case available(festival: LaunchFestivalPack, district: LaunchDistrictPack)
-    case festivalOnly(LaunchFestivalPack)
-    case festivalFailed(AppError)
-    case districtFailed(festival: LaunchFestivalPack, error: AppError)
-    case editionMismatch(AppError)
-}
-
 func fetchEditionConsistentLaunchPacks(
     districtID: District.ID,
     periodID: Period.ID? = nil,
@@ -85,16 +77,11 @@ func resolveLaunchPacks(
     return .available(festival: retriedFestivalPack, district: retriedDistrictPack)
 }
 
-private struct LaunchPairResults: Sendable {
-    let festival: Result<LaunchFestivalPack, AppError>
-    let district: Result<LaunchDistrictPack, AppError>
-}
-
 private func fetchLaunchPair(
     districtID: District.ID,
     periodID: Period.ID?,
     using dataFetcher: any SceneDataFetcherProtocol
-) async -> LaunchPairResults {
+) async -> (festival: Result<LaunchFestivalPack, AppError>, district: Result<LaunchDistrictPack, AppError>) {
     async let festival = captureLaunchResponse {
         try await dataFetcher.launchFestival(districtId: districtID)
     }
@@ -102,7 +89,7 @@ private func fetchLaunchPair(
         try await dataFetcher.launchDistrict(districtId: districtID, periodId: periodID)
     }
     let results = await (festival, district)
-    return LaunchPairResults(festival: results.0, district: results.1)
+    return (festival: results.0, district: results.1)
 }
 
 private func captureLaunchResponse<Value: Sendable>(

@@ -10,7 +10,7 @@ import SwiftUI
 struct ToggleSelectedItem: View {
     let title: String
     @Binding var isExpanded: Bool
-    
+
     var body: some View {
         HStack {
             Text(title)
@@ -31,8 +31,8 @@ struct ToggleSelectedItem: View {
 
 struct ToggleOptionItem: View {
     let title: String
-    let onTap: ()->Void
-    
+    let onTap: () -> Void
+
     var body: some View {
         HStack {
             Text(title)

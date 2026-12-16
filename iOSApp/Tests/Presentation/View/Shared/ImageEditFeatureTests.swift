@@ -36,12 +36,14 @@ struct ImageEditFeatureTests {
         await store.receive(.jpegPrepared(id: id, mode: .light, data: jpeg)) {
             $0.lightDraft = .uploading(jpeg)
         }
-        await store.receive(.uploadCompleted(
-            id: id,
-            mode: .light,
-            data: jpeg,
-            path: "temporary/festivals/festival-1/light.jpg"
-        )) {
+        await store.receive(
+            .uploadCompleted(
+                id: id,
+                mode: .light,
+                data: jpeg,
+                path: "temporary/festivals/festival-1/light.jpg"
+            )
+        ) {
             $0.activeUploadID = nil
             $0.lightDraft = .replaced(
                 path: "temporary/festivals/festival-1/light.jpg",
@@ -50,10 +52,12 @@ struct ImageEditFeatureTests {
         }
 
         #expect(store.state.originalImage == original)
-        #expect(store.state.imagePath(applyingTo: original) == ImagePath(
-            light: "temporary/festivals/festival-1/light.jpg",
-            dark: nil
-        ))
+        #expect(
+            store.state.imagePath(applyingTo: original)
+                == ImagePath(
+                    light: "temporary/festivals/festival-1/light.jpg",
+                    dark: nil
+                ))
         #expect(await useCase.uploadCalls.count == 1)
 
         await store.send(.binding(.set(\.selectedMode, .dark))) {
@@ -62,10 +66,12 @@ struct ImageEditFeatureTests {
         await store.send(.removeTapped) {
             $0.darkDraft = .removed
         }
-        #expect(store.state.imagePath(applyingTo: original) == ImagePath(
-            light: "temporary/festivals/festival-1/light.jpg",
-            dark: nil
-        ))
+        #expect(
+            store.state.imagePath(applyingTo: original)
+                == ImagePath(
+                    light: "temporary/festivals/festival-1/light.jpg",
+                    dark: nil
+                ))
         await store.finish()
     }
 
@@ -180,9 +186,11 @@ struct ImageEditFeatureTests {
         let original = ImagePath(light: "https://cdn.example/original.jpg")
         let photoLibrary = PhotoLibraryClientSpy(data: nil)
         let upload = UploadImageUseCaseSpy()
-        let store = TestStore(initialState: ImageEditFeature.State(
-            targetType: .district, targetID: "district-1", image: original
-        )) {
+        let store = TestStore(
+            initialState: ImageEditFeature.State(
+                targetType: .district, targetID: "district-1", image: original
+            )
+        ) {
             ImageEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -195,9 +203,11 @@ struct ImageEditFeatureTests {
             $0.activeUploadID = id
             $0.lightDraft = .loading
         }
-        await store.receive(.photoDataFailed(
-            id: id, mode: .light, message: "画像を読み込めませんでした。"
-        )) {
+        await store.receive(
+            .photoDataFailed(
+                id: id, mode: .light, message: "画像を読み込めませんでした。"
+            )
+        ) {
             $0.activeUploadID = nil
             $0.lightDraft = .unchanged
             $0.failureMessages[.light] = "画像を読み込めませんでした。"
@@ -214,9 +224,11 @@ struct ImageEditFeatureTests {
     func pickerThrowPreservesDarkImage() async {
         let original = ImagePath(light: nil, dark: "https://cdn.example/dark.jpg")
         let photoLibrary = PhotoLibraryClientSpy(failure: "Library denied")
-        let store = TestStore(initialState: ImageEditFeature.State(
-            targetType: .district, targetID: "district-1", image: original
-        )) {
+        let store = TestStore(
+            initialState: ImageEditFeature.State(
+                targetType: .district, targetID: "district-1", image: original
+            )
+        ) {
             ImageEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -246,9 +258,11 @@ struct ImageEditFeatureTests {
         let original = ImagePath(light: nil, dark: "https://cdn.example/dark.jpg")
         let photoData = Data([10, 20, 30])
         let upload = UploadImageUseCaseSpy(preparationFailure: "Cannot convert JPEG")
-        let store = TestStore(initialState: ImageEditFeature.State(
-            targetType: .festival, targetID: "festival-1", image: original
-        )) {
+        let store = TestStore(
+            initialState: ImageEditFeature.State(
+                targetType: .festival, targetID: "festival-1", image: original
+            )
+        ) {
             ImageEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -265,9 +279,11 @@ struct ImageEditFeatureTests {
         await store.receive(.photoDataReceived(id: id, mode: .dark, data: photoData)) {
             $0.darkDraft = .preparing
         }
-        await store.receive(.jpegPreparationFailed(
-            id: id, mode: .dark, message: "Cannot convert JPEG"
-        )) {
+        await store.receive(
+            .jpegPreparationFailed(
+                id: id, mode: .dark, message: "Cannot convert JPEG"
+            )
+        ) {
             $0.activeUploadID = nil
             $0.darkDraft = .unchanged
             $0.failureMessages[.dark] = "Cannot convert JPEG"
@@ -289,9 +305,11 @@ struct ImageEditFeatureTests {
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
         let path = "temporary/festivals/festival-1/dark.jpg"
         let upload = UploadImageUseCaseSpy(preparedData: jpeg, path: path)
-        let store = TestStore(initialState: ImageEditFeature.State(
-            targetType: .festival, targetID: "festival-1", image: original
-        )) {
+        let store = TestStore(
+            initialState: ImageEditFeature.State(
+                targetType: .festival, targetID: "festival-1", image: original
+            )
+        ) {
             ImageEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -316,9 +334,11 @@ struct ImageEditFeatureTests {
             $0.activeUploadID = nil
             $0.darkDraft = .replaced(path: path, jpegData: jpeg)
         }
-        #expect(store.state.imagePath(applyingTo: original) == ImagePath(
-            light: original.light, dark: path
-        ))
+        #expect(
+            store.state.imagePath(applyingTo: original)
+                == ImagePath(
+                    light: original.light, dark: path
+                ))
         #expect(await upload.uploadCalls.count == 1)
         #expect(await upload.uploadCalls.first?.target.variant == .dark)
         await store.finish()
@@ -331,9 +351,11 @@ struct ImageEditFeatureTests {
         let photoData = Data([11, 12])
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
         let upload = UploadImageUseCaseSpy(preparedData: jpeg, uploadFailure: "Upload unavailable")
-        let store = TestStore(initialState: ImageEditFeature.State(
-            targetType: .festival, targetID: "festival-1", image: original
-        )) {
+        let store = TestStore(
+            initialState: ImageEditFeature.State(
+                targetType: .festival, targetID: "festival-1", image: original
+            )
+        ) {
             ImageEditFeature()
         } withDependencies: {
             $0.installTestSpies()

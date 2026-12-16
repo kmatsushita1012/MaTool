@@ -72,11 +72,12 @@ struct AdvertiserSignUpFeature {
                 let password = state.password
                 let code = state.confirmationCode
                 return .task(Action.received) {
-                    .signedIn(try await advertiserAuthUsecase.confirmSignUp(
-                        email: email,
-                        password: password,
-                        code: code
-                    ))
+                    .signedIn(
+                        try await advertiserAuthUsecase.confirmSignUp(
+                            email: email,
+                            password: password,
+                            code: code
+                        ))
                 }
 
             case .received(.success(.confirmationRequired)):
@@ -92,7 +93,8 @@ struct AdvertiserSignUpFeature {
             case .received(.failure(let error)):
                 state.isLoading = false
                 let message = error.message.trimmingCharacters(in: .whitespacesAndNewlines)
-                state.errorMessage = message.isEmpty
+                state.errorMessage =
+                    message.isEmpty
                     ? "アカウントを作成できませんでした。入力内容を確認してください。"
                     : message
                 return .none

@@ -10,7 +10,7 @@
 fileprivate typealias AttributeValue = DynamoDBClientTypes.AttributeValue
 
 // MARK: - DynamoDBStore
-struct DynamoDBStore: DynamoDBTransactionalDataStore {
+struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
     private static let defaultRegion = "ap-northeast-1"
     private static let sharedClient: DynamoDBClient = {
         do {
@@ -24,7 +24,7 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
     private let tableName: String
     private let encoder = DynamoDBEncoder()
     private let decoder = DynamoDBDecoder()
-    
+
     init(region: String = Self.defaultRegion, tableName: String, endpoint: String? = nil) throws {
         if let endpoint {
             var config = try DynamoDBClient.DynamoDBClientConfig(region: region)
@@ -37,14 +37,14 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         }
         self.tableName = tableName
     }
-    
+
     // MARK: put
     func put<R: RecordProtocol>(_ record: R) async throws {
         let attrs = try encoder.encode(record)
         let input = PutItemInput(item: attrs, tableName: tableName)
         let _ = try await client.putItem(input: input)
     }
-    
+
     // MARK: get
     func get<T: RecordProtocol>(keys: [String: Codable], as type: T.Type) async throws -> T? {
         try await get(keys: keys, consistentRead: false, as: type)
@@ -57,19 +57,19 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
             key: key,
             tableName: tableName
         )
-        
+
         let output = try await client.getItem(input: input)
         guard let item = output.item else { return nil }
         return try decoder.decode(item, as: T.self)
     }
-    
+
     // MARK: delete
     func delete(keys: [String: Codable]) async throws {
         let key = try keys.toExpression()
         let input = DeleteItemInput(key: key, tableName: tableName)
         let _ = try await client.deleteItem(input: input)
     }
-    
+
     // MARK: scan
     func scan<T: RecordProtocol>(_ type: T.Type, ignoreDecodeError: Bool) async throws -> [T] {
         var records: [T] = []
@@ -94,7 +94,7 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
 
         return records
     }
-    
+
     // MARK: query
     func query<T: RecordProtocol>(
         indexName: String? = nil,
@@ -127,16 +127,16 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         guard indexName == nil || !consistentRead else {
             throw Error.internalServerError("GSI Query では ConsistentRead を利用できません。")
         }
-        
+
         precondition(!keyConditions.isEmpty, "KeyCondition must not be empty")
         guard limit != 0 else { return [] }
-        
+
         var keyExprs: [String] = []
         var filterExprs: [String] = []
-        
+
         var expressionNames: [String: String] = [:]
         var expressionValues: [String: AttributeValue] = [:]
-        
+
         // KeyConditionExpression
         for condition in keyConditions {
             let (expr, names, values) = try condition.toExpression()
@@ -144,9 +144,9 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
             expressionNames.merge(names) { $1 }
             expressionValues.merge(values) { $1 }
         }
-        
+
         let keyConditionExpression = keyExprs.joined(separator: " AND ")
-        
+
         // FilterExpression
         if !filterConditions.isEmpty {
             for filter in filterConditions {
@@ -190,63 +190,76 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
         return records
     }
 
-    func updateItem(
-        keys: [String: DynamoDBAttribute],
-        updateExpression: String,
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute],
-        returnAllNew: Bool
-    ) async throws -> [String: DynamoDBAttribute]? {
-        let input = UpdateItemInput(
-            conditionExpression: conditionExpression,
-            expressionAttributeNames: expressionAttributeNames,
-            expressionAttributeValues: expressionAttributeValues,
-            key: keys,
-            returnValues: returnAllNew ? .allNew : DynamoDBClientTypes.ReturnValue.none,
-            tableName: tableName,
-            updateExpression: updateExpression
-        )
-        return try await client.updateItem(input: input).attributes
-    }
-
-    func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws {
-        let items = operations.map { operation -> DynamoDBClientTypes.TransactWriteItem in
+    func writeAtomically(_ operations: [PurchaseTransactionOperation]) async throws {
+        let items = try operations.map { operation -> DynamoDBClientTypes.TransactWriteItem in
             switch operation {
-            case let .put(item, condition, names, values):
+            case let .put(record, condition):
+                let (conditionExpression, names, values): (String?, [String: String], [String: AttributeValue])
+                if let condition {
+                    (conditionExpression, names, values) = try makeCondition(condition)
+                } else {
+                    (conditionExpression, names, values) = (nil, [:], [:])
+                }
                 var transactionItem = DynamoDBClientTypes.TransactWriteItem()
                 transactionItem.put = .init(
-                    conditionExpression: condition,
+                    conditionExpression: conditionExpression,
                     expressionAttributeNames: names.isEmpty ? nil : names,
                     expressionAttributeValues: values.isEmpty ? nil : values,
-                    item: item,
+                    item: try encoder.encode(record),
                     tableName: tableName
                 )
                 return transactionItem
-            case let .update(keys, updateExpression, condition, names, values):
-                var transactionItem = DynamoDBClientTypes.TransactWriteItem()
-                transactionItem.update = .init(
-                    conditionExpression: condition,
-                    expressionAttributeNames: names.isEmpty ? nil : names,
-                    expressionAttributeValues: values.isEmpty ? nil : values,
-                    key: keys,
-                    tableName: tableName,
-                    updateExpression: updateExpression
-                )
-                return transactionItem
-            case let .conditionCheck(keys, condition, names, values):
+            case let .conditionCheck(keys, condition):
+                let (conditionExpression, names, values) = try makeCondition(condition)
                 var transactionItem = DynamoDBClientTypes.TransactWriteItem()
                 transactionItem.conditionCheck = .init(
-                    conditionExpression: condition,
+                    conditionExpression: conditionExpression,
                     expressionAttributeNames: names.isEmpty ? nil : names,
                     expressionAttributeValues: values.isEmpty ? nil : values,
-                    key: keys,
+                    key: try keys.mapValues { try encoder.encodeKey($0) },
                     tableName: tableName
                 )
                 return transactionItem
             }
         }
         _ = try await client.transactWriteItems(input: .init(transactItems: items))
+    }
+
+    private func makeCondition(
+        _ condition: PurchaseTransactionCondition
+    ) throws -> (String?, [String: String], [String: AttributeValue]) {
+        var names: [String: String] = [:]
+        var values: [String: AttributeValue] = [:]
+        var expressions: [String] = []
+
+        for (predicateIndex, predicate) in condition.predicates.enumerated() {
+            let path: [String]
+            switch predicate {
+            case let .exists(fieldPath), let .absent(fieldPath), let .equals(fieldPath, _), let .isNull(fieldPath):
+                path = fieldPath
+            }
+            let expressionPath = path.enumerated().map { pathIndex, field in
+                let alias = "#p\(predicateIndex)_\(pathIndex)"
+                names[alias] = field.toSnakeCase()
+                return alias
+            }.joined(separator: ".")
+
+            switch predicate {
+            case .exists:
+                expressions.append("attribute_exists(\(expressionPath))")
+            case .absent:
+                expressions.append("attribute_not_exists(\(expressionPath))")
+            case let .equals(_, value):
+                let valueAlias = ":v\(predicateIndex)"
+                values[valueAlias] = try encoder.encodeValue(value)
+                expressions.append("\(expressionPath) = \(valueAlias)")
+            case .isNull:
+                values[":nullType"] = try encoder.encodeValue("NULL")
+                expressions.append("attribute_type(\(expressionPath), :nullType)")
+            }
+        }
+
+        return (expressions.isEmpty ? nil : expressions.joined(separator: " AND "), names, values)
     }
 
     static func make(tableName: String) -> DynamoDBStore {
@@ -257,6 +270,20 @@ struct DynamoDBStore: DynamoDBTransactionalDataStore {
     }
 }
 
+private extension String {
+    func toSnakeCase() -> String {
+        var result = ""
+        for character in self {
+            if character.isUppercase {
+                result.append("_")
+                result.append(character.lowercased())
+            } else {
+                result.append(character)
+            }
+        }
+        return result
+    }
+}
 
 // MARK: - QueryCondition +
 fileprivate extension QueryCondition {
@@ -266,7 +293,7 @@ fileprivate extension QueryCondition {
         values: [String: AttributeValue]
     ) {
         let encoder = DynamoDBEncoder()
-        
+
         switch self {
         case .equals(let field, let value):
             return (
@@ -274,14 +301,14 @@ fileprivate extension QueryCondition {
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(value)]
             )
-            
+
         case .beginsWith(let field, let prefix):
             return (
                 "begins_with(#\(field), :\(field))",
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(prefix)]
             )
-            
+
         case .between(let field, let lower, let upper):
             return (
                 "#\(field) BETWEEN :\(field)_l AND :\(field)_u",
@@ -303,7 +330,7 @@ fileprivate extension FilterCondition {
         values: [String: AttributeValue]
     ) {
         let encoder = DynamoDBEncoder()
-        
+
         switch self {
         case .equals(let field, let value):
             return (
@@ -311,14 +338,14 @@ fileprivate extension FilterCondition {
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(value)]
             )
-            
+
         case .beginsWith(let field, let prefix):
             return (
                 "begins_with(#\(field), :\(field))",
                 ["#\(field)": field],
                 [":\(field)": try encoder.encodeKey(prefix)]
             )
-            
+
         case .contains(let field, let substring):
             return (
                 "contains(#\(field), :\(field))",
@@ -336,7 +363,7 @@ fileprivate extension Dictionary where Key == String, Value == Codable {
             let encoded = try encoder.encodeKey(value)
             keyDict[key] = encoded
         }
-        
+
         return keyDict
     }
 }

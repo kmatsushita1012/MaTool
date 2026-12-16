@@ -72,10 +72,11 @@ struct SponsorshipRepository: SponsorshipRepositoryProtocol {
             try await store.put(SponsorshipOwnerRecord(ownerId: ownerId, sponsorship: sponsorship))
         }
         for sourceTransactionId in sponsorship.sourceTransactionIds.sorted() {
-            try await store.put(SponsorshipSourceRecord(
-                transactionId: sourceTransactionId,
-                sponsorship: sponsorship
-            ))
+            try await store.put(
+                SponsorshipSourceRecord(
+                    transactionId: sourceTransactionId,
+                    sponsorship: sponsorship
+                ))
         }
     }
 }

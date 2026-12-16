@@ -10,7 +10,7 @@ import Shared
 
 @Reducer
 struct ChangePasswordFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         var current: String = ""
@@ -19,7 +19,7 @@ struct ChangePasswordFeature {
         var isLoading: Bool = false
         @Presents var alert: AlertFeature.State?
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -28,10 +28,10 @@ struct ChangePasswordFeature {
         case received(VoidAppResult)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(ChangePasswordUseCaseKey.self) var changePasswordUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<ChangePasswordFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -43,7 +43,9 @@ struct ChangePasswordFeature {
                     state.alert = AlertFeature.error("パスワード（確認用）が一致しません")
                     return .none
                 } else if !PasswordPolicy.isValid(state.new1) {
-                    state.alert =  AlertFeature.error("パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
+                    state.alert = AlertFeature.error(
+                        "パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む"
+                    )
                     return .none
                 }
                 state.isLoading = true

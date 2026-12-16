@@ -26,9 +26,10 @@ struct RouteStateUpdatesTests {
     @Test("存在しない期間への更新レスポンスはローカルルートを削除する")
     func removesRouteWhenPeriodDisappears() {
         let obsolete = AppStateFixture.route(periodId: "deleted")
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [obsolete], currentRouteId: obsolete.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [obsolete], currentRouteId: obsolete.id
+            ))
         let context = captureRouteStateUpdateContext(state)
 
         applyRoutePackResponse(
@@ -64,7 +65,8 @@ struct RouteStateUpdatesTests {
         #expect(state.wrappedValue == afterSwitch)
 
         applyRoutePackResponse(
-            pack, context: RouteStateUpdateContext(
+            pack,
+            context: RouteStateUpdateContext(
                 sessionId: UUID(), districtRequestId: state.wrappedValue?.districtState?.requestId
             ), to: state
         )
@@ -79,7 +81,8 @@ struct RouteStateUpdatesTests {
         let pack = RoutePack(route: route, points: [], passages: [])
 
         applyRoutePackResponse(
-            pack, context: RouteStateUpdateContext(
+            pack,
+            context: RouteStateUpdateContext(
                 sessionId: nil,
                 districtRequestId: original.districtState?.requestId
             ), to: state

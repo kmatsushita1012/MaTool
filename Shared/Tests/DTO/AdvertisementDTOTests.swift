@@ -9,7 +9,7 @@ struct AdvertisementDTOTests {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "private-owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Store",
             address: "Address",
             coordinate: Coordinate(latitude: 35, longitude: 139),
@@ -51,15 +51,18 @@ struct AdvertisementDTOTests {
     @Test("広告とImpressionの報告DTOをCodableで往復できる")
     func advertisementReportRequestsRoundTrip() throws {
         let impression = ImpressionReportRequest(impressionId: "impression-1", impressionToken: "token")
-        #expect(try JSONDecoder().decode(ImpressionReportRequest.self, from: JSONEncoder().encode(impression)) == impression)
+        #expect(
+            try JSONDecoder().decode(ImpressionReportRequest.self, from: JSONEncoder().encode(impression)) == impression
+        )
 
         let report = AdvertisementReportRequest(storeId: "store-1", placement: .interstitial, reason: "image issue")
         #expect(try JSONDecoder().decode(AdvertisementReportRequest.self, from: JSONEncoder().encode(report)) == report)
 
         let reportWithoutPlacement = AdvertisementReportRequest(storeId: "store-2", reason: "other")
-        #expect(try JSONDecoder().decode(
-            AdvertisementReportRequest.self,
-            from: JSONEncoder().encode(reportWithoutPlacement)
-        ) == reportWithoutPlacement)
+        #expect(
+            try JSONDecoder().decode(
+                AdvertisementReportRequest.self,
+                from: JSONEncoder().encode(reportWithoutPlacement)
+            ) == reportWithoutPlacement)
     }
 }

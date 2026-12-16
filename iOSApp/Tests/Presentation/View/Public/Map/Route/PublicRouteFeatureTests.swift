@@ -17,7 +17,9 @@ struct PublicRouteFeatureTests {
         )
         let store = TestStore(initialState: makeState()) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.binding(.set(\.mapRegion, region)))
@@ -40,7 +42,9 @@ struct PublicRouteFeatureTests {
     func playbackActionsRespectCurrentState() async {
         let store = TestStore(initialState: makeState(routeId: "route")) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
 
         await store.send(.didSeek(0.5))
         await store.send(.replayTapped) {
@@ -64,7 +68,9 @@ struct PublicRouteFeatureTests {
         state.isRouteLoading = true
         let store = TestStore(initialState: state) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         let pack = RoutePack(
             route: AppStateFixture.route(id: "another-route"),
             points: [], passages: []
@@ -84,7 +90,9 @@ struct PublicRouteFeatureTests {
         state.isRouteLoading = true
         let store = TestStore(initialState: state) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
 
         await store.send(.routeLoaded(.success(nil))) {
             $0.isRouteLoading = false
@@ -107,7 +115,9 @@ struct PublicRouteFeatureTests {
     func onAppearShowsNoRouteNotice() async {
         let store = TestStore(initialState: makeState(routeId: nil, routes: [])) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onAppear)
@@ -126,7 +136,9 @@ struct PublicRouteFeatureTests {
         )
         let store = TestStore(initialState: makeState(locations: [location])) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.floatFocusTapped)
@@ -146,7 +158,9 @@ struct PublicRouteFeatureTests {
         let entry = PointEntry(point, checkpoint: nil, performance: nil)
         let store = TestStore(initialState: makeState(routeId: "route")) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         await store.send(.pointTapped(entry)) {
             $0.detail = .point(entry)
         }
@@ -162,7 +176,9 @@ struct PublicRouteFeatureTests {
         state.isRouteLoading = true
         let store = TestStore(initialState: state) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
         await store.send(.routeLoaded(.success(RoutePack(route: route, points: [], passages: []))))
         #expect(!store.state.isRouteLoading)
@@ -184,13 +200,14 @@ struct PublicRouteFeatureTests {
         }
         let store = TestStore(initialState: state) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
 
         await store.send(.locationTapped(entry))
         #expect(store.state.selectedRouteId == "route")
         await store.finish()
     }
-
 
     @Test("複数の公開経路の候補から選択中IDだけを除外して再生可否を計算する")
     func alternateRoutesExcludeCurrentSelection() {
@@ -238,10 +255,11 @@ struct PublicRouteFeatureTests {
         locations: [FloatLocation] = []
     ) -> PublicRouteFeature.State {
         let district = AppStateFixture.district()
-        let mapRegion = Shared(value: MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 35, longitude: 139),
-            span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
-        ))
+        let mapRegion = Shared(
+            value: MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 35, longitude: 139),
+                span: MKCoordinateSpan(latitudeDelta: 0.01, longitudeDelta: 0.01)
+            ))
         return PublicRouteFeature.State(
             districtId: district.id,
             district: district,
@@ -254,9 +272,10 @@ struct PublicRouteFeatureTests {
     @Test("現在地取得に成功したら地図の中心を取得座標へ移動する")
     @MainActor
     func userFocusMovesMapToCurrentLocation() async {
-        let provider = RouteMapLocationSpy(result: .success(
-            CLLocation(latitude: 34.8, longitude: 138.2)
-        ))
+        let provider = RouteMapLocationSpy(
+            result: .success(
+                CLLocation(latitude: 34.8, longitude: 138.2)
+            ))
         let store = TestStore(initialState: makeState()) {
             PublicRouteFeature()
         } withDependencies: {
@@ -319,7 +338,9 @@ struct PublicRouteFeatureTests {
     func absentFloatLocationShowsUnavailableNotice() async {
         let store = TestStore(initialState: makeState()) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
         let before = store.state.mapRegion
 
@@ -338,7 +359,9 @@ struct PublicRouteFeatureTests {
         state.isRouteLoading = true
         let store = TestStore(initialState: state) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
         let error = AppError.be(.network("offline"))
 
@@ -442,7 +465,9 @@ struct PublicRouteFeatureTests {
     func routeOutsideFestivalHoursOpensWithoutToast() async {
         let store = TestStore(initialState: makeState(routeId: nil)) {
             PublicRouteFeature()
-        } withDependencies: { $0.installPublicRouteTestDependencies() }
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onAppear)

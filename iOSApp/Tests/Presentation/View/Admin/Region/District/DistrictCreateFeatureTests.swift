@@ -11,7 +11,9 @@ struct DistrictCreateFeatureTests {
         let state = DistrictCreateFeature.State(festivalId: "festival", appState: appState)
         let store = TestStore(initialState: state) {
             DistrictCreateFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.createTapped)
         #expect(store.state.isLoading == false)
@@ -27,7 +29,9 @@ struct DistrictCreateFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             DistrictCreateFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.createReceived(.failure(error))) {
@@ -45,7 +49,9 @@ struct DistrictCreateFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             DistrictCreateFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         let pack = DistrictPack(district: AppStateFixture.district(), performances: [])
         await store.send(.createReceived(.success(pack))) {
@@ -60,7 +66,9 @@ struct DistrictCreateFeatureTests {
         state.name = "District"
         let store = TestStore(initialState: state) {
             DistrictCreateFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.createTapped)
         #expect(store.state.isLoading == false)
@@ -72,7 +80,9 @@ struct DistrictCreateFeatureTests {
     func bindingDoesNotSubmit() async {
         let store = TestStore(initialState: DistrictCreateFeature.State(festivalId: "festival")) {
             DistrictCreateFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.name, "町名"))) {
             $0.name = "町名"
@@ -106,11 +116,12 @@ struct DistrictCreateFeatureTests {
             $0.isLoading = false
             $0.alert = AlertFeature.error(error.message)
         }
-        #expect(await spy.calls == [
-            CreateDistrictUseCaseSpy.Call(
-                name: "新しい町", email: "new@example.com", festivalId: "festival"
-            )
-        ])
+        #expect(
+            await spy.calls == [
+                CreateDistrictUseCaseSpy.Call(
+                    name: "新しい町", email: "new@example.com", festivalId: "festival"
+                )
+            ])
         #expect(store.state.name == "新しい町")
         #expect(store.state.email == "new@example.com")
         await store.send(.alert(.dismiss)) {
@@ -139,9 +150,11 @@ struct DistrictCreateFeatureTests {
     @MainActor
     func createSuccessUsesSubmittedValues() async {
         let district = AppStateFixture.district(id: "new-district", name: "新しい町")
-        let spy = CreateDistrictUseCaseSpy(result: .success(DistrictPack(
-            district: district, performances: []
-        )))
+        let spy = CreateDistrictUseCaseSpy(
+            result: .success(
+                DistrictPack(
+                    district: district, performances: []
+                )))
         var initial = DistrictCreateFeature.State(festivalId: "festival")
         initial.name = "新しい町"
         initial.email = "new@example.com"
@@ -154,14 +167,18 @@ struct DistrictCreateFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.createTapped)
-        await store.receive(.createReceived(.success(DistrictPack(
-            district: district, performances: []
-        ))))
-        #expect(await spy.calls == [
-            CreateDistrictUseCaseSpy.Call(
-                name: "新しい町", email: "new@example.com", festivalId: "festival"
-            )
-        ])
+        await store.receive(
+            .createReceived(
+                .success(
+                    DistrictPack(
+                        district: district, performances: []
+                    ))))
+        #expect(
+            await spy.calls == [
+                CreateDistrictUseCaseSpy.Call(
+                    name: "新しい町", email: "new@example.com", festivalId: "festival"
+                )
+            ])
         #expect(!store.state.isLoading)
         await store.finish()
     }

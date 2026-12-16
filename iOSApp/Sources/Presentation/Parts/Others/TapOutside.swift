@@ -20,7 +20,7 @@ struct TapOutsideModifier: ViewModifier {
                     .ignoresSafeArea()
                     .transition(.opacity)
                     .onTapGesture {
-                        withAnimation{
+                        withAnimation {
                             isShown = false
                         }
                     }

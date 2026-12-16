@@ -17,7 +17,8 @@ enum RouteUsecaseKey: DependencyKey {
 // MARK: - RouteUsecaseProtocol
 protocol RouteUsecaseProtocol: Sendable {
     func get(id: String, user: UserRole) async throws -> RoutePack
-    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws -> RouteHistoryResponse
+    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws
+        -> RouteHistoryResponse
     func query(by districtId: String, type: RouteQueryType, now: SimpleDate, user: UserRole) async throws -> [Route]
     func post(districtId: String, pack: RoutePack, user: UserRole) async throws -> RoutePack
     func put(id: String, pack: RoutePack, user: UserRole) async throws -> RoutePack
@@ -40,7 +41,7 @@ struct RouteUsecase: RouteUsecaseProtocol {
     @Dependency(ActiveEditionRepositoryKey.self) var activeEditionRepository
     @Dependency(PointRepositoryKey.self) var pointRepository
     @Dependency(PassageRepositoryKey.self) var passageRepository
-    
+
     func get(id: String, user: UserRole) async throws -> RoutePack {
         guard let route = try await routeRepository.get(id: id) else {
             throw Error.notFound("指定されたルートが見つかりません")
@@ -54,12 +55,15 @@ struct RouteUsecase: RouteUsecaseProtocol {
         async let pointsTask = pointRepository.query(by: route.id)
         async let passagesTask = passageRepository.query(by: route.id)
         let (points, passages) = try await (pointsTask, passagesTask)
-        let sanitizedPoints = removeTimeIfNeeded(routeVisibility: route.visibility, district: district, points: points, user: districtUser)
-        
+        let sanitizedPoints = removeTimeIfNeeded(
+            routeVisibility: route.visibility, district: district, points: points, user: districtUser)
+
         return .init(route: route, points: sanitizedPoints, passages: passages)
     }
-    
-    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws -> RouteHistoryResponse {
+
+    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws
+        -> RouteHistoryResponse
+    {
         guard case let .district(userDistrictId) = user, userDistrictId == districtId else {
             throw Error.forbidden("対象地区の権限が必要です。")
         }
@@ -67,7 +71,8 @@ struct RouteUsecase: RouteUsecaseProtocol {
             throw Error.forbidden("対象地区の権限が必要です。")
         }
         guard let target = try await editionRepository.get(id: editionId),
-              target.festivalId == district.festivalId else {
+            target.festivalId == district.festivalId
+        else {
             throw Error.notFound("指定されたEditionが見つかりません。")
         }
         let editions = try await editionRepository.query(by: district.festivalId)
@@ -102,24 +107,27 @@ struct RouteUsecase: RouteUsecaseProtocol {
             case .year(let year):
                 return try await routeRepository.query(by: districtId, year: year)
             case .latest:
-                guard let edition = try await resolveActiveEdition(
-                    festivalId: district.festivalId,
-                    activeEditionRepository: activeEditionRepository,
-                    editionRepository: editionRepository
-                ) else { return [] }
+                guard
+                    let edition = try await resolveActiveEdition(
+                        festivalId: district.festivalId,
+                        activeEditionRepository: activeEditionRepository,
+                        editionRepository: editionRepository
+                    )
+                else { return [] }
                 return try await routeRepository.query(by: districtId, editionId: edition.id)
             }
         }()
         let districtUser = districtRoleOrGuest(user, district: district)
-        let filtered = routes.filter{
+        let filtered = routes.filter {
             isVisible(visibility: $0.visibility, user: districtUser, district: district)
         }
         return filtered
     }
-    
+
     func post(districtId: String, pack: RoutePack, user: UserRole) async throws -> RoutePack {
         guard districtId == user.id,
-              pack.route.districtId == user.id else {
+            pack.route.districtId == user.id
+        else {
             throw Error.unauthorized("アクセス権限がありません")
         }
         try validateChildRouteIDs(in: pack)
@@ -132,12 +140,14 @@ struct RouteUsecase: RouteUsecaseProtocol {
         async let oldPassagesTask = passageRepository.query(by: pack.route.id)
         let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
         let route = try await routeRepository.post(pack.route)
-        async let pointsTask = oldPoints.update(with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
-        async let passagesTask = oldPassages.update(with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
+        async let pointsTask = oldPoints.update(
+            with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
+        async let passagesTask = oldPassages.update(
+            with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
         let (points, passages) = try await (pointsTask, passagesTask)
         return .init(route: route, points: points, passages: passages)
     }
-    
+
     func put(id: String, pack: RoutePack, user: UserRole) async throws -> RoutePack {
         guard id == pack.route.id else {
             throw Error.badRequest("ルートIDが一致しません")
@@ -146,7 +156,8 @@ struct RouteUsecase: RouteUsecaseProtocol {
             throw Error.notFound("指定されたルートが見つかりません")
         }
         guard pack.route.districtId == user.id,
-              old.districtId == user.id else {
+            old.districtId == user.id
+        else {
             throw Error.unauthorized("アクセス権限がありません")
         }
         try validateChildRouteIDs(in: pack)
@@ -159,12 +170,14 @@ struct RouteUsecase: RouteUsecaseProtocol {
         async let oldPassagesTask = passageRepository.query(by: pack.route.id)
         let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
         let route = try await routeRepository.put(pack.route)
-        async let pointsTask = oldPoints.update(with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
-        async let passagesTask = oldPassages.update(with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
+        async let pointsTask = oldPoints.update(
+            with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
+        async let passagesTask = oldPassages.update(
+            with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
         let (points, passages) = try await (pointsTask, passagesTask)
         return .init(route: route, points: points, passages: passages)
     }
-    
+
     func delete(id: String, user: UserRole) async throws {
         guard let old = try await routeRepository.get(id: id) else {
             throw Error.notFound("指定されたルートが見つかりません")
@@ -197,7 +210,7 @@ extension RouteUsecase {
             true
         }
     }
-    
+
     private func getDistrict(_ id: District.ID) async throws -> District {
         guard let district = try await districtRepository.get(id: id) else {
             throw Error.notFound("指定された地区が見つかりません")
@@ -231,12 +244,15 @@ extension RouteUsecase {
     private func validateChildRouteIDs(in pack: RoutePack) throws {
         let routeID = pack.route.id
         guard pack.points.allSatisfy({ $0.routeId == routeID }),
-              pack.passages.allSatisfy({ $0.routeId == routeID }) else {
+            pack.passages.allSatisfy({ $0.routeId == routeID })
+        else {
             throw Error.badRequest("ルートと子要素のrouteIdが一致しません。")
         }
     }
-    
-    private func removeTimeIfNeeded(routeVisibility: Visibility, district: District, points: [Point], user: UserRole) -> [Point] {
+
+    private func removeTimeIfNeeded(routeVisibility: Visibility, district: District, points: [Point], user: UserRole)
+        -> [Point]
+    {
         guard routeVisibility == .route else {
             return points
         }

@@ -14,7 +14,7 @@ struct DismissButton: View {
         self.isEnabled = isEnabled
         self.action = action
     }
-    var body: some View{
+    var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.left")
                 .foregroundColor(.primary)

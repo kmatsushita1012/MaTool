@@ -15,9 +15,10 @@ struct DeleteRouteUseCase: DeleteRouteUseCaseProtocol {
         try await dataFetcher.delete(routeId)
         appState.withLock { current in
             guard let sessionId = context.0,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.districtState?.requestId == context.1 else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.districtState?.requestId == context.1
+            else { return }
             updated.routeLoadRequestId = UUID()
             updated.districtState?.removeRoute(id: routeId)
             if updated.routeState(for: routeId) != nil {

@@ -20,7 +20,9 @@ struct AutoCreateEditionUseCaseTests {
             activeEdition: ActiveEdition(festivalId: "festival", editionId: source.id),
             createdPack: EditionPack(edition: createdEdition, periods: [])
         )
-        let usecase = withDependencies { $0[EditionDataFetcherKey.self] = fetcher } operation: {
+        let usecase = withDependencies {
+            $0[EditionDataFetcherKey.self] = fetcher
+        } operation: {
             AutoCreateEditionUseCase()
         }
 
@@ -37,14 +39,19 @@ struct AutoCreateEditionUseCaseTests {
         #expect(result.periods[0].start == sourcePeriod.start)
         #expect(result.periods[0].end == sourcePeriod.end)
         #expect(result.periods[0].id != sourcePeriod.id)
-        #expect(await fetcher.calls() == [.fetch("festival", 2025), .create("festival", 2026), .update(2026, [result.periods[0].id])])
+        #expect(
+            await fetcher.calls() == [
+                .fetch("festival", 2025), .create("festival", 2026), .update(2026, [result.periods[0].id])
+            ])
     }
 
     @Test("コピー元に日程がない場合は年度を作成しない")
     func rejectsEditionWithoutPeriods() async {
         let source = Edition(id: "source", festivalId: "festival", year: 2025)
         let fetcher = makeFetcher(edition: source, periods: [])
-        let usecase = withDependencies { $0[EditionDataFetcherKey.self] = fetcher } operation: {
+        let usecase = withDependencies {
+            $0[EditionDataFetcherKey.self] = fetcher
+        } operation: {
             AutoCreateEditionUseCase()
         }
 
@@ -63,7 +70,9 @@ struct AutoCreateEditionUseCaseTests {
             start: SimpleTime(hour: 9, minute: 0), end: SimpleTime(hour: 12, minute: 0)
         )
         let fetcher = makeFetcher(edition: source, periods: [period])
-        let usecase = withDependencies { $0[EditionDataFetcherKey.self] = fetcher } operation: {
+        let usecase = withDependencies {
+            $0[EditionDataFetcherKey.self] = fetcher
+        } operation: {
             AutoCreateEditionUseCase()
         }
 
@@ -86,7 +95,9 @@ struct AutoCreateEditionUseCaseTests {
         let createFailure = makeFetcher(edition: source, periods: [period], failure: .create, error: error)
         let updateFailure = makeFetcher(edition: source, periods: [period], failure: .update, error: error)
         for fetcher in [fetchFailure, createFailure, updateFailure] {
-            let usecase = withDependencies { $0[EditionDataFetcherKey.self] = fetcher } operation: {
+            let usecase = withDependencies {
+                $0[EditionDataFetcherKey.self] = fetcher
+            } operation: {
                 AutoCreateEditionUseCase()
             }
             await #expect(throws: error) { try await usecase(sourceEdition: source, targetYear: 2026) }
@@ -104,7 +115,8 @@ struct AutoCreateEditionUseCaseTests {
             pack: EditionPack(edition: edition, periods: periods),
             activeEdition: ActiveEdition(festivalId: edition.festivalId, editionId: edition.id),
             failures: failure.map { [$0: error] } ?? [:],
-            createdPack: EditionPack(edition: Edition(id: "created", festivalId: edition.festivalId, year: 2027), periods: [])
+            createdPack: EditionPack(
+                edition: Edition(id: "created", festivalId: edition.festivalId, year: 2027), periods: [])
         )
     }
 }

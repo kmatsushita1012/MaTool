@@ -37,7 +37,9 @@ struct AdvertiserAuthFeatureTests {
         initial.isLoading = true
         let store = TestStore(initialState: initial) {
             AdvertiserAuthFeature()
-        } withDependencies: { $0.advertiserAuthUsecase = spy }
+        } withDependencies: {
+            $0.advertiserAuthUsecase = spy
+        }
         store.exhaustivity = .off
 
         await store.send(.signInTapped)

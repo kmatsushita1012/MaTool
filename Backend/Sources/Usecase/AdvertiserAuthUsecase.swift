@@ -45,8 +45,9 @@ struct AdvertiserAuthUsecase: AdvertiserAuthUsecaseProtocol {
     private func validatedEmail(_ value: String) throws -> String {
         let email = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !email.isEmpty,
-              email.contains("@"),
-              !email.contains(where: \.isWhitespace) else {
+            email.contains("@"),
+            !email.contains(where: \.isWhitespace)
+        else {
             throw Error.badRequest("メールアドレスが正しくありません。")
         }
         return email

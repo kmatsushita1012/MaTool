@@ -77,10 +77,11 @@ struct FestivalDashboardFeature {
                 state.destination = .edit(FestivalEditFeature.State(state.festival, appState: state.$appState))
                 return .none
             case .editionsTapped:
-                state.destination = .editionList(EditionListFeature.State(
-                    festivalID: state.festival.id,
-                    appState: state.$appState
-                ))
+                state.destination = .editionList(
+                    EditionListFeature.State(
+                        festivalID: state.festival.id,
+                        appState: state.$appState
+                    ))
                 return .none
             case .districtsTapped:
                 state.destination = .districts(.init(state.festival, appState: state.$appState))
@@ -102,12 +103,13 @@ struct FestivalDashboardFeature {
                 }
             case .settingsPrepared(.success(let preparation)):
                 state.isSettingsLoading = false
-                state.destination = .settings(.init(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: .headquarter(state.festival.id),
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    .init(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: .headquarter(state.festival.id),
+                        appState: state.$appState
+                    ))
                 return .none
             case .settingsPrepared(.failure(let error)):
                 state.isSettingsLoading = false

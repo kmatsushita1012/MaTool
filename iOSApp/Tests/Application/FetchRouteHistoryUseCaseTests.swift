@@ -13,7 +13,9 @@ struct FetchRouteHistoryUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { FetchRouteHistoryUseCase() }
+        } operation: {
+            FetchRouteHistoryUseCase()
+        }
 
         #expect(try await useCase(districtId: "district", editionId: "current") == history)
         #expect(await spy.recordedCalls() == ["history:district:current"])
@@ -26,7 +28,9 @@ struct FetchRouteHistoryUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { FetchRouteHistoryUseCase() }
+        } operation: {
+            FetchRouteHistoryUseCase()
+        }
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(districtId: "district", editionId: "current")
         }

@@ -142,9 +142,11 @@ struct PointEditFeatureTests {
     @Test("タイプなしに戻すと関連IDと時刻をすべて消去する")
     @MainActor
     func selectingNoneClearsAllMetadata() async {
-        let store = TestStore(initialState: state(
-            point(anchor: .start, time: SimpleTime(hour: 9, minute: 0))
-        )) {
+        let store = TestStore(
+            initialState: state(
+                point(anchor: .start, time: SimpleTime(hour: 9, minute: 0))
+            )
+        ) {
             PointEditFeature()
         }
         store.exhaustivity = .off
@@ -175,9 +177,11 @@ struct PointEditFeatureTests {
     @Test("有効なアンカー付き地点は編集完了でアラートを出さない")
     @MainActor
     func validPointAllowsDone() async {
-        let store = TestStore(initialState: state(
-            point(anchor: .start, time: SimpleTime(hour: 9, minute: 0))
-        )) { PointEditFeature() }
+        let store = TestStore(
+            initialState: state(
+                point(anchor: .start, time: SimpleTime(hour: 9, minute: 0))
+            )
+        ) { PointEditFeature() }
 
         await store.send(.doneTapped)
         await store.send(.moveTapped)

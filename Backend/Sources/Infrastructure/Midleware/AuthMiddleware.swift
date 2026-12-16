@@ -12,11 +12,11 @@ import Shared
 // MARK: - AuthMiddleware
 struct AuthMiddleware: MiddlewareComponent {
     var path: String
-    
+
     var body: Middleware = { req, next in
         var request = req
         @Dependency(AuthManagerFactoryKey.self) var authManagerFactory
-        
+
         guard let authHeader = request.headers["authorization"], authHeader.starts(with: "Bearer ") else {
             request.user = .guest
             return try await next(request)
@@ -32,7 +32,7 @@ struct AuthMiddleware: MiddlewareComponent {
         }
         print("Auth User: \(result) ID: \(String(describing: result.id))")
         request.user = result
-        
+
         return try await next(request)
     }
 }

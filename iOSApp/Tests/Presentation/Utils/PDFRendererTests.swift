@@ -4,7 +4,6 @@ import UIKit
 import Shared
 @testable import iOSApp
 
-
 struct PDFRendererTests {
     @Test func PDFファイル名はorderに1を足した値を先頭に付ける() {
         let district = District(id: "district-1", name: "中央町", festivalId: "festival-1", order: 0)

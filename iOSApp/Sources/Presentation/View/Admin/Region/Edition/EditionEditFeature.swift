@@ -71,7 +71,7 @@ struct EditionEditFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(EditionDataFetcherKey.self) private var editionDataFetcher
+    @Dependency(\.editionUseCase) private var editionUseCase
     @Dependency(\.dismiss) private var dismiss
     @Dependency(SaveEditionPackUseCaseKey.self) private var saveEditionPackUseCase
     @Dependency(ActivateEditionUseCaseKey.self) private var activateEditionUseCase
@@ -120,7 +120,8 @@ struct EditionEditFeature {
                 guard !state.isBusy, state.hasLoaded, !state.isActive, !state.isDirty else { return .none }
                 state.isActivating = true
                 let appState = state.$appState
-                return .task(Action.activationReceived) { [festivalID = state.festivalID, editionID = state.edition.id] in
+                return .task(Action.activationReceived) {
+                    [festivalID = state.festivalID, editionID = state.edition.id] in
                     try await activateEditionUseCase(
                         festivalID: festivalID,
                         editionID: editionID,
@@ -185,19 +186,20 @@ struct EditionEditFeature {
         action: @escaping (AppResult<EditionPack>) -> Action
     ) -> Effect<Action> {
         .task(action) { [festivalID = state.festivalID, year = state.edition.year] in
-            try await editionDataFetcher.fetch(festivalID: festivalID, year: year)
+            try await editionUseCase.fetch(festivalID: festivalID, year: year)
         }
     }
 
     private func makeNewPeriod(for edition: Edition) -> PeriodDraftEditFeature.State {
-        .create(Period(
-            id: UUID().uuidString,
-            editionId: edition.id,
-            title: "",
-            date: .now,
-            start: SimpleTime(hour: 9, minute: 0),
-            end: SimpleTime(hour: 12, minute: 0)
-        ), festivalID: edition.festivalId)
+        .create(
+            Period(
+                id: UUID().uuidString,
+                editionId: edition.id,
+                title: "",
+                date: .now,
+                start: SimpleTime(hour: 9, minute: 0),
+                end: SimpleTime(hour: 12, minute: 0)
+            ), festivalID: edition.festivalId)
     }
 
     private func upsert(_ period: Period, in periods: inout [Period]) {

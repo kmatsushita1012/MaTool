@@ -25,21 +25,23 @@ struct ImagePathFinalizer {
             guard let incoming else { return nil }
             if incoming == current { return current }
 
-            let variant: ImageUploadTarget.Variant = switch placement {
-            case .banner: .banner
-            case .interstitial: .interstitial
-            }
+            let variant: ImageUploadTarget.Variant =
+                switch placement {
+                case .banner: .banner
+                case .interstitial: .interstitial
+                }
             let key = try ImageObjectKey(
                 target: .init(type: .store, id: storeId, variant: variant),
                 festivalId: festivalId
             )
             guard incoming == key.temporary else { throw Error.badRequest("画像パスが不正です。") }
-            pending.append(PendingImage(
-                placement: placement,
-                temporaryKey: key.temporary,
-                permanentKey: key.permanent,
-                currentURL: current
-            ))
+            pending.append(
+                PendingImage(
+                    placement: placement,
+                    temporaryKey: key.temporary,
+                    permanentKey: key.permanent,
+                    currentURL: current
+                ))
             return nil
         }
 
@@ -83,18 +85,20 @@ struct ImagePathFinalizer {
 
         var pending: [PendingImage] = []
 
-        func prepare(_ candidate: String?, _ existing: String?, _ variant: ImageUploadTarget.Variant) throws -> String? {
+        func prepare(_ candidate: String?, _ existing: String?, _ variant: ImageUploadTarget.Variant) throws -> String?
+        {
             guard let candidate else { return nil }
             if candidate == existing { return existing }
             let target = ImageUploadTarget(type: type, id: id, variant: variant)
             let keys = try ImageObjectKey(target: target, festivalId: festivalId)
             guard candidate == keys.temporary else { throw Error.badRequest("画像パスが不正です。") }
-            pending.append(PendingImage(
-                variant: variant,
-                temporaryKey: keys.temporary,
-                permanentKey: keys.permanent,
-                currentURL: existing
-            ))
+            pending.append(
+                PendingImage(
+                    variant: variant,
+                    temporaryKey: keys.temporary,
+                    permanentKey: keys.permanent,
+                    currentURL: existing
+                ))
             return existing
         }
 

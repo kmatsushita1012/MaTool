@@ -8,7 +8,7 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "Backend", targets: ["Backend"]),
+        .executable(name: "Backend", targets: ["Backend"])
     ],
     dependencies: [
         .package(path: "../Shared"),
@@ -19,7 +19,7 @@ let package = Package(
         .package(url: "https://github.com/awslabs/swift-aws-lambda-runtime.git", from: "2.11.0"),
         .package(url: "https://github.com/swift-server/swift-aws-lambda-events.git", from: "1.5.0"),
         .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.12.0"),
-        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0"),
+        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0")
     ],
     targets: [
         .executableTarget(
@@ -35,7 +35,7 @@ let package = Package(
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "AWSLambdaRuntime", package: "swift-aws-lambda-runtime"),
                 .product(name: "AWSLambdaEvents", package: "swift-aws-lambda-events"),
-                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle"),
+                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle")
             ],
             path: "Sources"
         ),
@@ -46,7 +46,7 @@ let package = Package(
                 .product(name: "CasePaths", package: "swift-case-paths"),
                 .product(name: "DependenciesTestSupport", package: "swift-dependencies"),
                 .product(name: "AWSCognitoIdentityProvider", package: "aws-sdk-swift"),
-                .product(name: "AWSDynamoDB", package: "aws-sdk-swift"),
+                .product(name: "AWSDynamoDB", package: "aws-sdk-swift")
             ],
             path: "Tests"
         ),
@@ -55,6 +55,6 @@ let package = Package(
             name: "BackendBootstrap",
             dependencies: ["Backend"],
             path: "Bootstrap"
-        ),
+        )
     ]
 )

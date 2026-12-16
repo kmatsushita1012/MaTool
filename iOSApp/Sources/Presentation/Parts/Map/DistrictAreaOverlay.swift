@@ -26,7 +26,8 @@ func assignDistrictAreaOverlays(
     districts: [District],
     nearDistanceDegrees: Double = districtAreaNearDistanceDegrees
 ) -> [DistrictAreaOverlay] {
-    let polygons = districts
+    let polygons =
+        districts
         .filter { $0.area.count >= 3 }
         .sorted()
         .map {
@@ -81,11 +82,12 @@ private func assignColorIndices(
             continue
         }
 
-        let fallback = (0..<paletteSize).min { lhs, rhs in
-            let lhsCount = adjacency[polygon.districtId, default: []].filter { assigned[$0] == lhs }.count
-            let rhsCount = adjacency[polygon.districtId, default: []].filter { assigned[$0] == rhs }.count
-            return lhsCount < rhsCount
-        } ?? 0
+        let fallback =
+            (0..<paletteSize).min { lhs, rhs in
+                let lhsCount = adjacency[polygon.districtId, default: []].filter { assigned[$0] == lhs }.count
+                let rhsCount = adjacency[polygon.districtId, default: []].filter { assigned[$0] == rhs }.count
+                return lhsCount < rhsCount
+            } ?? 0
         assigned[polygon.districtId] = fallback
     }
 
@@ -155,7 +157,8 @@ private func pointToSegmentDistance(_ point: Coordinate, _ segment: Segment) -> 
         return coordinateDistance(point, segment.start)
     }
 
-    let t = (((point.longitude - segment.start.longitude) * dx) + ((point.latitude - segment.start.latitude) * dy))
+    let t =
+        (((point.longitude - segment.start.longitude) * dx) + ((point.latitude - segment.start.latitude) * dy))
         / ((dx * dx) + (dy * dy))
     let clamped = min(max(t, 0), 1)
     let projected = Coordinate(

@@ -68,13 +68,15 @@ struct StoreAdBannerFeature {
                 guard let candidate else {
                     state.candidate = nil
                     let festivalId = state.festivalId
-                    storeAdBannerLogger.info("No eligible banner candidate was returned for festivalId=\(festivalId, privacy: .public)")
+                    storeAdBannerLogger.info(
+                        "No eligible banner candidate was returned for festivalId=\(festivalId, privacy: .public)")
                     return .none
                 }
                 guard let url = URL(string: candidate.imagePath),
-                      let scheme = url.scheme?.lowercased(),
-                      ["http", "https"].contains(scheme),
-                      url.host != nil else {
+                    let scheme = url.scheme?.lowercased(),
+                    ["http", "https"].contains(scheme),
+                    url.host != nil
+                else {
                     state.candidate = nil
                     return .none
                 }
@@ -94,13 +96,15 @@ struct StoreAdBannerFeature {
 
             case .imageLoaded(let impressionId):
                 guard let candidate = state.candidate,
-                      candidate.impressionId == impressionId else { return .none }
+                    candidate.impressionId == impressionId
+                else { return .none }
                 state.isImageLoaded = true
                 return displayEffectsIfReady(candidate: candidate, state: &state)
 
             case .imageAppeared(let impressionId):
                 guard let candidate = state.candidate,
-                      candidate.impressionId == impressionId else { return .none }
+                    candidate.impressionId == impressionId
+                else { return .none }
                 state.isImageVisible = true
                 return displayEffectsIfReady(candidate: candidate, state: &state)
 
@@ -116,7 +120,8 @@ struct StoreAdBannerFeature {
 
             case .dismissTapped(let impressionId):
                 guard state.candidate?.impressionId == impressionId,
-                      state.isDismissEnabled else { return .none }
+                    state.isDismissEnabled
+                else { return .none }
                 state.candidate = nil
                 state.isDismissEnabled = false
                 state.isImageLoaded = false
@@ -126,8 +131,9 @@ struct StoreAdBannerFeature {
 
             case .dismissButtonEnabled(let impressionId):
                 guard state.candidate?.impressionId == impressionId,
-                      state.isImageLoaded,
-                      state.isImageVisible else { return .none }
+                    state.isImageLoaded,
+                    state.isImageVisible
+                else { return .none }
                 state.isDismissEnabled = true
                 return .none
             }
@@ -139,8 +145,9 @@ struct StoreAdBannerFeature {
         state: inout State
     ) -> Effect<Action> {
         guard state.isImageLoaded,
-              state.isImageVisible,
-              !state.hasStartedDisplayingImage else { return .none }
+            state.isImageVisible,
+            !state.hasStartedDisplayingImage
+        else { return .none }
 
         state.hasStartedDisplayingImage = true
         let impressionId = candidate.impressionId

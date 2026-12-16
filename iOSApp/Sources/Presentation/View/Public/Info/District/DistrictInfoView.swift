@@ -28,11 +28,13 @@ struct DistrictInfoView: View {
             onColorThemeSelected: { store.send(.colorThemeSelected($0)) }
         )
         .onAppear {
-            store.send(.colorThemeResolved(InfoImageColorScheme.resolve(
-                lightPath: store.district.image.light,
-                darkPath: store.district.image.dark,
-                systemColorScheme: systemColorScheme
-            )))
+            store.send(
+                .colorThemeResolved(
+                    InfoImageColorScheme.resolve(
+                        lightPath: store.district.image.light,
+                        darkPath: store.district.image.dark,
+                        systemColorScheme: systemColorScheme
+                    )))
         }
         .preferredColorScheme(
             InfoImageColorScheme.preferredColorScheme(
@@ -186,7 +188,7 @@ private struct DistrictInfoContentView: View {
                 if let festivalName {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(festivalName, action: onFestivalTapped)
-                        .disabled(isNavigationLoading)
+                            .disabled(isNavigationLoading)
                     }
                 }
             } else if festivalName == nil {
@@ -340,10 +342,12 @@ struct DistrictIntroductionRootView: View {
             onRouteTapped: onRouteTapped,
             isSheetRoot: true
         )
-        .navigationDestination(item: $store.scope(
-            state: \.destination,
-            action: \.destination
-        )) { destinationStore in
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination,
+                action: \.destination
+            )
+        ) { destinationStore in
             switch destinationStore.case {
             case .festival(let festivalStore):
                 FestivalInfoView(

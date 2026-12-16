@@ -13,12 +13,14 @@ struct PurchaseUsecaseTest {
         let stores = StoreRepositorySpy(store: store)
         let credits = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 0))
         let purchases = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: original, current: refunded, notification: .init(
-            notificationUUID: nil,
-            type: .other,
-            signedDate: Date(timeIntervalSince1970: 2_000),
-            purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: original, current: refunded,
+            notification: .init(
+                notificationUUID: nil,
+                type: .other,
+                signedDate: Date(timeIntervalSince1970: 2_000),
+                purchase: nil
+            ))
 
         await #expect(throws: Error.conflict("Apple で購入取引が返金済み、または内容が一致しません。")) {
             try await withDependencies {
@@ -47,12 +49,14 @@ struct PurchaseUsecaseTest {
         let stores = StoreRepositorySpy(store: store)
         let credits = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 10))
         let purchases = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil,
-            type: .other,
-            signedDate: Date(timeIntervalSince1970: 2_000),
-            purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil,
+                type: .other,
+                signedDate: Date(timeIntervalSince1970: 2_000),
+                purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -79,12 +83,14 @@ struct PurchaseUsecaseTest {
         let store = makeStore()
         let otherProduct = makePurchase(store: store, productId: "unrelated-iap")
         let purchases = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: otherProduct, notification: .init(
-            notificationUUID: "notification-1",
-            type: .refund,
-            signedDate: Date(timeIntervalSince1970: 2_000),
-            purchase: otherProduct
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: otherProduct,
+            notification: .init(
+                notificationUUID: "notification-1",
+                type: .refund,
+                signedDate: Date(timeIntervalSince1970: 2_000),
+                purchase: otherProduct
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -120,12 +126,14 @@ struct PurchaseUsecaseTest {
         )
         let purchases = PurchaseRepositorySpy(records: [record])
         let credits = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 0))
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "reversal",
-            type: .refundReversed,
-            signedDate: reversalDate,
-            purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "reversal",
+                type: .refundReversed,
+                signedDate: reversalDate,
+                purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -135,12 +143,13 @@ struct PurchaseUsecaseTest {
         } operation: {
             let usecase = PurchaseUsecase()
             try await usecase.applyNotification(signedPayload: "reversal")
-            await appStore.setNotification(.init(
-                notificationUUID: "old-refund",
-                type: .refund,
-                signedDate: firstRefundDate,
-                purchase: purchase
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "old-refund",
+                    type: .refund,
+                    signedDate: firstRefundDate,
+                    purchase: purchase
+                ))
             try await usecase.applyNotification(signedPayload: "old-refund")
         }
 
@@ -159,12 +168,14 @@ struct PurchaseUsecaseTest {
         let reversalDate = Date(timeIntervalSince1970: 2_000)
         let purchases = PurchaseRepositorySpy()
         let credits = CreditRepositorySpy(account: CreditAccount(storeId: store.id, balance: 0))
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "reversal",
-            type: .refundReversed,
-            signedDate: reversalDate,
-            purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "reversal",
+                type: .refundReversed,
+                signedDate: reversalDate,
+                purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -175,12 +186,13 @@ struct PurchaseUsecaseTest {
         } operation: {
             let usecase = PurchaseUsecase()
             try await usecase.applyNotification(signedPayload: "reversal")
-            await appStore.setNotification(.init(
-                notificationUUID: "old-refund",
-                type: .refund,
-                signedDate: oldRefundDate,
-                purchase: purchase
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "old-refund",
+                    type: .refund,
+                    signedDate: oldRefundDate,
+                    purchase: purchase
+                ))
             try await usecase.applyNotification(signedPayload: "old-refund")
             _ = try await usecase.claim(
                 storeId: store.id,
@@ -247,7 +259,6 @@ struct PurchaseUsecaseTest {
         #expect(history.isEmpty)
     }
 
-
     @Test("存在しない店舗への購入確定はApple検証を呼び出す前に拒否する")
     func claimRequiresOwnedStore() async {
         await #expect(throws: Error.notFound("指定された店舗が見つかりません。")) {
@@ -277,10 +288,12 @@ struct PurchaseUsecaseTest {
             isConsumable: true
         )
         let purchases = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: foreign, notification: .init(
-            notificationUUID: nil, type: .other,
-            signedDate: Date(timeIntervalSince1970: 2_000), purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: foreign,
+            notification: .init(
+                notificationUUID: nil, type: .other,
+                signedDate: Date(timeIntervalSince1970: 2_000), purchase: nil
+            ))
         await #expect(throws: Error.forbidden("購入取引と店舗の購入 token が一致しません。")) {
             try await withDependencies {
                 $0[StoreRepositoryKey.self] = StoreRepositorySpy(store: store)
@@ -302,10 +315,12 @@ struct PurchaseUsecaseTest {
         let store = makeStore()
         let purchase = makePurchase(store: store, productId: "unrelated-product")
         let purchases = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other,
-            signedDate: Date(timeIntervalSince1970: 2_000), purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other,
+                signedDate: Date(timeIntervalSince1970: 2_000), purchase: nil
+            ))
         await #expect(throws: Error.badRequest("対象外の商品または環境の取引です。")) {
             try await withDependencies {
                 $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -332,7 +347,9 @@ struct PurchaseUsecaseTest {
         }
         await #expect(throws: Error.forbidden("広告主としてログインしてください。")) {
             try await withDependencies {
-                $0[DistrictRepositoryKey.self] = DistrictRepositorySpy(districts: [.mock(id: "district-1", festivalId: "festival-1")])
+                $0[DistrictRepositoryKey.self] = DistrictRepositorySpy(districts: [
+                    .mock(id: "district-1", festivalId: "festival-1")
+                ])
             } operation: {
                 try await PurchaseUsecase().credits(storeId: store.id, user: .district("district-1"))
             }
@@ -359,9 +376,11 @@ struct PurchaseUsecaseTest {
             ActiveEdition(festivalId: festivalId, editionId: edition.id)
         })
         let editionRepository = EditionRepositorySpy(getHandler: { id in id == edition.id ? edition : nil })
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -406,9 +425,11 @@ struct PurchaseUsecaseTest {
             sourceTransactionIds: [purchase.transactionId]
         )
         let repository = PurchaseRepositorySpy(records: [record])
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -430,7 +451,7 @@ struct PurchaseUsecaseTest {
     @Test("Gold は店舗を要求せず、Cognito sub 由来 Token が一致する広告主に付与する")
     func claimsGoldToAuthenticatedAdvertiserWithoutStore() async throws {
         let ownerId = "A7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let edition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
         let purchase = makeSponsorshipPurchase(
             transactionId: "gold-transaction",
@@ -444,9 +465,11 @@ struct PurchaseUsecaseTest {
             ActiveEdition(festivalId: festivalId, editionId: edition.id)
         })
         let editionRepository = EditionRepositorySpy(getHandler: { id in id == edition.id ? edition : nil })
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -474,7 +497,7 @@ struct PurchaseUsecaseTest {
     @Test("募集目安20件に達した後も決済済みPlatinum取引を確定する")
     func claimsPlatinumAfterAvailabilityThreshold() async throws {
         let ownerId = "B7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let edition = Edition(id: "edition-2026", festivalId: "festival-1", year: 2026)
         let purchase = makeSponsorshipPurchase(
             transactionId: "platinum-21", originalTransactionId: "platinum-series-21",
@@ -497,9 +520,11 @@ struct PurchaseUsecaseTest {
                 ActiveEdition(festivalId: festivalId, editionId: edition.id)
             })
             $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == edition.id ? edition : nil })
-            $0[AppStoreClientKey.self] = AppStoreClientSpy(purchase: purchase, notification: .init(
-                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-            ))
+            $0[AppStoreClientKey.self] = AppStoreClientSpy(
+                purchase: purchase,
+                notification: .init(
+                    notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+                ))
         } operation: {
             try await PurchaseUsecase().claimSponsorship(
                 festivalId: edition.festivalId, signedTransactionInfo: "platinum-21-jws",
@@ -521,9 +546,11 @@ struct PurchaseUsecaseTest {
             productId: "sponsorship.gold.single"
         )
         let repository = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         await #expect(throws: Error.forbidden("広告主の認証情報と App Store の appAccountToken が一致しません。")) {
             try await withDependencies {
@@ -556,18 +583,22 @@ struct PurchaseUsecaseTest {
             environment: purchase.environment
         )
         let repository = PurchaseRepositorySpy(records: [record])
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         await #expect(throws: Error.conflict("この取引は別の祭典または広告主に確定済みです。")) {
             try await withDependencies {
                 $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
                 $0[PurchaseRepositoryKey.self] = repository
-                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [Sponsorship(
-                    id: "opaque-id", editionId: "edition-original", name: "Silver", plan: .silver,
-                    grantedAt: purchase.purchasedAt, sourceTransactionIds: [purchase.transactionId]
-                )])
+                $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [
+                    Sponsorship(
+                        id: "opaque-id", editionId: "edition-original", name: "Silver", plan: .silver,
+                        grantedAt: purchase.purchasedAt, sourceTransactionIds: [purchase.transactionId]
+                    )
+                ])
                 $0[AppStoreClientKey.self] = appStore
             } operation: {
                 try await PurchaseUsecase().claimSponsorship(
@@ -598,9 +629,11 @@ struct PurchaseUsecaseTest {
             purchasedAt: original.purchasedAt, environment: original.environment
         )
         let repository = PurchaseRepositorySpy(records: [originalRecord])
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
+            ))
 
         await #expect(throws: Error.conflict("この取引系列は別の祭典または広告主に確定済みです。")) {
             try await withDependencies {
@@ -621,7 +654,7 @@ struct PurchaseUsecaseTest {
     @Test("同じ年額系列の別取引が有効なら一方の返金で協賛資格を取り消さない")
     func refundKeepsSponsorshipWithAnotherActiveSeriesTransaction() async throws {
         let ownerId = "A7C271C4-5A82-4D18-85A8-31AA5B29A5EF"
-        let ownerToken = UUID(uuidString: ownerId)!
+        let ownerToken = UUID.fixture(ownerId)
         let purchase = makeSponsorshipPurchase(
             transactionId: "annual-transaction-1",
             originalTransactionId: "annual-series",
@@ -653,10 +686,12 @@ struct PurchaseUsecaseTest {
             sourceTransactionIds: [purchase.transactionId, renewed.transactionId]
         )
         let repository = PurchaseRepositorySpy(records: [originalRecord, renewalRecord])
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "refund-1", type: .refund,
-            signedDate: Date(timeIntervalSince1970: 3_000), purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "refund-1", type: .refund,
+                signedDate: Date(timeIntervalSince1970: 3_000), purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -688,9 +723,11 @@ struct PurchaseUsecaseTest {
         )
         let refundDate = Date(timeIntervalSince1970: 2_000)
         let repository = PurchaseRepositorySpy(records: [record])
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "refund", type: .refund, signedDate: refundDate, purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "refund", type: .refund, signedDate: refundDate, purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -745,10 +782,12 @@ struct PurchaseUsecaseTest {
         )
         let refundDate = Date(timeIntervalSince1970: 3_000)
         let repository = PurchaseRepositorySpy(records: [originalRecord, renewalRecord])
-        let appStore = AppStoreClientSpy(purchase: original, notification: .init(
-            notificationUUID: "refund-2026", type: .refund,
-            signedDate: refundDate, purchase: original
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: original,
+            notification: .init(
+                notificationUUID: "refund-2026", type: .refund,
+                signedDate: refundDate, purchase: original
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -792,10 +831,12 @@ struct PurchaseUsecaseTest {
         }
         let purchases = PurchaseRepositorySpy(records: [record])
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: activeSponsorships)
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "refund-carry-forward", type: .refund,
-            signedDate: refundDate, purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "refund-carry-forward", type: .refund,
+                signedDate: refundDate, purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -839,10 +880,12 @@ struct PurchaseUsecaseTest {
             )
         }
         let reversedPurchases = PurchaseRepositorySpy(records: [refundedRecord])
-        let reversedAppStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "refund-reversed-carry-forward", type: .refundReversed,
-            signedDate: refundDate.addingTimeInterval(1_000), purchase: purchase
-        ))
+        let reversedAppStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "refund-reversed-carry-forward", type: .refundReversed,
+                signedDate: refundDate.addingTimeInterval(1_000), purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -886,9 +929,11 @@ struct PurchaseUsecaseTest {
             plan: .silver, grantedAt: original.purchasedAt,
             sourceTransactionIds: [original.transactionId]
         )
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -934,9 +979,11 @@ struct PurchaseUsecaseTest {
         let currentEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
         let repository = PurchaseRepositorySpy(records: [priorRecord])
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [priorSponsorship])
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: renewal.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -945,7 +992,9 @@ struct PurchaseUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
                 ActiveEdition(festivalId: festivalId, editionId: currentEdition.id)
             })
-            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == currentEdition.id ? currentEdition : nil })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in
+                id == currentEdition.id ? currentEdition : nil
+            })
             $0[AppStoreClientKey.self] = appStore
         } operation: {
             try await PurchaseUsecase().claimSponsorship(
@@ -971,9 +1020,11 @@ struct PurchaseUsecaseTest {
             productId: purchase.productId, plan: .silver,
             purchasedAt: purchase.purchasedAt, environment: purchase.environment
         )
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1005,9 +1056,11 @@ struct PurchaseUsecaseTest {
             plan: .silver, grantedAt: purchase.purchasedAt,
             sourceTransactionIds: [purchase.transactionId]
         )
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1036,9 +1089,11 @@ struct PurchaseUsecaseTest {
             purchasedAt: purchase.purchasedAt,
             environment: purchase.environment
         )
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
 
         await #expect(throws: Error.conflict("購入系列の確定済み協賛情報が不完全です。")) {
             try await withDependencies {
@@ -1055,9 +1110,11 @@ struct PurchaseUsecaseTest {
     @Test("購入署名の検証失敗を未紐付け取引として返さない")
     func lookupPropagatesSignatureVerificationFailure() async {
         let purchase = makeSponsorshipPurchase()
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+            ))
         await appStore.setPurchaseVerificationFailure()
 
         await #expect(throws: Error.badRequest("Apple の購入署名を検証できませんでした。")) {
@@ -1088,9 +1145,11 @@ struct PurchaseUsecaseTest {
             try await withDependencies {
                 $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
                 $0[PurchaseRepositoryKey.self] = repository
-                $0[AppStoreClientKey.self] = AppStoreClientSpy(purchase: purchase, notification: .init(
-                    notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-                ))
+                $0[AppStoreClientKey.self] = AppStoreClientSpy(
+                    purchase: purchase,
+                    notification: .init(
+                        notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+                    ))
             } operation: {
                 try await PurchaseUsecase().claimSponsorship(
                     festivalId: "festival-1", signedTransactionInfo: "refunded-jws",
@@ -1136,9 +1195,11 @@ struct PurchaseUsecaseTest {
             $0[SponsorshipRepositoryKey.self] = SponsorshipRepositorySpy(sponsorships: [sponsorship])
             $0[ActiveEditionRepositoryKey.self] = activeEditions
             $0[EditionRepositoryKey.self] = editionRepository
-            $0[AppStoreClientKey.self] = AppStoreClientSpy(purchase: purchase, notification: .init(
-                notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
-            ))
+            $0[AppStoreClientKey.self] = AppStoreClientSpy(
+                purchase: purchase,
+                notification: .init(
+                    notificationUUID: nil, type: .other, signedDate: purchase.purchasedAt, purchase: nil
+                ))
         } operation: {
             try await PurchaseUsecase().entitlement(
                 festivalId: edition.festivalId,
@@ -1187,12 +1248,14 @@ struct PurchaseUsecaseTest {
             grantedAt: original.purchasedAt,
             sourceTransactionIds: [original.transactionId]
         )
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: nil,
-            type: .other,
-            signedDate: renewal.purchasedAt,
-            purchase: nil
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: nil,
+                type: .other,
+                signedDate: renewal.purchasedAt,
+                purchase: nil
+            ))
 
         let result = try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1264,9 +1327,11 @@ struct PurchaseUsecaseTest {
             revokedAt: originalRefundDate, sourceTransactionIds: [purchase.transactionId]
         )
         let repository = PurchaseRepositorySpy(records: [record])
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "reversal", type: .refundReversed, signedDate: reversalDate, purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "reversal", type: .refundReversed, signedDate: reversalDate, purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1276,10 +1341,11 @@ struct PurchaseUsecaseTest {
         } operation: {
             let usecase = PurchaseUsecase()
             try await usecase.applyNotification(signedPayload: "refund-reversed")
-            await appStore.setNotification(.init(
-                notificationUUID: "old-refund", type: .refund,
-                signedDate: originalRefundDate, purchase: purchase
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "old-refund", type: .refund,
+                    signedDate: originalRefundDate, purchase: purchase
+                ))
             try await usecase.applyNotification(signedPayload: "old-refund")
         }
 
@@ -1318,10 +1384,12 @@ struct PurchaseUsecaseTest {
         )
         let newEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
         let repository = PurchaseRepositorySpy(records: [oldRecord])
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: "renewed", type: .didRenew,
-            signedDate: renewal.purchasedAt, purchase: renewal
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: "renewed", type: .didRenew,
+                signedDate: renewal.purchasedAt, purchase: renewal
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1330,7 +1398,9 @@ struct PurchaseUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
                 ActiveEdition(festivalId: festivalId, editionId: newEdition.id)
             })
-            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == newEdition.id ? newEdition : nil })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in
+                id == newEdition.id ? newEdition : nil
+            })
             $0[AppStoreClientKey.self] = appStore
         } operation: {
             try await PurchaseUsecase().applyNotification(signedPayload: "renewed")
@@ -1376,10 +1446,12 @@ struct PurchaseUsecaseTest {
         let newEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
         let repository = PurchaseRepositorySpy(records: [originalRecord])
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [originalSponsorship])
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: "renewal-refund", type: .refund,
-            signedDate: refundDate, purchase: renewal
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: "renewal-refund", type: .refund,
+                signedDate: refundDate, purchase: renewal
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1388,15 +1460,18 @@ struct PurchaseUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
                 ActiveEdition(festivalId: festivalId, editionId: newEdition.id)
             })
-            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == newEdition.id ? newEdition : nil })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in
+                id == newEdition.id ? newEdition : nil
+            })
             $0[AppStoreClientKey.self] = appStore
         } operation: {
             let usecase = PurchaseUsecase()
             try await usecase.applyNotification(signedPayload: "renewal-refund")
-            await appStore.setNotification(.init(
-                notificationUUID: "renewal-refund-reversed", type: .refundReversed,
-                signedDate: reversalDate, purchase: renewal
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "renewal-refund-reversed", type: .refundReversed,
+                    signedDate: reversalDate, purchase: renewal
+                ))
             try await usecase.applyNotification(signedPayload: "renewal-refund-reversed")
 
             let reversedMarker = try #require(await repository.get(transactionId: renewal.transactionId))
@@ -1409,10 +1484,11 @@ struct PurchaseUsecaseTest {
             )
             try await sponsorshipRepository.put(pendingSponsorship)
 
-            await appStore.setNotification(.init(
-                notificationUUID: "delayed-did-renew", type: .didRenew,
-                signedDate: renewalDate, purchase: renewal
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "delayed-did-renew", type: .didRenew,
+                    signedDate: renewalDate, purchase: renewal
+                ))
             try await usecase.applyNotification(signedPayload: "delayed-did-renew")
         }
 
@@ -1455,10 +1531,12 @@ struct PurchaseUsecaseTest {
         )
         let newEdition = Edition(id: "edition-2027", festivalId: "festival-1", year: 2027)
         let repository = PurchaseRepositorySpy(records: [originalRecord])
-        let appStore = AppStoreClientSpy(purchase: renewal, notification: .init(
-            notificationUUID: "refund-first", type: .refund,
-            signedDate: refundDate, purchase: renewal
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: renewal,
+            notification: .init(
+                notificationUUID: "refund-first", type: .refund,
+                signedDate: refundDate, purchase: renewal
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1467,25 +1545,29 @@ struct PurchaseUsecaseTest {
             $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy(getHandler: { festivalId in
                 ActiveEdition(festivalId: festivalId, editionId: newEdition.id)
             })
-            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in id == newEdition.id ? newEdition : nil })
+            $0[EditionRepositoryKey.self] = EditionRepositorySpy(getHandler: { id in
+                id == newEdition.id ? newEdition : nil
+            })
             $0[AppStoreClientKey.self] = appStore
         } operation: {
             let usecase = PurchaseUsecase()
             try await usecase.applyNotification(signedPayload: "refund-first")
-            await appStore.setNotification(.init(
-                notificationUUID: "did-renew-after-refund", type: .didRenew,
-                signedDate: renewalDate, purchase: renewal
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "did-renew-after-refund", type: .didRenew,
+                    signedDate: renewalDate, purchase: renewal
+                ))
             try await usecase.applyNotification(signedPayload: "did-renew-after-refund")
 
             let refundedRenewal = try #require(await repository.get(transactionId: renewal.transactionId))
             #expect(refundedRenewal.refundStatus == .refunded)
             #expect(refundedRenewal.editionId == nil)
 
-            await appStore.setNotification(.init(
-                notificationUUID: "refund-reversed-after-renewal", type: .refundReversed,
-                signedDate: reversalDate, purchase: renewal
-            ))
+            await appStore.setNotification(
+                .init(
+                    notificationUUID: "refund-reversed-after-renewal", type: .refundReversed,
+                    signedDate: reversalDate, purchase: renewal
+                ))
             try await usecase.applyNotification(signedPayload: "refund-reversed-after-renewal")
         }
 
@@ -1524,10 +1606,12 @@ struct PurchaseUsecaseTest {
             records: [refundedA, sourceB],
             seriesSnapshots: [[activeA, sourceB]]
         )
-        let appStore = AppStoreClientSpy(purchase: purchaseB, notification: .init(
-            notificationUUID: "concurrent-refund", type: .refund,
-            signedDate: refundDate, purchase: purchaseB
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchaseB,
+            notification: .init(
+                notificationUUID: "concurrent-refund", type: .refund,
+                signedDate: refundDate, purchase: purchaseB
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1552,10 +1636,12 @@ struct PurchaseUsecaseTest {
             productId: "sponsorship.silver.annual"
         )
         let repository = PurchaseRepositorySpy()
-        let appStore = AppStoreClientSpy(purchase: purchase, notification: .init(
-            notificationUUID: "subscribed", type: .subscribed,
-            signedDate: Date(timeIntervalSince1970: 2_000), purchase: purchase
-        ))
+        let appStore = AppStoreClientSpy(
+            purchase: purchase,
+            notification: .init(
+                notificationUUID: "subscribed", type: .subscribed,
+                signedDate: Date(timeIntervalSince1970: 2_000), purchase: purchase
+            ))
 
         try await withDependencies {
             $0[AdvertisingEnvironmentKey.self] = makeEnvironment()
@@ -1603,7 +1689,7 @@ private func makeStore() -> Store {
         id: "store-1",
         festivalId: "festival-1",
         ownerId: "advertiser-1",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Store",
         address: "Address",
         coordinate: Coordinate(latitude: 35, longitude: 139),
@@ -1611,7 +1697,9 @@ private func makeStore() -> Store {
     )
 }
 
-private func makePurchase(store: Store, productId: String = "credit-500", revocationDate: Date? = nil) -> VerifiedPurchase {
+private func makePurchase(store: Store, productId: String = "credit-500", revocationDate: Date? = nil)
+    -> VerifiedPurchase
+{
     VerifiedPurchase(
         transactionId: "transaction-1",
         appAccountToken: store.purchaseAccountToken,

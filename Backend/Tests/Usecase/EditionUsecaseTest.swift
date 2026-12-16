@@ -114,9 +114,11 @@ struct EditionUsecaseTest {
         let pack = EditionPack(edition: edition, periods: [updated, added])
 
         await #expect(throws: TestError.intentional) {
-            _ = try await subject.put(festivalId: festival.id, year: edition.year, pack: pack, user: .headquarter(festival.id))
+            _ = try await subject.put(
+                festivalId: festival.id, year: edition.year, pack: pack, user: .headquarter(festival.id))
         }
-        let savedPack = try await subject.put(festivalId: festival.id, year: edition.year, pack: pack, user: .headquarter(festival.id))
+        let savedPack = try await subject.put(
+            festivalId: festival.id, year: edition.year, pack: pack, user: .headquarter(festival.id))
 
         #expect(periodRepository.deletedIDs == [removed.id])
         #expect(routeRepository.deletedIDs == [route1.id, route2.id])
@@ -186,8 +188,11 @@ struct EditionUsecaseTest {
         }
 
         let foreignEditionPeriod = period(id: "period-foreign", edition: edition)
-        let storedForeignEditionPeriod = period(id: foreignEditionPeriod.id, edition: edition, storedEditionId: "edition-other")
-        let foreignPeriodRepository = PeriodRepositorySpy(getHandler: { id in id == storedForeignEditionPeriod.id ? storedForeignEditionPeriod : nil })
+        let storedForeignEditionPeriod = period(
+            id: foreignEditionPeriod.id, edition: edition, storedEditionId: "edition-other")
+        let foreignPeriodRepository = PeriodRepositorySpy(getHandler: { id in
+            id == storedForeignEditionPeriod.id ? storedForeignEditionPeriod : nil
+        })
         let foreignSubject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
             editionRepository: EditionRepositorySpy(getByYearHandler: { _, _ in edition }),
@@ -210,15 +215,20 @@ struct EditionUsecaseTest {
         let festival = Festival.mock(id: "festival-1")
         let previousEdition = Edition(id: "edition-2024", festivalId: festival.id, year: 2024)
         var current: ActiveEdition?
-        let activeRepository = ActiveEditionRepositorySpy(putHandler: { current = $0; return $0 })
+        let activeRepository = ActiveEditionRepositorySpy(putHandler: {
+            current = $0; return $0
+        })
         let subject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in id == previousEdition.id ? previousEdition : nil }),
+            editionRepository: EditionRepositorySpy(getHandler: { id in id == previousEdition.id ? previousEdition : nil
+            }),
             activeEditionRepository: activeRepository
         )
 
-        let result = try await subject.putActive(festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
-        let repeated = try await subject.putActive(festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
+        let result = try await subject.putActive(
+            festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
+        let repeated = try await subject.putActive(
+            festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
 
         #expect(result == ActiveEdition(festivalId: festival.id, editionId: previousEdition.id))
         #expect(repeated == result)

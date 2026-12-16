@@ -3,11 +3,21 @@ import Shared
 
 final class EditionUsecaseSpy: EditionUsecaseProtocol, @unchecked Sendable {
     init(
-        queryHandler: @escaping (Festival.ID, UserRole) async throws -> EditionListResponse = { _, _ in throw TestError.unimplemented },
-        createHandler: @escaping (Festival.ID, Int, UserRole) async throws -> EditionPack = { _, _, _ in throw TestError.unimplemented },
-        getHandler: @escaping (Festival.ID, Int, UserRole) async throws -> EditionPack = { _, _, _ in throw TestError.unimplemented },
-        putHandler: @escaping (Festival.ID, Int, EditionPack, UserRole) async throws -> EditionPack = { _, _, _, _ in throw TestError.unimplemented },
-        putActiveHandler: @escaping (Festival.ID, Edition.ID, UserRole) async throws -> ActiveEdition = { _, _, _ in throw TestError.unimplemented }
+        queryHandler: @escaping (Festival.ID, UserRole) async throws -> EditionListResponse = { _, _ in
+            throw TestError.unimplemented
+        },
+        createHandler: @escaping (Festival.ID, Int, UserRole) async throws -> EditionPack = { _, _, _ in
+            throw TestError.unimplemented
+        },
+        getHandler: @escaping (Festival.ID, Int, UserRole) async throws -> EditionPack = { _, _, _ in
+            throw TestError.unimplemented
+        },
+        putHandler: @escaping (Festival.ID, Int, EditionPack, UserRole) async throws -> EditionPack = { _, _, _, _ in
+            throw TestError.unimplemented
+        },
+        putActiveHandler: @escaping (Festival.ID, Edition.ID, UserRole) async throws -> ActiveEdition = { _, _, _ in
+            throw TestError.unimplemented
+        }
     ) {
         self.queryHandler = queryHandler
         self.createHandler = createHandler

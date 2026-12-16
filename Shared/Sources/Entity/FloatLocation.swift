@@ -11,7 +11,7 @@ public struct FloatLocation: Entity, Identifiable {
     public let districtId: String
     public let coordinate: Coordinate
     public let timestamp: Date
-    
+
     public init(id: String, districtId: District.ID, coordinate: Coordinate, timestamp: Date = .now) {
         self.id = id
         self.districtId = districtId

@@ -45,7 +45,9 @@ struct SceneUsecaseTest {
         inactiveDistrict.isActive = false
         let districts = [activeDistrict, inactiveDistrict]
         let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let period = Period.mock(id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 9, minute: 0), end: .init(hour: 13, minute: 0))
+        let period = Period.mock(
+            id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 9, minute: 0),
+            end: .init(hour: 13, minute: 0))
         let location = FloatLocation.mock(id: "loc-1", districtId: "district-1")
         let checkpoint = Checkpoint.mock(id: "cp-1", festivalId: festival.id)
         let hazard = HazardSection.mock(id: "hz-1", festivalId: festival.id)
@@ -55,7 +57,9 @@ struct SceneUsecaseTest {
         let subject = make(
             festivalRepository: festivalRepository,
             districtRepository: districtRepository,
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: festival.id, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { editionId in editionId == edition.id ? [period] : [] }),
             locationRepository: .init(queryHandler: { _ in [location] }),
@@ -63,7 +67,8 @@ struct SceneUsecaseTest {
             hazardRepository: .init(queryHandler: { _ in [hazard] })
         )
 
-        let result = try await subject.fetchLaunchFestivalPack(festivalId: festival.id, user: .headquarter(festival.id), now: now)
+        let result = try await subject.fetchLaunchFestivalPack(
+            festivalId: festival.id, user: .headquarter(festival.id), now: now)
 
         #expect(result.edition == edition)
         #expect(result.periods == [period])
@@ -89,7 +94,9 @@ struct SceneUsecaseTest {
         let subject = make(
             festivalRepository: .init(getHandler: { _ in festival }),
             districtRepository: .init(queryHandler: { _ in [] }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: festival.id, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: periodRepository,
             locationRepository: .init(queryHandler: { _ in [] })
@@ -110,7 +117,9 @@ struct SceneUsecaseTest {
         let subject = make(
             festivalRepository: .init(getHandler: { _ in festival }),
             districtRepository: .init(queryHandler: { _ in [] }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: festival.id, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [] })
         )
@@ -332,7 +341,9 @@ struct SceneUsecaseTest {
                 getHandler: { _ in district },
                 queryHandler: { _ in [district] }
             ),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: festival.id, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { editionId in
                 #expect(editionId == edition.id)
@@ -394,7 +405,9 @@ struct SceneUsecaseTest {
         })
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: periodRepository,
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -441,16 +454,20 @@ struct SceneUsecaseTest {
 
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
-            periodRepository: .init(queryByEditionHandler: { editionId in editionId == edition.id ? [activePeriod] : [] }),
+            periodRepository: .init(queryByEditionHandler: { editionId in editionId == edition.id ? [activePeriod] : []
+            }),
             performanceRepository: .init(queryHandler: { _ in [] }),
             routeRepository: routeRepository,
             pointRepository: pointRepository,
             passageRepository: passageRepository
         )
 
-        let result = try await subject.fetchLaunchDistrictPack(districtId: district.id, user: .district(district.id), now: now)
+        let result = try await subject.fetchLaunchDistrictPack(
+            districtId: district.id, user: .district(district.id), now: now)
 
         #expect(result.editionId == edition.id)
         #expect(result.routes == [route])
@@ -480,7 +497,9 @@ struct SceneUsecaseTest {
 
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [previousPeriod] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -505,7 +524,9 @@ struct SceneUsecaseTest {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let district = District.mock(id: "district-1", festivalId: "festival-1")
         let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
-        let period = Period.mock(id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let period = Period.mock(
+            id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0),
+            end: .init(hour: 13, minute: 0))
         let adminRoute = Route.mock(id: "route-1", districtId: district.id, periodId: period.id, visibility: .admin)
         let routeRepository = RouteRepositoryMock(queryByEditionHandler: { _, _ in [adminRoute] })
         let pointRepository = PointRepositoryMock(queryHandler: { _ in
@@ -519,7 +540,9 @@ struct SceneUsecaseTest {
 
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [period] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -546,13 +569,18 @@ struct SceneUsecaseTest {
         var district = District.mock(id: "district-1", festivalId: "festival-1")
         district.isActive = false
         let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
-        let period = Period.mock(id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let period = Period.mock(
+            id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0),
+            end: .init(hour: 13, minute: 0))
         let adminRoute = Route.mock(id: "admin-route", districtId: district.id, periodId: period.id, visibility: .admin)
-        let publicRoute = Route.mock(id: "public-route", districtId: district.id, periodId: period.id, visibility: .route)
+        let publicRoute = Route.mock(
+            id: "public-route", districtId: district.id, periodId: period.id, visibility: .route)
         let point = Point.mock(id: "point-1", routeId: publicRoute.id, time: .init(hour: 12, minute: 34))
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [period] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -577,13 +605,17 @@ struct SceneUsecaseTest {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let district = District.mock(id: "district-1", festivalId: "festival-1")
         let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
-        let period = Period.mock(id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let period = Period.mock(
+            id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0),
+            end: .init(hour: 13, minute: 0))
         let route = Route.mock(id: "route-1", districtId: district.id, periodId: period.id, visibility: .route)
         let point = Point.mock(id: "point-1", routeId: route.id, time: .init(hour: 12, minute: 34))
 
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [period] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -599,22 +631,31 @@ struct SceneUsecaseTest {
         #expect(result.points.count == 1)
         #expect(result.points[0].time == nil)
     }
-    
+
     @Test
     func fetchLaunchDistrictPack_正常_periodId指定時は一致Routeを優先する() async throws {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let district = District.mock(id: "district-1", festivalId: "festival-1")
         let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
-        let nearestPeriod = Period.mock(id: "period-nearest", editionId: edition.id, date: .init(year: 2026, month: 2, day: 22), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        let requestedPeriod = Period.mock(id: "period-requested", editionId: edition.id, date: .init(year: 2026, month: 2, day: 25), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        let nearestRoute = Route.mock(id: "route-nearest", districtId: district.id, periodId: nearestPeriod.id, visibility: .all)
-        let requestedRoute = Route.mock(id: "route-requested", districtId: district.id, periodId: requestedPeriod.id, visibility: .all)
+        let nearestPeriod = Period.mock(
+            id: "period-nearest", editionId: edition.id, date: .init(year: 2026, month: 2, day: 22),
+            start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let requestedPeriod = Period.mock(
+            id: "period-requested", editionId: edition.id, date: .init(year: 2026, month: 2, day: 25),
+            start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let nearestRoute = Route.mock(
+            id: "route-nearest", districtId: district.id, periodId: nearestPeriod.id, visibility: .all)
+        let requestedRoute = Route.mock(
+            id: "route-requested", districtId: district.id, periodId: requestedPeriod.id, visibility: .all)
         let requestedPoint = Point.mock(id: "point-requested", routeId: requestedRoute.id)
-        let requestedPassage = RoutePassage.mock(id: "passage-requested", routeId: requestedRoute.id, districtId: district.id)
-        
+        let requestedPassage = RoutePassage.mock(
+            id: "passage-requested", routeId: requestedRoute.id, districtId: district.id)
+
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [nearestPeriod, requestedPeriod] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -626,33 +667,41 @@ struct SceneUsecaseTest {
                 routeId == requestedRoute.id ? [requestedPassage] : []
             })
         )
-        
+
         let result = try await subject.fetchLaunchDistrictPack(
             districtId: district.id,
             user: .guest,
             now: now,
             periodId: requestedPeriod.id
         )
-        
+
         #expect(result.currentRouteId == requestedRoute.id)
         #expect(result.points == [requestedPoint])
         #expect(result.passages == [requestedPassage])
     }
-    
+
     @Test
     func fetchLaunchDistrictPack_正常_periodId未一致なら従来選定へフォールバック() async throws {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let district = District.mock(id: "district-1", festivalId: "festival-1")
         let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
-        let nearestPeriod = Period.mock(id: "period-nearest", editionId: edition.id, date: .init(year: 2026, month: 2, day: 22), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        let otherPeriod = Period.mock(id: "period-other", editionId: edition.id, date: .init(year: 2026, month: 2, day: 25), start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
-        let nearestRoute = Route.mock(id: "route-nearest", districtId: district.id, periodId: nearestPeriod.id, visibility: .all)
-        let otherRoute = Route.mock(id: "route-other", districtId: district.id, periodId: otherPeriod.id, visibility: .all)
+        let nearestPeriod = Period.mock(
+            id: "period-nearest", editionId: edition.id, date: .init(year: 2026, month: 2, day: 22),
+            start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let otherPeriod = Period.mock(
+            id: "period-other", editionId: edition.id, date: .init(year: 2026, month: 2, day: 25),
+            start: .init(hour: 11, minute: 0), end: .init(hour: 13, minute: 0))
+        let nearestRoute = Route.mock(
+            id: "route-nearest", districtId: district.id, periodId: nearestPeriod.id, visibility: .all)
+        let otherRoute = Route.mock(
+            id: "route-other", districtId: district.id, periodId: otherPeriod.id, visibility: .all)
         let nearestPoint = Point.mock(id: "point-nearest", routeId: nearestRoute.id)
-        
+
         let subject = make(
             districtRepository: .init(getHandler: { _ in district }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: district.festivalId, editionId: edition.id) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
             editionRepository: .init(getHandler: { _ in edition }),
             periodRepository: .init(queryByEditionHandler: { _ in [nearestPeriod, otherPeriod] }),
             performanceRepository: .init(queryHandler: { _ in [] }),
@@ -662,14 +711,14 @@ struct SceneUsecaseTest {
             }),
             passageRepository: .init(queryHandler: { _ in [] })
         )
-        
+
         let result = try await subject.fetchLaunchDistrictPack(
             districtId: district.id,
             user: .guest,
             now: now,
             periodId: "period-not-found"
         )
-        
+
         #expect(result.currentRouteId == nearestRoute.id)
         #expect(result.points == [nearestPoint])
     }
@@ -678,8 +727,11 @@ struct SceneUsecaseTest {
     func fetchLaunchDistrictPack_異常_依存エラーを透過() async {
         let subject = make(
             districtRepository: .init(getHandler: { _ in .mock(id: "district-1", festivalId: "festival-1") }),
-            activeEditionRepository: .init(getHandler: { _ in ActiveEdition(festivalId: "festival-1", editionId: "edition-2026") }),
-            editionRepository: .init(getHandler: { _ in .init(id: "edition-2026", festivalId: "festival-1", year: 2026) }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: "festival-1", editionId: "edition-2026")
+            }),
+            editionRepository: .init(getHandler: { _ in .init(id: "edition-2026", festivalId: "festival-1", year: 2026)
+            }),
             periodRepository: .init(queryByEditionHandler: { _ in [.mock(editionId: "edition-2026")] }),
             routeRepository: .init(queryByEditionHandler: { _, _ in throw TestError.intentional })
         )

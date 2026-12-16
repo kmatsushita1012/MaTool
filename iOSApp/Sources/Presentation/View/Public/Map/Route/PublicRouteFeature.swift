@@ -37,7 +37,7 @@ struct PublicRouteFeature {
             let district: District
             let location: FloatLocation
         }
-        
+
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
@@ -114,8 +114,9 @@ struct PublicRouteFeature {
                     effects.append(loadRouteEffect(routeId: routeId, appState: state.$appState))
                 }
                 if let adBanner = state.adBanner,
-                   !adBanner.isLoading,
-                   !adBanner.hasLoaded {
+                    !adBanner.isLoading,
+                    !adBanner.hasLoaded
+                {
                     effects.append(.send(.adBanner(.load)))
                 }
                 return .merge(effects)
@@ -148,7 +149,7 @@ struct PublicRouteFeature {
                 return .none
             case .floatFocusTapped:
                 if let coordinate = state.float?.floatLocation.coordinate {
-                    state.$mapRegion.withLock{ $0 = makeRegion(origin: coordinate, spanDelta: spanDelta) }
+                    state.$mapRegion.withLock { $0 = makeRegion(origin: coordinate, spanDelta: spanDelta) }
                     return .none
                 }
                 state.$toast.withLock { $0 = state.locationUnavailableToast }
@@ -217,7 +218,7 @@ extension PublicRouteFeature.State {
     var hasDisplayableContent: Bool {
         !routes.isEmpty || float != nil
     }
-    
+
     init(
         districtId: District.ID,
         district: District,
@@ -240,8 +241,9 @@ extension PublicRouteFeature.State {
         let district = current?.district(id: districtId)
         let points = current?.routeState(for: routeId)?.points ?? []
         let location = current?.floatLocation(for: districtId)
-        if let mapRegion = makeRegion(points: points, location: location, origin: district?.base, spanDelta: spanDelta) {
-            self.$mapRegion.withLock{ $0 = mapRegion }
+        if let mapRegion = makeRegion(points: points, location: location, origin: district?.base, spanDelta: spanDelta)
+        {
+            self.$mapRegion.withLock { $0 = mapRegion }
         }
     }
 

@@ -16,7 +16,7 @@ struct MenuSelector<T: Hashable>: View {
     var errorMessage: String?
     var footer: String? = nil
     var borderColor: Color = .blue
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let title {

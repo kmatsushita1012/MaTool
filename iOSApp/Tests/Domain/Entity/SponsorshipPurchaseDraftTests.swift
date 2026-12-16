@@ -7,7 +7,7 @@ struct SponsorshipPurchaseDraftTests {
     func roundTripsPurchaseDraft() throws {
         let draft = SponsorshipPurchaseDraft(
             festivalId: "festival", productId: .silverAnnual, name: "Sponsor",
-            ownerId: nil, appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000051")!,
+            ownerId: nil, appAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000051"),
             transactionId: "transaction"
         )
 

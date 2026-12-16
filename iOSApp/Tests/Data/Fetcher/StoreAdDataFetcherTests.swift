@@ -23,7 +23,9 @@ struct StoreAdDataFetcherTests {
     func nextBannerRequestsFestivalPlacement() async throws {
         let candidate = makeCandidate()
         let client = try RecordingHTTPClientSpy(response: candidate)
-        let result = try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+        let result = try await withDependencies {
+            $0[HTTPClientKey.self] = client
+        } operation: {
             try await StoreAdDataFetcher().nextBanner(festivalId: candidate.festivalId)
         }
 
@@ -38,7 +40,9 @@ struct StoreAdDataFetcherTests {
     @Test("候補がない応答はnilとして返す")
     func returnsNoCandidate() async throws {
         let client = RecordingHTTPClientSpy(responseJSON: "null")
-        let result = try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+        let result = try await withDependencies {
+            $0[HTTPClientKey.self] = client
+        } operation: {
             try await StoreAdDataFetcher().nextBanner(festivalId: "festival")
         }
         #expect(result == nil)
@@ -49,7 +53,9 @@ struct StoreAdDataFetcherTests {
         let client = RecordingHTTPClientSpy(responseJSON: "{}")
         let request = ImpressionReportRequest(impressionId: "impression", impressionToken: "token")
 
-        try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+        try await withDependencies {
+            $0[HTTPClientKey.self] = client
+        } operation: {
             try await StoreAdDataFetcher().reportImpression(request)
         }
 
@@ -66,7 +72,9 @@ struct StoreAdDataFetcherTests {
     func propagatesHTTPError() async {
         let client = RecordingHTTPClientSpy(responseJSON: "{}", shouldFail: true)
         await #expect(throws: RecordingHTTPClientSpy.Failure.requested) {
-            try await withDependencies { $0[HTTPClientKey.self] = client } operation: {
+            try await withDependencies {
+                $0[HTTPClientKey.self] = client
+            } operation: {
                 try await StoreAdDataFetcher().nextBanner(festivalId: "festival")
             }
         }

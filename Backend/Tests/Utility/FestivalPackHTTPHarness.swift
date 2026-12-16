@@ -30,10 +30,12 @@ extension FestivalPackScopeRouterTest {
         let hazard = HazardSection.mock(id: "hazard-1", festivalId: festival.id, title: "hazard-original")
         let store = FestivalPackStore(festival: festival, checkpoints: [checkpoint], hazardSections: [hazard])
 
-        let festivalRepository = FestivalRepositoryMock(getHandler: { _ in store.snapshot().festival }, putHandler: { item in
-            store.save(item)
-            return item
-        })
+        let festivalRepository = FestivalRepositoryMock(
+            getHandler: { _ in store.snapshot().festival },
+            putHandler: { item in
+                store.save(item)
+                return item
+            })
         let checkpointRepository = CheckpointRepositoryMock(
             queryHandler: { store.checkpoints(for: $0) },
             postHandler: { item in
@@ -116,7 +118,8 @@ final class FestivalPackStore: @unchecked Sendable {
     func snapshot() -> FestivalPackSnapshot {
         lock.lock()
         defer { lock.unlock() }
-        return FestivalPackSnapshot(festival: festival, checkpoints: storedCheckpoints, hazardSections: storedHazardSections)
+        return FestivalPackSnapshot(
+            festival: festival, checkpoints: storedCheckpoints, hazardSections: storedHazardSections)
     }
 
     func checkpoints(for festivalId: String) -> [Checkpoint] {
@@ -150,7 +153,8 @@ final class FestivalPackStore: @unchecked Sendable {
     func save(_ item: HazardSection) {
         lock.lock()
         defer { lock.unlock() }
-        if let index = storedHazardSections.firstIndex(where: { $0.id == item.id && $0.festivalId == item.festivalId }) {
+        if let index = storedHazardSections.firstIndex(where: { $0.id == item.id && $0.festivalId == item.festivalId })
+        {
             storedHazardSections[index] = item
         } else {
             storedHazardSections.append(item)

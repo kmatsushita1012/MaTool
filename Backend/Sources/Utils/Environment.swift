@@ -15,11 +15,12 @@ struct Environment: Sendable {
     var advertiserCognitoAppClientSecret: String?
 }
 
-extension Environment: DependencyKey{
+extension Environment: DependencyKey {
     static var liveValue: Environment {
         let variables = resolvedVariables()
         guard let poolId = variables["COGNITO_USER_POOL_ID"],
-              let email = variables["COGNITO_TEST_EMAIL"] else {
+            let email = variables["COGNITO_TEST_EMAIL"]
+        else {
             if ProcessInfo.processInfo.environment["AWS_LAMBDA_FUNCTION_NAME"] != nil {
                 fatalError("Lambda環境変数 COGNITO_USER_POOL_ID と COGNITO_TEST_EMAIL を設定してください")
             }
@@ -50,7 +51,8 @@ extension Environment: DependencyKey{
             directory.appendingPathComponent("Backend/.env")
         ]
         guard let url = environmentFiles.first(where: { FileManager.default.fileExists(atPath: $0.path) }),
-              let contents = try? String(contentsOf: url, encoding: .utf8) else {
+            let contents = try? String(contentsOf: url, encoding: .utf8)
+        else {
             return variables
         }
 
@@ -70,7 +72,8 @@ extension Environment: DependencyKey{
         for line in contents.split(whereSeparator: \.isNewline) {
             let line = line.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty, !line.hasPrefix("#"),
-                  let separator = line.firstIndex(of: "=") else {
+                let separator = line.firstIndex(of: "=")
+            else {
                 continue
             }
 
@@ -79,8 +82,8 @@ extension Environment: DependencyKey{
 
             var value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespaces)
             if value.count >= 2,
-               (value.first == "\"" && value.last == "\"") ||
-               (value.first == "'" && value.last == "'") {
+                (value.first == "\"" && value.last == "\"") || (value.first == "'" && value.last == "'")
+            {
                 value.removeFirst()
                 value.removeLast()
             }
@@ -89,7 +92,7 @@ extension Environment: DependencyKey{
 
         return parsed
     }
-    
+
     static var testValue: Environment {
         liveValue
     }

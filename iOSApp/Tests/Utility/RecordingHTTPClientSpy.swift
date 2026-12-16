@@ -41,12 +41,13 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         method: String, path: String, query: [String: Any],
         accessToken: String?, isCache: Bool, body: Data?
     ) {
-        recorded.append(Call(
-            method: method, path: path,
-            query: query.mapValues { String(describing: $0) },
-            accessToken: accessToken, isCache: isCache,
-            body: body
-        ))
+        recorded.append(
+            Call(
+                method: method, path: path,
+                query: query.mapValues { String(describing: $0) },
+                accessToken: accessToken, isCache: isCache,
+                body: body
+            ))
     }
 
     private func response<Response: Decodable>() throws -> Response {
@@ -68,8 +69,9 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         } else {
             encodedBody = nil
         }
-        record(method: method, path: path, query: query,
-               accessToken: accessToken, isCache: isCache, body: encodedBody)
+        record(
+            method: method, path: path, query: query,
+            accessToken: accessToken, isCache: isCache, body: encodedBody)
         return try response()
     }
 
@@ -77,16 +79,18 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         path: String, method: String, query: [String: Any],
         accessToken: String?, isCache: Bool
     ) async throws -> Response {
-        record(method: method, path: path, query: query,
-               accessToken: accessToken, isCache: isCache, body: nil)
+        record(
+            method: method, path: path, query: query,
+            accessToken: accessToken, isCache: isCache, body: nil)
         return try response()
     }
 
     func get<Response: Decodable>(
         path: String, query: [String: Any], accessToken: String?, isCache: Bool
     ) async throws -> Response {
-        record(method: "GET", path: path, query: query,
-               accessToken: accessToken, isCache: isCache, body: nil)
+        record(
+            method: "GET", path: path, query: query,
+            accessToken: accessToken, isCache: isCache, body: nil)
         return try response()
     }
 
@@ -94,8 +98,9 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         path: String, body: Body, query: [String: Any], accessToken: String?
     ) async throws -> Response {
         let encoded = try encode(body)
-        record(method: "POST", path: path, query: query,
-               accessToken: accessToken, isCache: false, body: encoded)
+        record(
+            method: "POST", path: path, query: query,
+            accessToken: accessToken, isCache: false, body: encoded)
         return try response()
     }
 
@@ -103,8 +108,9 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         path: String, body: Body, query: [String: Any], accessToken: String?
     ) async throws {
         let encoded = try encode(body)
-        record(method: "POST", path: path, query: query,
-               accessToken: accessToken, isCache: false, body: encoded)
+        record(
+            method: "POST", path: path, query: query,
+            accessToken: accessToken, isCache: false, body: encoded)
         if shouldFail { throw Failure.requested }
     }
 
@@ -112,22 +118,25 @@ actor RecordingHTTPClientSpy: HTTPClientProtocol {
         path: String, body: Body, query: [String: Any], accessToken: String?
     ) async throws -> Response {
         let encoded = try encode(body)
-        record(method: "PUT", path: path, query: query,
-               accessToken: accessToken, isCache: false, body: encoded)
+        record(
+            method: "PUT", path: path, query: query,
+            accessToken: accessToken, isCache: false, body: encoded)
         return try response()
     }
 
     func delete<Response: Decodable>(
         path: String, query: [String: Any], accessToken: String?
     ) async throws -> Response {
-        record(method: "DELETE", path: path, query: query,
-               accessToken: accessToken, isCache: false, body: nil)
+        record(
+            method: "DELETE", path: path, query: query,
+            accessToken: accessToken, isCache: false, body: nil)
         return try response()
     }
 
     func delete(path: String, query: [String: Any], accessToken: String?) async throws {
-        record(method: "DELETE", path: path, query: query,
-               accessToken: accessToken, isCache: false, body: nil)
+        record(
+            method: "DELETE", path: path, query: query,
+            accessToken: accessToken, isCache: false, body: nil)
         if shouldFail { throw Failure.requested }
     }
 

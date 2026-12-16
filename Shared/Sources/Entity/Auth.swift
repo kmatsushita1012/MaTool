@@ -16,7 +16,7 @@ public enum UserRole: Entity {
     case guest
 }
 
-extension UserRole{
+extension UserRole {
     public var id: String? {
         switch self {
         case .headquarter(let id):

@@ -32,11 +32,14 @@ struct DistrictDashboardScreen: View {
             onSettingsTapped: { store.send(.settingsTapped) }
         )
         .modifier(DistrictDashboardDestinations(store: store))
-        .modifier(DashboardAccountDestinations(
-            changePassword: $store.scope(state: \.destination?.changePassword, action: \.destination.changePassword),
-            updateEmail: $store.scope(state: \.destination?.updateEmail, action: \.destination.updateEmail),
-            settings: $store.scope(state: \.destination?.settings, action: \.destination.settings)
-        ))
+        .modifier(
+            DashboardAccountDestinations(
+                changePassword: $store.scope(
+                    state: \.destination?.changePassword, action: \.destination.changePassword),
+                updateEmail: $store.scope(state: \.destination?.updateEmail, action: \.destination.updateEmail),
+                settings: $store.scope(state: \.destination?.settings, action: \.destination.settings)
+            )
+        )
         .sheet(item: $store.url) { url in
             ShareSheet(item: url)
         }
@@ -54,7 +57,8 @@ private struct DistrictDashboardDestinations: ViewModifier {
                     DistrictEditView(store: store)
                 }
             }
-            .navigationDestination(item: $store.scope(state: \.destination?.location, action: \.destination.location)) { store in
+            .navigationDestination(item: $store.scope(state: \.destination?.location, action: \.destination.location)) {
+                store in
                 LocationTrackingView(store: store)
             }
             .fullScreenCover(item: $store.scope(state: \.destination?.route, action: \.destination.route)) { store in

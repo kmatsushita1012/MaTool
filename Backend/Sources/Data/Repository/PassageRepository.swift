@@ -34,14 +34,14 @@ protocol PassageRepositoryProtocol: Repository where Content == RoutePassage {
 
 // MARK: - PassageRepository
 struct PassageRepository: PassageRepositoryProtocol {
-    
+
     private let store: DataStore
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
         self.store = storeFactory()
     }
-    
+
     func get(id: RoutePassage.ID) async throws -> RoutePassage? {
         let keys = PRecord.makeKeys(id)
         let records = try await store.query(
@@ -52,7 +52,7 @@ struct PassageRepository: PassageRepositoryProtocol {
 
     func query(by routeId: String) async throws -> [RoutePassage] {
         let keys = PRecord.makeKeys(routeId: routeId)
-        let records = try await store.query(queryConditions: [ keys.pk, keys.sk ], ascending: true, as: PRecord.self)
+        let records = try await store.query(queryConditions: [keys.pk, keys.sk], ascending: true, as: PRecord.self)
         return records.map(\.content)
     }
 
@@ -61,18 +61,18 @@ struct PassageRepository: PassageRepositoryProtocol {
         _ = try await store.put(record)
         return item
     }
-    
+
     func post(_ item: Shared.RoutePassage) async throws -> Shared.RoutePassage {
         let record = PRecord(item)
         _ = try await store.put(record)
         return item
     }
-    
+
     func delete(_ item: Shared.RoutePassage) async throws {
         let keys = PRecord.makeKeys(routeId: item.routeId, id: item.id)
         _ = try await store.delete(pk: keys.pk, sk: keys.sk)
     }
-    
+
     func delete(by routeId: Route.ID) async throws {
         let passages = try await query(by: routeId)
 
@@ -115,7 +115,7 @@ extension PRecord {
     static func makeKeys(routeId: String) -> (pk: QueryCondition, sk: QueryCondition) {
         (pk: .equals("pk", "\(pkPrefix)\(routeId)"), sk: .beginsWith("sk", skPrefix))
     }
-    
+
     static func makeKeys(_ id: String) -> (indexName: String, pk: QueryCondition, sk: QueryCondition) {
         (indexName: Self.typeIndex, pk: .equals("type", type), sk: .equals("sk", "\(skPrefix)\(id)"))
     }

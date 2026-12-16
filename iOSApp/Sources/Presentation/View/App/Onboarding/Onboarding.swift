@@ -11,7 +11,7 @@ import Shared
 
 @Reducer
 struct OnboardingFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         var festivals: [Festival] = []
@@ -22,30 +22,30 @@ struct OnboardingFeature {
         }
         @Shared var launchState: LaunchState
         @Shared fileprivate var appState: AppState?
-#if DEBUG
-        @Presents var debugMenu: DebugMenuFeature.State? = nil
-#endif
-        
+        #if DEBUG
+            @Presents var debugMenu: DebugMenuFeature.State? = nil
+        #endif
+
         var festivalErrorMessaage: String?
         var isFestivalLoading: Bool = false
         var isDistrictLoading: Bool = false
-        
+
         init(launchState: Shared<LaunchState>, appState: Shared<AppState?>) {
             self._launchState = launchState
             self._appState = appState
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case onAppear
         case festivalsLoaded(AppResult<[Festival]>)
         case delegate(Delegate)
-#if DEBUG
-        case debugMenuTapped
-        case debugMenu(PresentationAction<DebugMenuFeature.Action>)
-#endif
+        #if DEBUG
+            case debugMenuTapped
+            case debugMenu(PresentationAction<DebugMenuFeature.Action>)
+        #endif
         case externalGuestTapped
         case adminTapped
         case districtSelected(District)
@@ -57,11 +57,11 @@ struct OnboardingFeature {
         case continueAsGuest
         case districtSelected(Route.ID?)
     }
-    
+
     @Dependency(SelectFestivalUseCaseKey.self) var selectFestivalUseCase
     @Dependency(SelectDistrictUseCaseKey.self) var selectDistrictUseCase
     @Dependency(FetchFestivalListUseCaseKey.self) var fetchFestivalListUseCase
-    
+
     var body: some ReducerOf<OnboardingFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -78,13 +78,13 @@ struct OnboardingFeature {
                 return .none
             case .delegate:
                 return .none
-#if DEBUG
-            case .debugMenuTapped:
-                state.debugMenu = DebugMenuFeature.State()
-                return .none
-            case .debugMenu:
-                return .none
-#endif
+            #if DEBUG
+                case .debugMenuTapped:
+                    state.debugMenu = DebugMenuFeature.State()
+                    return .none
+                case .debugMenu:
+                    return .none
+            #endif
             case .binding(\.selectedFestival):
                 guard let festival = state.selectedFestival else { return .none }
                 state.isFestivalLoading = true
@@ -101,10 +101,10 @@ struct OnboardingFeature {
                     state.festivalErrorMessaage = "祭典を選択してください。"
                     return .none
                 }
-                state.$launchState.withLock{ $0 = .festival(.guest) }
+                state.$launchState.withLock { $0 = .festival(.guest) }
                 return .send(.delegate(.continueAsGuest))
             case .districtSelected(let district):
-                guard let festival = state.selectedFestival, district.festivalId == festival.id  else {
+                guard let festival = state.selectedFestival, district.festivalId == festival.id else {
                     state.festivalErrorMessaage = "祭典を選択してください。"
                     return .none
                 }
@@ -121,7 +121,7 @@ struct OnboardingFeature {
                 return .none
             case .districtDidSet(.success(.selected(let routeId))):
                 state.isDistrictLoading = false
-                state.$launchState.withLock{ $0 = .district(.guest, routeId) }
+                state.$launchState.withLock { $0 = .district(.guest, routeId) }
                 return .send(.delegate(.districtSelected(routeId)))
             case .districtDidSet(.success(.unavailable)), .districtDidSet(.success(.notAllowed)):
                 state.isDistrictLoading = false
@@ -135,10 +135,10 @@ struct OnboardingFeature {
                 return .none
             }
         }
-#if DEBUG
-        .ifLet(\.$debugMenu, action: \.debugMenu) {
-            DebugMenuFeature()
-        }
-#endif
+        #if DEBUG
+            .ifLet(\.$debugMenu, action: \.debugMenu) {
+                DebugMenuFeature()
+            }
+        #endif
     }
 }

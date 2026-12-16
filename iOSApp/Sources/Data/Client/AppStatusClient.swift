@@ -25,35 +25,40 @@ extension DependencyValues {
 
 // MARK: - AppStatusClientProtocol
 protocol AppStatusClientProtocol {
+    func currentVersion() -> String
     func checkStatus() async -> StatusCheckResult?
     func checkStatus(currentVersion: String) async -> StatusCheckResult?
-    static func getCurrentVersion() -> String
 }
 
 // MARK: - AppStatusClient
 actor AppStatusClient: AppStatusClientProtocol {
-    
+
     private var status: AppStatus?
     private let urlString: String
     private let session: URLSession
+
+    nonisolated func currentVersion() -> String {
+        Self.getCurrentVersion()
+    }
 
     init(urlString: String, session: URLSession = .shared, cachedStatus: AppStatus? = nil) {
         self.urlString = urlString
         self.session = session
         self.status = cachedStatus
     }
-    
+
     func checkStatus() async -> StatusCheckResult? {
         let currentVersion = Self.getCurrentVersion()
         return await checkStatus(currentVersion: currentVersion)
     }
 
     func checkStatus(currentVersion: String) async -> StatusCheckResult? {
-        guard  let status = await fetchIfNeeded() else { return nil}
+        guard let status = await fetchIfNeeded() else { return nil }
         let version = currentVersion
 
         if let maintenance = status.maintenance,
-            maintenance.until > Date() {
+            maintenance.until > Date()
+        {
             return .maintenance(message: maintenance.message, until: maintenance.until)
         }
         if !version.isVersion(greaterThanOrEqualTo: status.update.ios.requiredVersion) {
@@ -77,7 +82,8 @@ actor AppStatusClient: AppStatusClientProtocol {
         }
         let (data, response) = try await session.data(from: url)
         guard let httpResp = response as? HTTPURLResponse,
-              (200..<300).contains(httpResp.statusCode) else {
+            (200..<300).contains(httpResp.statusCode)
+        else {
             throw URLError(.badServerResponse)
         }
         let decoder = JSONDecoder()
@@ -90,9 +96,9 @@ actor AppStatusClient: AppStatusClientProtocol {
 
     static func getCurrentVersion() -> String {
         #if DEBUG
-        "9.9.9"
+            "9.9.9"
         #else
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+            Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
         #endif
     }
 }

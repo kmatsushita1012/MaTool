@@ -100,7 +100,9 @@ struct SponsorshipDataFetcherTests {
         let lookupCall = try #require(await lookupClient.calls().first)
         #expect(lookupCall.path == "/purchases/lookup")
         #expect(lookupCall.method == "POST")
-        #expect(try JSONDecoder().decode(PurchaseLookupRequest.self, from: #require(lookupCall.body)).signedTransactionInfo == "lookup-jws")
+        #expect(
+            try JSONDecoder().decode(PurchaseLookupRequest.self, from: #require(lookupCall.body)).signedTransactionInfo
+                == "lookup-jws")
 
         let entitlement = SponsorshipEntitlementResponse(editionId: "edition", plan: .silver)
         let entitlementClient = try RecordingHTTPClientSpy(response: entitlement)
@@ -115,7 +117,9 @@ struct SponsorshipDataFetcherTests {
         #expect(actualEntitlement.plan == .silver)
         let entitlementCall = try #require(await entitlementClient.calls().first)
         #expect(entitlementCall.path == "/festivals/festival/sponsorships/entitlement")
-        #expect(try JSONDecoder().decode(SponsorshipEntitlementRequest.self, from: #require(entitlementCall.body)).signedTransactionInfos == ["silver-jws"])
+        #expect(
+            try JSONDecoder().decode(SponsorshipEntitlementRequest.self, from: #require(entitlementCall.body))
+                .signedTransactionInfos == ["silver-jws"])
     }
 
     @Test("広告主向け読取では認証Token取得失敗時にHTTPを呼ばない")
@@ -137,7 +141,9 @@ struct SponsorshipDataFetcherTests {
 }
 
 private func purchaseResult() -> PurchaseResult {
-    PurchaseResult(transactionId: "transaction", sponsorship: Sponsorship(
-        id: "sponsorship", editionId: "edition", name: "Sponsor", plan: .gold, grantedAt: .distantPast
-    ))
+    PurchaseResult(
+        transactionId: "transaction",
+        sponsorship: Sponsorship(
+            id: "sponsorship", editionId: "edition", name: "Sponsor", plan: .gold, grantedAt: .distantPast
+        ))
 }

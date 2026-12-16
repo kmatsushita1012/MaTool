@@ -13,7 +13,9 @@ struct RouteEditFeatureTests {
         initial.alert = .delete(AlertFeature.delete())
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.alert(.presented(.delete(.cancelTapped))))
@@ -88,7 +90,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.previewPrepared(.success(item)))
@@ -185,11 +189,12 @@ struct RouteEditFeatureTests {
                 currentRouteId: editedRoute.id
             )
         )
-        let appState = Shared<AppState?>(value: AppState(
-            festivalState: festivalState,
-            districtState: districtState,
-            routeState: RouteState(route: editedRoute, points: [], passages: [])
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalState: festivalState,
+                districtState: districtState,
+                routeState: RouteState(route: editedRoute, points: [], passages: [])
+            ))
         let initialState = try RouteEditFeature.State(mode: .update, route: editedRoute, appState: appState)
         let store = TestStore(initialState: initialState) {
             RouteEditFeature()
@@ -245,9 +250,10 @@ struct RouteEditFeatureTests {
             ),
             RoutePassage(id: "memo", routeId: route.id, memo: "自由入力", order: 2)
         ]
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [route], points: points, passages: passages, currentRouteId: route.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], points: points, passages: passages, currentRouteId: route.id
+            ))
         let initial = try RouteEditFeature.State(mode: .update, route: route, appState: appState)
 
         #expect(initial.passages.map(\.id) == ["active", "memo"])
@@ -314,7 +320,9 @@ struct RouteEditFeatureTests {
         let initial = try makeState(mode: .update)
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let routeId = initial.route.id
 
         await store.send(.cancelTapped)
@@ -329,7 +337,9 @@ struct RouteEditFeatureTests {
         let initial = try makeState(mode: .update)
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.route.description, "新しい経路説明"))) {
             $0.route.description = "新しい経路説明"
@@ -382,7 +392,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.autoPassageTapped)
@@ -409,7 +421,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         let coordinate = Coordinate(latitude: 35.1, longitude: 139.2)
 
@@ -423,13 +437,16 @@ struct RouteEditFeatureTests {
     @Test("移動モードは既存点の座標だけを更新し完了時に追加モードへ戻す")
     @MainActor
     func movingPointUpdatesPositionWithoutNewID() async throws {
-        let point = Point(id: "one", routeId: "route",
-                          coordinate: Coordinate(latitude: 35, longitude: 139))
+        let point = Point(
+            id: "one", routeId: "route",
+            coordinate: Coordinate(latitude: 35, longitude: 139))
         var state = try makeState(mode: .create, points: [point])
         state.operation = .move(0)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         let target = Coordinate(latitude: 35.5, longitude: 139.5)
@@ -448,7 +465,9 @@ struct RouteEditFeatureTests {
         state.operation = .move(-1)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.mapLongPressed(Coordinate(latitude: 35, longitude: 139)))
         #expect(store.state.operation == .move(-1))
         #expect(store.state.points.isEmpty)
@@ -458,15 +477,19 @@ struct RouteEditFeatureTests {
     @Test("途中挿入は既存点を保持して選択位置に新規点を作る")
     @MainActor
     func insertingPointBetweenExistingPoints() async throws {
-        let first = Point(id: "first", routeId: "route",
-                          coordinate: Coordinate(latitude: 35, longitude: 139))
-        let last = Point(id: "last", routeId: "route",
-                         coordinate: Coordinate(latitude: 36, longitude: 140))
+        let first = Point(
+            id: "first", routeId: "route",
+            coordinate: Coordinate(latitude: 35, longitude: 139))
+        let last = Point(
+            id: "last", routeId: "route",
+            coordinate: Coordinate(latitude: 36, longitude: 140))
         var state = try makeState(mode: .create, points: [first, last])
         state.operation = .insert(1)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.mapLongPressed(Coordinate(latitude: 35.5, longitude: 139.5)))
         #expect(store.state.points.count == 3)
@@ -484,7 +507,9 @@ struct RouteEditFeatureTests {
         state.operation = .insert(2)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.mapLongPressed(Coordinate(latitude: 35, longitude: 139)))
         #expect(store.state.points.isEmpty)
         #expect(store.state.operation == .insert(2))
@@ -498,7 +523,9 @@ struct RouteEditFeatureTests {
         state.loadingAction = .history
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.historyPrepared(.success([]))) {
             $0.loadingAction = nil
             $0.destination = .history([])
@@ -509,7 +536,9 @@ struct RouteEditFeatureTests {
         state.loadingAction = .history
         let failing = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         failing.exhaustivity = .off
         await failing.send(.historyPrepared(.failure(.be(.network("offline")))))
         #expect(failing.state.loadingAction == nil)
@@ -523,7 +552,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .update)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.partialTapped)
         #expect(store.state.loadingAction == nil)
@@ -537,7 +568,9 @@ struct RouteEditFeatureTests {
         let newStoreInitial = try makeState(mode: .create)
         let newStore = TestStore(initialState: newStoreInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         newStore.exhaustivity = .off
         await newStore.send(.deleteTapped)
         #expect(newStore.state.alert != nil)
@@ -547,7 +580,9 @@ struct RouteEditFeatureTests {
 
         let existingStore = TestStore(initialState: existingStoreInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         existingStore.exhaustivity = .off
         await existingStore.send(.deleteTapped)
         #expect(existingStore.state.alert?.delete != nil)
@@ -560,7 +595,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.passageAddTapped) {
             $0.destination = .passage
         }
@@ -578,7 +615,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.passageAddTapped)
         await store.send(.passageSelected(districtId: "town", memo: "turn left"))
@@ -596,11 +635,12 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .preview)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.modified(.success))
         await store.finish()
     }
-
 
     @Test("点追加後のUndoとRedoは座標履歴を往復し操作モードを初期化する")
     @MainActor
@@ -608,7 +648,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         let coordinate = Coordinate(latitude: 35.1, longitude: 139.1)
 
@@ -636,7 +678,9 @@ struct RouteEditFeatureTests {
         let entry = try #require(state.pointEntries.first)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.pointTapped(entry))
@@ -651,7 +695,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.saveTapped)
@@ -666,7 +712,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.passageSelected(districtId: "first", memo: "first"))
@@ -684,7 +732,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .create)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.passageSelected(districtId: "first", memo: "first"))
@@ -712,7 +762,9 @@ struct RouteEditFeatureTests {
             state.loadingAction = loading
             let store = TestStore(initialState: state) {
                 RouteEditFeature()
-            } withDependencies: { $0.installTestSpies() }
+            } withDependencies: {
+                $0.installTestSpies()
+            }
             store.exhaustivity = .off
 
             await store.send(action)
@@ -729,7 +781,9 @@ struct RouteEditFeatureTests {
         state.alert = .notice(.notice("Editing is paused"))
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.alert(.presented(.notice(.okTapped))))
@@ -744,7 +798,9 @@ struct RouteEditFeatureTests {
         let storeInitial = try makeState(mode: .preview)
         let store = TestStore(initialState: storeInitial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.modified(.failure(.be(.network("offline")))))
@@ -759,7 +815,9 @@ struct RouteEditFeatureTests {
         state.district.isEditable = false
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onAppear)
@@ -769,7 +827,9 @@ struct RouteEditFeatureTests {
         state.mode = .preview
         let preview = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await preview.send(.onAppear)
         #expect(preview.state.alert == nil)
         await preview.finish()
@@ -819,7 +879,9 @@ struct RouteEditFeatureTests {
         state.passageInsertIndex = -1
         let store = TestStore(initialState: state) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.passageSelected(districtId: "b", memo: "second"))
@@ -832,7 +894,6 @@ struct RouteEditFeatureTests {
         #expect(store.state.destination == nil)
         await store.finish()
     }
-
 
     @Test("有効な経路の保存は新規と更新それぞれのUseCaseへ整列した地点を渡す")
     @MainActor
@@ -905,9 +966,11 @@ struct RouteEditFeatureTests {
 
         await store.send(.copyTapped)
         await store.receive(.historyPrepared(.success(history)))
-        #expect(store.state.destination == .history([
-            EditionRouteGroup(edition: AppStateFixture.edition(), entries: [sourceEntry])
-        ]))
+        #expect(
+            store.state.destination
+                == .history([
+                    EditionRouteGroup(edition: AppStateFixture.edition(), entries: [sourceEntry])
+                ]))
         #expect(await spy.calls == ["district:edition"])
         await store.finish()
     }
@@ -926,7 +989,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.point(.presented(.moveTapped)))
@@ -952,7 +1017,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.point(.presented(.deleteTapped)))
@@ -960,7 +1027,6 @@ struct RouteEditFeatureTests {
         #expect(store.state.point == nil)
         await store.finish()
     }
-
 
     @Test("地点確定時は編集済み座標を保存し選択画面を閉じる")
     @MainActor
@@ -978,7 +1044,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.point(.presented(.doneTapped)))
@@ -986,7 +1054,6 @@ struct RouteEditFeatureTests {
         #expect(store.state.point == nil)
         await store.finish()
     }
-
 
     @Test("削除確認後は対象ルートIDをUseCaseへ渡し失敗時は警告して編集を残す")
     @MainActor
@@ -1012,7 +1079,6 @@ struct RouteEditFeatureTests {
         #expect(await spy.deletedIDs == ["route"])
         await store.finish()
     }
-
 
     @Test("経路プレビューの修正確定では保存APIを呼ばず元画面へ結果を返す")
     @MainActor
@@ -1045,7 +1111,6 @@ struct RouteEditFeatureTests {
         await store.finish()
     }
 
-
     @Test("地区領域の表示はプレビューモードかつポリゴンがある場合のみ切替可能")
     @MainActor
     func districtAreaOverlayToggleRespectsPreviewAvailability() async throws {
@@ -1064,7 +1129,9 @@ struct RouteEditFeatureTests {
         ]
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.districtAreaOverlayTapped) {
             $0.isDistrictAreaOverlayVisible = true
@@ -1078,12 +1145,13 @@ struct RouteEditFeatureTests {
         initial.mode = .update
         let updateStore = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await updateStore.send(.districtAreaOverlayTapped)
         #expect(!updateStore.state.isDistrictAreaOverlayVisible)
         await updateStore.finish()
     }
-
 
     @Test("出力時にセッションが解放されていた場合は全体・部分とも画像化せず理由を通知する")
     @MainActor
@@ -1091,9 +1159,10 @@ struct RouteEditFeatureTests {
         let route = AppStateFixture.route()
         let error = AppError.export(.notFound("必要な情報の取得に失敗しました。"))
         for partial in [false, true] {
-            let shared = Shared<AppState?>(value: AppStateFixture.state(
-                routes: [route], currentRouteId: route.id
-            ))
+            let shared = Shared<AppState?>(
+                value: AppStateFixture.state(
+                    routes: [route], currentRouteId: route.id
+                ))
             var initial = try RouteEditFeature.State(
                 mode: .update, route: route, appState: shared
             )
@@ -1101,7 +1170,9 @@ struct RouteEditFeatureTests {
             shared.withLock { $0 = nil }
             let store = TestStore(initialState: initial) {
                 RouteEditFeature()
-            } withDependencies: { $0.installTestSpies() }
+            } withDependencies: {
+                $0.installTestSpies()
+            }
             store.exhaustivity = .off
 
             await store.send(partial ? .partialTapped : .wholeTapped)
@@ -1112,7 +1183,6 @@ struct RouteEditFeatureTests {
             await store.finish()
         }
     }
-
 
     @Test("経由点の前後挿入は選択した地点の位置を維持して挿入インデックスを決める")
     @MainActor
@@ -1137,7 +1207,9 @@ struct RouteEditFeatureTests {
             )
             let store = TestStore(initialState: initial) {
                 RouteEditFeature()
-            } withDependencies: { $0.installTestSpies() }
+            } withDependencies: {
+                $0.installTestSpies()
+            }
             store.exhaustivity = .off
 
             await store.send(.point(.presented(action)))
@@ -1162,7 +1234,9 @@ struct RouteEditFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.point(.presented(.insertAfterTapped)))
@@ -1202,14 +1276,14 @@ struct RouteEditFeatureTests {
         points: [Point] = []
     ) throws -> RouteEditFeature.State {
         let route = AppStateFixture.route()
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [route], points: points, currentRouteId: route.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], points: points, currentRouteId: route.id
+            ))
         return try RouteEditFeature.State(mode: mode, route: route, appState: appState)
     }
 
 }
-
 
 private actor RouteEditSuccessfulSaveSpy: CreateRouteUseCaseProtocol, UpdateRouteUseCaseProtocol {
     private(set) var kinds: [String] = []
@@ -1279,7 +1353,6 @@ private actor RouteEditHistoryUseCaseSpy: FetchRouteHistoryUseCaseProtocol {
         return history
     }
 }
-
 
 private actor RouteEditSuccessfulDeleteSpy: DeleteRouteUseCaseProtocol {
     private(set) var deletedIDs: [Route.ID] = []

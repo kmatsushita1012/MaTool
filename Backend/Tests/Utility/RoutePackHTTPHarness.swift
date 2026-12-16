@@ -40,7 +40,9 @@ struct RoutePackHTTPHarness {
             $0[RouteUsecaseKey.self] = RouteUsecase()
             $0[RouteControllerKey.self] = RouteController()
         } operation: {
-            let app = Application { DistrictRouter(); OtherRouter() }
+            let app = Application {
+                DistrictRouter(); OtherRouter()
+            }
             var request = Application.Request.make(method: method, path: path, body: body)
             request.user = .district("district-1")
             return await app.handle(request)

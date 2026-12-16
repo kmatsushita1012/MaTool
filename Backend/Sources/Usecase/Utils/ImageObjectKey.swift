@@ -34,8 +34,9 @@ struct ImageObjectKey: Sendable, Equatable {
         let hex = Array("0123456789ABCDEF".utf8)
         var result: [UInt8] = []
         for byte in value.utf8 {
-            if (65...90).contains(byte) || (97...122).contains(byte) ||
-                (48...57).contains(byte) || byte == 45 || byte == 95 {
+            if (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte) || byte == 45
+                || byte == 95
+            {
                 result.append(byte)
             } else {
                 result.append(contentsOf: [37, hex[Int(byte >> 4)], hex[Int(byte & 15)]])

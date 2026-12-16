@@ -116,7 +116,6 @@ struct EditionEditContentView: View {
     }
 }
 
-
 #Preview {
     EditionEditContentView(
         editionYear: 2026,

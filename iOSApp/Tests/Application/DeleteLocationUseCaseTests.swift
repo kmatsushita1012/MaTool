@@ -16,15 +16,18 @@ struct DeleteLocationUseCaseTests {
             id: "two", districtId: "other",
             coordinate: Coordinate(latitude: 36, longitude: 140)
         )
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            districts: [AppStateFixture.district(), AppStateFixture.district(id: "other")],
-            locations: [first, second]
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                districts: [AppStateFixture.district(), AppStateFixture.district(id: "other")],
+                locations: [first, second]
+            ))
         let spy = LocationDataFetcherSpy(response: first)
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { DeleteLocationUseCase() }
+        } operation: {
+            DeleteLocationUseCase()
+        }
 
         try await useCase(districtId: "district", appState: state)
 
@@ -44,7 +47,9 @@ struct DeleteLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { DeleteLocationUseCase() }
+        } operation: {
+            DeleteLocationUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(districtId: "district", appState: state)
@@ -63,7 +68,9 @@ struct DeleteLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { DeleteLocationUseCase() }
+        } operation: {
+            DeleteLocationUseCase()
+        }
 
         try await useCase(districtId: "district", appState: state)
         #expect(state.wrappedValue == nil)

@@ -66,8 +66,9 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         var result: [AdvertiserSponsorship] = []
         for sponsorship in owned where sponsorship.revokedAt == nil {
             guard let edition = try await editions.get(id: sponsorship.editionId),
-                  let active = try await activeEditions.get(festivalId: edition.festivalId),
-                  active.editionId == edition.id else { continue }
+                let active = try await activeEditions.get(festivalId: edition.festivalId),
+                active.editionId == edition.id
+            else { continue }
             result.append(AdvertiserSponsorship(festivalId: edition.festivalId, sponsorship: sponsorship))
         }
         return result.sorted {
@@ -96,8 +97,9 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
     private func activeEdition(festivalId: Festival.ID) async throws -> Edition? {
         guard let active = try await activeEditions.get(festivalId: festivalId),
-              let edition = try await editions.get(id: active.editionId),
-              edition.festivalId == festivalId else { return nil }
+            let edition = try await editions.get(id: active.editionId),
+            edition.festivalId == festivalId
+        else { return nil }
         return edition
     }
 

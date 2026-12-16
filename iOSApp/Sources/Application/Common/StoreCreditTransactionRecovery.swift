@@ -9,8 +9,9 @@ func recoverUnfinishedStoreCreditPurchases(
     let transactions = await storeKitClient.unfinishedTransactions()
     for transaction in transactions {
         guard legacyProductIDs.contains(transaction.productId),
-              let appAccountToken = transaction.appAccountToken,
-              let store = stores.first(where: { $0.purchaseAccountToken == appAccountToken }) else {
+            let appAccountToken = transaction.appAccountToken,
+            let store = stores.first(where: { $0.purchaseAccountToken == appAccountToken })
+        else {
             continue
         }
         do {

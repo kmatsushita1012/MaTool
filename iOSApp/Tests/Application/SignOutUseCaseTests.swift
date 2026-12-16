@@ -36,10 +36,12 @@ struct SignOutUseCaseTests {
         let rebuiltState = try #require(appState.wrappedValue)
         #expect(launchState == .district(.guest, fixture.route.id))
         #expect(initializeSpy.callCount == 0)
-        #expect(Set(await dataFetcher.requests) == Set([
-            "festivalFromDistrict:\(fixture.district.id)",
-            "district:\(fixture.district.id):period:nil"
-        ]))
+        #expect(
+            Set(await dataFetcher.requests)
+                == Set([
+                    "festivalFromDistrict:\(fixture.district.id)",
+                    "district:\(fixture.district.id):period:nil"
+                ]))
         #expect(await sessionCoordinator.sessionStarts == 1)
         #expect(rebuiltState.sessionId != fixture.oldAppState.sessionId)
         #expect(rebuiltState.districtLoadRequestId != fixture.oldAppState.districtLoadRequestId)
@@ -83,10 +85,12 @@ struct SignOutUseCaseTests {
         #expect(isError(launchState))
         #expect(initializeSpy.callCount == 0)
         #expect(appState.wrappedValue == nil)
-        #expect(Set(await dataFetcher.requests) == Set([
-            "festivalFromDistrict:\(fixture.district.id)",
-            "district:\(fixture.district.id):period:nil"
-        ]))
+        #expect(
+            Set(await dataFetcher.requests)
+                == Set([
+                    "festivalFromDistrict:\(fixture.district.id)",
+                    "district:\(fixture.district.id):period:nil"
+                ]))
     }
 
     @Test("一致する現行トークンの401は地区共有を停止して祭典ゲストへ戻す")
@@ -109,7 +113,9 @@ struct SignOutUseCaseTests {
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneSessionCoordinatorKey.self] = sessionCoordinator
             $0.locationUsecase = location
-        } operation: { SignOutUseCase() }
+        } operation: {
+            SignOutUseCase()
+        }
 
         let result = await useCase.forceSignOut(
             appState: appState,
@@ -142,7 +148,9 @@ struct SignOutUseCaseTests {
             $0.authProvider = auth
             $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: true)
             $0.locationUsecase = location
-        } operation: { SignOutUseCase() }
+        } operation: {
+            SignOutUseCase()
+        }
 
         let result = await useCase.forceSignOut(
             appState: appState,
@@ -168,7 +176,9 @@ struct SignOutUseCaseTests {
             $0.installTestSpies()
             $0.authProvider = auth
             $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: false)
-        } operation: { SignOutUseCase() }
+        } operation: {
+            SignOutUseCase()
+        }
 
         let result = await useCase.forceSignOut(
             appState: appState,
@@ -195,9 +205,9 @@ struct SignOutUseCaseTests {
         authProvider.signOut = { throw SignOutFixtureError.failed }
         await #expect(throws: SignOutFixtureError.failed) {
             try await withDependencies {
-            $0.installTestSpies()
-            $0.authProvider = authProvider
-            $0[SceneDataFetcherKey.self] = dataFetcher
+                $0.installTestSpies()
+                $0.authProvider = authProvider
+                $0[SceneDataFetcherKey.self] = dataFetcher
             } operation: {
                 try await SignOutUseCase()(appState: appState)
             }
@@ -207,7 +217,6 @@ struct SignOutUseCaseTests {
         #expect(initializeSpy.callCount == 0)
         #expect(await dataFetcher.requests.isEmpty)
     }
-
 
     @Test("祭典未選択時のログアウトはOnboardingに戻りAppStateを削除する")
     func noFestivalSelectionReturnsOnboarding() async throws {
@@ -393,22 +402,4 @@ private struct SignOutFixture {
 
 private enum SignOutFixtureError: Error {
     case failed
-}
-
-private struct SupersedingLogoutFetcherSpy: SceneDataFetcherProtocol {
-    let response: LaunchFestivalPack
-    let sessionCoordinator: SceneSessionCoordinatorSpy
-
-    func launchFestival(festivalId: Festival.ID) async throws -> LaunchFestivalPack {
-        _ = await sessionCoordinator.beginSession()
-        return response
-    }
-
-    func launchFestival(districtId: District.ID) async throws -> LaunchFestivalPack {
-        throw CancellationError()
-    }
-
-    func launchDistrict(districtId: District.ID, periodId: Period.ID?) async throws -> LaunchDistrictPack {
-        throw CancellationError()
-    }
 }

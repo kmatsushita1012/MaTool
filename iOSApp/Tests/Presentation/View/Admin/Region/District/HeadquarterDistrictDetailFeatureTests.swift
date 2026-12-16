@@ -34,7 +34,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         initial.alert = .error("通信エラー")
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.dismiss))
@@ -54,7 +56,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         let original = initial.district.name
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.district.name, "編集中の新しい地区名"))) {
             $0.district.name = "編集中の新しい地区名"
@@ -130,7 +134,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         initial.routeDrafts[route.id] = RouteDraft(route: route, points: [], passages: [])
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routeSelected(.init(period: AppStateFixture.period(), route: route)))
@@ -148,13 +154,17 @@ struct HeadquarterDistrictDetailFeatureTests {
     @MainActor
     func reactivationLoadsOperationalState() async {
         let district = AppStateFixture.district()
-        let loadSpy = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
-        ))
+        let loadSpy = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
         var initial = HeadquarterDistrictDetailFeature.State(
-            district, appState: Shared(value: Optional(AppStateFixture.state(
-                districts: [district], selectedDistrictId: nil
-            )))
+            district,
+            appState: Shared(
+                value: Optional(
+                    AppStateFixture.state(
+                        districts: [district], selectedDistrictId: nil
+                    )))
         )
         initial.isEditable = true
         let store = TestStore(initialState: initial) {
@@ -181,18 +191,21 @@ struct HeadquarterDistrictDetailFeatureTests {
     @MainActor
     func deactivationDiscardsRouteDraftsBeforeReactivation() async {
         let district = AppStateFixture.district()
-        let appState = Shared<AppState?>(value: Optional(AppStateFixture.state(
-            districts: [district], selectedDistrictId: nil
-        )))
+        let appState = Shared<AppState?>(
+            value: Optional(
+                AppStateFixture.state(
+                    districts: [district], selectedDistrictId: nil
+                )))
         let route = AppStateFixture.route()
         var initial = HeadquarterDistrictDetailFeature.State(district, appState: appState)
         initial.routeDrafts[route.id] = RouteDraft(route: route, points: [], passages: [])
         initial.isEditable = true
         initial.isLoading = true
         initial.isSaving = true
-        let loadSpy = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
-        ))
+        let loadSpy = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
         } withDependencies: {
@@ -230,11 +243,15 @@ struct HeadquarterDistrictDetailFeatureTests {
     func editTappedRefreshesDistrict() async {
         var oldDistrict = AppStateFixture.district()
         oldDistrict.name = "old"
-        let store = TestStore(initialState: HeadquarterDistrictDetailFeature.State(
-            oldDistrict, appState: Shared<AppState?>(value: AppStateFixture.state())
-        )) {
+        let store = TestStore(
+            initialState: HeadquarterDistrictDetailFeature.State(
+                oldDistrict, appState: Shared<AppState?>(value: AppStateFixture.state())
+            )
+        ) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.editTapped)
         #expect(store.state.isEditable)
@@ -247,7 +264,9 @@ struct HeadquarterDistrictDetailFeatureTests {
     func reissueTappedKeepsDistrictIdentity() async {
         let store = TestStore(initialState: makeState()) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.reissueTapped)
         #expect(store.state.destination?.reissue?.districtId == AppStateFixture.district().id)
@@ -259,7 +278,9 @@ struct HeadquarterDistrictDetailFeatureTests {
     func resetEmptyDraftsIsNoop() async {
         let store = TestStore(initialState: makeState()) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.resetDraftsTapped)
         #expect(store.state.routeDrafts.isEmpty)
         await store.finish()
@@ -274,7 +295,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         state.isSaving = true
         let store = TestStore(initialState: state) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         var updated = AppStateFixture.district()
         updated.name = "updated by server"
 
@@ -295,7 +318,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.routeReceived(.success(nil))) {
             $0.isLoading = false
         }
@@ -310,7 +335,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         state.activeExportKind = .table
         let store = TestStore(initialState: state) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let url = URL(fileURLWithPath: "/tmp/export.pdf")
         await store.send(.batchExportReceived(.success(url))) {
             $0.activeExportKind = nil
@@ -325,7 +352,9 @@ struct HeadquarterDistrictDetailFeatureTests {
     func tableExportCompletesAndStoresURL() async {
         let store = TestStore(initialState: makeState()) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let expectedURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(store.state.district.pdfFileName(suffix: "_行動表"))
 
@@ -353,7 +382,9 @@ struct HeadquarterDistrictDetailFeatureTests {
             state.activeExportKind = .submission
             let store = TestStore(initialState: state) {
                 HeadquarterDistrictDetailFeature()
-            } withDependencies: { $0.installTestSpies() }
+            } withDependencies: {
+                $0.installTestSpies()
+            }
             let action: HeadquarterDistrictDetailFeature.Action
             switch kind {
             case 0: action = .updateReceived(.failure(error))
@@ -468,14 +499,15 @@ struct HeadquarterDistrictDetailFeatureTests {
         initial.routeDrafts[route.id] = RouteDraft(route: route, points: [], passages: [])
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.resetDraftsTapped) {
             $0.routeDrafts = [:]
         }
         #expect(store.state.district.id == "district")
         await store.finish()
     }
-
 
     @Test("経路プレビュー内の修正完了で未保存のRouteと点・通過町をドラフトに保持する")
     @MainActor
@@ -502,13 +534,16 @@ struct HeadquarterDistrictDetailFeatureTests {
         var initial = HeadquarterDistrictDetailFeature.State(
             AppStateFixture.district(), appState: appState
         )
-        initial.destination = .route(try RouteEditFeature.State(
-            mode: .preview, draft: draft, appState: appState
-        ))
+        initial.destination = .route(
+            try RouteEditFeature.State(
+                mode: .preview, draft: draft, appState: appState
+            ))
         #expect(initial.destination?.route?.passages.map(\.id) == ["passage-1", "memo-passage"])
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.route(.modified(.success)))))
@@ -523,10 +558,11 @@ struct HeadquarterDistrictDetailFeatureTests {
     func routeListUsesUnsavedDraftOverrides() {
         let original = AppStateFixture.route(description: "server")
         let another = AppStateFixture.route(id: "another", periodId: "second-period", description: "other")
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            periods: [AppStateFixture.period(), AppStateFixture.period(id: "second-period", day: 4)],
-            routes: [original, another]
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                periods: [AppStateFixture.period(), AppStateFixture.period(id: "second-period", day: 4)],
+                routes: [original, another]
+            ))
         var state = HeadquarterDistrictDetailFeature.State(
             AppStateFixture.district(), appState: appState
         )
@@ -537,12 +573,14 @@ struct HeadquarterDistrictDetailFeatureTests {
         )
 
         let slots = state.routes
-        #expect(slots.contains {
-            $0.route?.id == original.id && $0.route?.description == "draft"
-        })
-        #expect(slots.contains {
-            $0.route?.id == another.id && $0.route?.description == "other"
-        })
+        #expect(
+            slots.contains {
+                $0.route?.id == original.id && $0.route?.description == "draft"
+            })
+        #expect(
+            slots.contains {
+                $0.route?.id == another.id && $0.route?.description == "other"
+            })
     }
 
     @Test("地区保存のUseCaseが失敗すると編集中状態とドラフトを維持したまま理由を表示する")
@@ -571,7 +609,6 @@ struct HeadquarterDistrictDetailFeatureTests {
         await store.finish()
     }
 
-
     @Test("削除された期間に属する経路パックは画面を開かず取得エラーを表示する")
     @MainActor
     func obsoletePeriodRouteCannotBePreviewed() async {
@@ -581,7 +618,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         initial.isLoading = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.routeReceived(.success(pack)))
@@ -600,7 +639,9 @@ struct HeadquarterDistrictDetailFeatureTests {
         )
         let store = TestStore(initialState: state) {
             HeadquarterDistrictDetailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.editTapped) { $0.isEditable = true }
         #expect(store.state.district.name == "offline-name")
         await store.finish()
@@ -621,9 +662,11 @@ struct HeadquarterDistrictDetailFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.routeSelected(.init(
-            period: AppStateFixture.period(), route: route
-        )))
+        await store.send(
+            .routeSelected(
+                .init(
+                    period: AppStateFixture.period(), route: route
+                )))
         #expect(store.state.destination == nil)
         #expect(!store.state.isLoading)
         #expect(await load.ids.isEmpty)

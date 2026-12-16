@@ -407,7 +407,8 @@ struct DistrictUsecaseTest {
                 guard year == nowYear else { return [] }
                 return [
                     Route.mock(id: "route-1", districtId: current.id, periodId: currentYearPeriod.id, visibility: .all),
-                    Route.mock(id: "route-2", districtId: current.id, periodId: currentYearPeriod.id, visibility: .route),
+                    Route.mock(
+                        id: "route-2", districtId: current.id, periodId: currentYearPeriod.id, visibility: .route)
                 ]
             },
             putHandler: {

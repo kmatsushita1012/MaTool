@@ -33,6 +33,7 @@ struct SettingsFeature {
     @ObservableState
     struct State: Equatable {
         var userRole: UserRole
+        var appVersion: String
         var festivals: [Festival] = []
         var selectedFestival: Festival? = nil
         var confirmedFestival: Festival? = nil
@@ -60,9 +61,9 @@ struct SettingsFeature {
             @Dependency(\.values.contactURL) var contactURLString
             return URL(string: contactURLString)
         }()
-#if DEBUG
-        @Presents var debugMenu: DebugMenuFeature.State? = nil
-#endif
+        #if DEBUG
+            @Presents var debugMenu: DebugMenuFeature.State? = nil
+        #endif
         @Presents var destination: Destination.State? = nil
         @Presents var alert: AlertFeature.State? = nil
         init(
@@ -71,10 +72,13 @@ struct SettingsFeature {
             userRole: UserRole = .guest,
             appState: Shared<AppState?> = Shared(value: nil)
         ) {
+            @Dependency(AppVersionUseCaseKey.self) var appVersionUseCase
             self._appState = appState
             self.userRole = userRole
+            self.appVersion = appVersionUseCase.currentVersion()
             self.festivals = festivals
-            let selectedFestival = appState.wrappedValue?.festivalState.festival
+            let selectedFestival =
+                appState.wrappedValue?.festivalState.festival
                 ?? festivals.first(where: { $0.id == selection.festivalId })
             let selectedDistrict = selection.districtId.flatMap { districtId in
                 appState.wrappedValue?.district(id: districtId)
@@ -93,10 +97,10 @@ struct SettingsFeature {
         case advertiserLoginTapped
         case licenseTapped
         case licenseDismissed
-#if DEBUG
-        case debugMenuTapped
-        case debugMenu(PresentationAction<DebugMenuFeature.Action>)
-#endif
+        #if DEBUG
+            case debugMenuTapped
+            case debugMenu(PresentationAction<DebugMenuFeature.Action>)
+        #endif
         case signOutTapped
         case signOutReceived(AppResult<LaunchState>)
         case festivalSelectReceived(AppResult<FestivalSelectionResult>)
@@ -158,13 +162,13 @@ struct SettingsFeature {
             case .licenseDismissed:
                 state.navigationDestination = nil
                 return .none
-#if DEBUG
-            case .debugMenuTapped:
-                state.debugMenu = DebugMenuFeature.State()
-                return .none
-            case .debugMenu:
-                return .none
-#endif
+            #if DEBUG
+                case .debugMenuTapped:
+                    state.debugMenu = DebugMenuFeature.State()
+                    return .none
+                case .debugMenu:
+                    return .none
+            #endif
             case .signOutTapped:
                 state.isSignOutLoading = true
                 let appState = state.$appState
@@ -220,7 +224,8 @@ struct SettingsFeature {
 
                 state.userRole = .guest
                 if completion.error == nil {
-                    state.selectedFestival = state.appState?.festivalState.festival
+                    state.selectedFestival =
+                        state.appState?.festivalState.festival
                         ?? state.selectedFestival
                     state.selectedDistrict = state.appState?.selectedDistrict
                     state.confirmedFestival = state.selectedFestival
@@ -279,15 +284,19 @@ struct SettingsFeature {
                                 appState: appState
                             )
                         }
-                        await send(.participationChangeReceived(.init(
-                            didSignOut: didSignOut,
-                            error: nil
-                        )))
+                        await send(
+                            .participationChangeReceived(
+                                .init(
+                                    didSignOut: didSignOut,
+                                    error: nil
+                                )))
                     } catch {
-                        await send(.participationChangeReceived(.init(
-                            didSignOut: didSignOut,
-                            error: error.asAppError
-                        )))
+                        await send(
+                            .participationChangeReceived(
+                                .init(
+                                    didSignOut: didSignOut,
+                                    error: error.asAppError
+                                )))
                     }
                 }
                 .cancellable(id: SceneSessionCancellationID.active, cancelInFlight: true)
@@ -303,11 +312,11 @@ struct SettingsFeature {
             }
         }
         .ifLet(\.$destination, action: \.destination)
-#if DEBUG
-        .ifLet(\.$debugMenu, action: \.debugMenu) {
-            DebugMenuFeature()
-        }
-#endif
+        #if DEBUG
+            .ifLet(\.$debugMenu, action: \.debugMenu) {
+                DebugMenuFeature()
+            }
+        #endif
         .ifLet(\.$alert, action: \.alert)
     }
 }

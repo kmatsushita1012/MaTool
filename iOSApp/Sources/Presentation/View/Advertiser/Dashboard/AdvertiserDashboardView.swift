@@ -18,11 +18,14 @@ struct AdvertiserDashboardScreen: View {
             onSignOutTapped: { store.send(.signOutTapped) }
         )
         .modifier(AdvertiserDashboardDestinations(store: store))
-        .modifier(DashboardAccountDestinations(
-            changePassword: $store.scope(state: \.destination?.changePassword, action: \.destination.changePassword),
-            updateEmail: $store.scope(state: \.destination?.updateEmail, action: \.destination.updateEmail),
-            settings: $store.scope(state: \.destination?.settings, action: \.destination.settings)
-        ))
+        .modifier(
+            DashboardAccountDestinations(
+                changePassword: $store.scope(
+                    state: \.destination?.changePassword, action: \.destination.changePassword),
+                updateEmail: $store.scope(state: \.destination?.updateEmail, action: \.destination.updateEmail),
+                settings: $store.scope(state: \.destination?.settings, action: \.destination.settings)
+            )
+        )
         .alert($store.scope(state: \.alert, action: \.alert))
         .task { store.send(.onAppear) }
     }
@@ -33,18 +36,22 @@ private struct AdvertiserDashboardDestinations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: $store.scope(
-                state: \.destination?.storeCreate,
-                action: \.destination.storeCreate
-            )) { createStore in
+            .fullScreenCover(
+                item: $store.scope(
+                    state: \.destination?.storeCreate,
+                    action: \.destination.storeCreate
+                )
+            ) { createStore in
                 NavigationStack {
                     StoreEditScreen(store: createStore)
                 }
             }
-            .navigationDestination(item: $store.scope(
-                state: \.destination?.storeDashboard,
-                action: \.destination.storeDashboard
-            )) { store in
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.storeDashboard,
+                    action: \.destination.storeDashboard
+                )
+            ) { store in
                 StoreDashboardScreen(store: store)
             }
     }
@@ -86,7 +93,7 @@ struct AdvertiserDashboardContentView: View {
                 }
 
                 Button("店舗を追加", systemImage: "plus", action: onAddStoreTapped)
-                .disabled(isNavigationDisabled)
+                    .disabled(isNavigationDisabled)
             }
 
             Section("アカウント") {

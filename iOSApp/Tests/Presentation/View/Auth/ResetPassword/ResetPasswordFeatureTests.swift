@@ -74,7 +74,8 @@ struct ResetPasswordFeatureTests {
         }
 
         await store.send(.enterCode(.okTapped)) {
-            $0.alert = AlertFeature.error("パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
+            $0.alert = AlertFeature.error(
+                "パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
         }
         await store.finish()
     }
@@ -87,7 +88,9 @@ struct ResetPasswordFeatureTests {
         successState.isLoading = true
         let successStore = TestStore(initialState: successState) {
             ResetPasswordFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await successStore.send(.confirmResetReceived(.success)) {
             $0.isLoading = false
@@ -98,7 +101,9 @@ struct ResetPasswordFeatureTests {
         failureState.isLoading = true
         let failureStore = TestStore(initialState: failureState) {
             ResetPasswordFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await failureStore.send(.confirmResetReceived(.failure(error))) {
             $0.isLoading = false
@@ -179,11 +184,12 @@ struct ResetPasswordFeatureTests {
         await store.receive(.confirmResetReceived(.success)) {
             $0.isLoading = false
         }
-        #expect(await spy.calls == [
-            ConfirmResetPasswordUseCaseSpy.Call(
-                username: "user@example.com", newPassword: "ValidPass123", code: "654321"
-            )
-        ])
+        #expect(
+            await spy.calls == [
+                ConfirmResetPasswordUseCaseSpy.Call(
+                    username: "user@example.com", newPassword: "ValidPass123", code: "654321"
+                )
+            ])
         await store.finish()
     }
 
@@ -214,7 +220,9 @@ struct ResetPasswordFeatureTests {
         state.newPassword2 = "Different123"
         let store = TestStore(initialState: state) {
             ResetPasswordFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.enterCode(.okTapped)) {
             $0.alert = AlertFeature.error("パスワード（確認用）が一致しません")
@@ -241,7 +249,8 @@ struct ResetPasswordFeatureTests {
                 $0[ResetPasswordUseCaseKey.self] = resetSpy
                 $0[ConfirmResetPasswordUseCaseKey.self] = confirmSpy
             }
-            let action: ResetPasswordFeature.Action = codeStep
+            let action: ResetPasswordFeature.Action =
+                codeStep
                 ? .enterCode(.dismissTapped) : .enterUsername(.dismissTapped)
             await store.send(action)
             #expect(store.state.username == "draft@example.com")

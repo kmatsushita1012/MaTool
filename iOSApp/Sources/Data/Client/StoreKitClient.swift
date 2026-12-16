@@ -2,7 +2,7 @@ import Dependencies
 import Foundation
 import StoreKit
 
-struct StoreCreditProduct: Equatable, Sendable, Identifiable {
+struct StoreKitProductInfo: Equatable, Sendable, Identifiable {
     let id: String
     let displayName: String
     let description: String
@@ -78,7 +78,7 @@ extension DependencyValues {
 }
 
 protocol StoreKitClientProtocol: Sendable {
-    func products() async throws -> [StoreCreditProduct]
+    func products() async throws -> [StoreKitProductInfo]
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct]
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome
     func synchronizePurchases() async throws -> Bool
@@ -97,7 +97,7 @@ actor StoreKitClient: StoreKitClientProtocol {
     private var productsById: [String: Product] = [:]
     private var transactionsById: [String: Transaction] = [:]
 
-    func products() async throws -> [StoreCreditProduct] {
+    func products() async throws -> [StoreKitProductInfo] {
         let configuredIds = [values.storeCreditProductId500, values.storeCreditProductId1000]
             .compactMap { $0 }
             .filter { !$0.isEmpty }
@@ -108,9 +108,10 @@ actor StoreKitClient: StoreKitClientProtocol {
         let products = try await Product.products(for: configuredIds)
         productsById.merge(Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })) { _, new in new }
         let order = Dictionary(uniqueKeysWithValues: configuredIds.enumerated().map { ($1, $0) })
-        return products
+        return
+            products
             .map {
-                StoreCreditProduct(
+                StoreKitProductInfo(
                     id: $0.id,
                     displayName: $0.displayName,
                     description: $0.description,
@@ -175,7 +176,8 @@ actor StoreKitClient: StoreKitClientProtocol {
         } catch {
             let nsError = error as NSError
             if nsError.domain == NSURLErrorDomain,
-               nsError.code == NSURLErrorCancelled || nsError.code == NSURLErrorUserCancelledAuthentication {
+                nsError.code == NSURLErrorCancelled || nsError.code == NSURLErrorUserCancelledAuthentication
+            {
                 return false
             }
             throw error

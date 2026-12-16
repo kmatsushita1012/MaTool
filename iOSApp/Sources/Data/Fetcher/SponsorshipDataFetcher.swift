@@ -15,7 +15,8 @@ protocol SponsorshipDataFetcherProtocol: DataFetcher {
     func fetchAdvertiserPurchases() async throws -> [PurchaseHistoryItem]
     func claim(festivalId: Festival.ID, signedTransactionInfo: String, name: String) async throws -> PurchaseResult
     func lookup(signedTransactionInfo: String) async throws -> PurchaseLookupResponse
-    func fetchEntitlement(festivalId: Festival.ID, signedTransactionInfos: [String]) async throws -> SponsorshipEntitlementResponse
+    func fetchEntitlement(festivalId: Festival.ID, signedTransactionInfos: [String]) async throws
+        -> SponsorshipEntitlementResponse
 }
 
 struct SponsorshipDataFetcher: SponsorshipDataFetcherProtocol {

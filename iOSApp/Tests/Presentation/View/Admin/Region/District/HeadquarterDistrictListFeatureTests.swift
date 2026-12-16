@@ -23,9 +23,11 @@ struct HeadquarterDistrictListFeatureTests {
         let response = [a, inactive]
         let spy = FetchDistrictUseCaseSpy(districts: response)
         let shared = Shared<AppState?>(value: appState)
-        let store = TestStore(initialState: HeadquarterDistrictListFeature.State(
-            festival, appState: shared
-        )) {
+        let store = TestStore(
+            initialState: HeadquarterDistrictListFeature.State(
+                festival, appState: shared
+            )
+        ) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -57,7 +59,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.isDistrictsLoading = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.districtsReceived(.failure(error))) {
@@ -79,7 +83,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.alert = .error("通信エラー")
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.dismiss))
@@ -121,7 +127,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.searchText = "Alpha"
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.reorderTapped)
         #expect(!store.state.isReordering)
@@ -139,7 +147,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.reorderTapped) {
             $0.draftDistricts = [a, b]
@@ -163,7 +173,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.draftDistricts = [a, b]
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.districtMoved(from: IndexSet(integer: 1), to: 0)) {
             var newB = b
@@ -185,7 +197,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.loadingDistrictID = a.id
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.selectedReceived(.failure(error))) {
@@ -205,7 +219,9 @@ struct HeadquarterDistrictListFeatureTests {
         )
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.createTapped)
@@ -227,7 +243,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.reorderReceived(.success([]))) {
             $0.isReorderingSaving = false
@@ -246,7 +264,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.isReordering = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.searchText, "Bravo")))
         #expect(store.state.searchText.isEmpty)
@@ -268,7 +288,9 @@ struct HeadquarterDistrictListFeatureTests {
             initialState: HeadquarterDistrictListFeature.State(
                 festival, appState: Shared(value: Optional(appState))
             )
-        ) { HeadquarterDistrictListFeature() } withDependencies: {
+        ) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
             $0.installTestSpies()
         }
         await store.send(.districtMoved(from: IndexSet(integer: 0), to: 1))
@@ -287,7 +309,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.loadingDistrictID = a.id
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.selectedReceived(.success(a)))
@@ -311,7 +335,9 @@ struct HeadquarterDistrictListFeatureTests {
 
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.reorderReceived(.failure(error))) {
             $0.isReorderingSaving = false
             $0.isExportLoading = false
@@ -327,7 +353,9 @@ struct HeadquarterDistrictListFeatureTests {
         exportInitial.isExportLoading = true
         let exportStore = TestStore(initialState: exportInitial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await exportStore.send(.batchExportReceived(.failure(error))) {
             $0.isExportLoading = false
             $0.alert = AlertFeature.error(error.message)
@@ -345,7 +373,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.isExportLoading = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.batchExportReceived(.success([])))
         #expect(!store.state.isExportLoading)
@@ -428,9 +458,10 @@ struct HeadquarterDistrictListFeatureTests {
     @MainActor
     func selectedDistrictInvokesLoadUseCase() async {
         let (festival, appState, a, _) = fixtures()
-        let spy = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
-        ))
+        let spy = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
         let store = TestStore(
             initialState: HeadquarterDistrictListFeature.State(
                 festival, appState: Shared<AppState?>(value: appState)
@@ -462,9 +493,10 @@ struct HeadquarterDistrictListFeatureTests {
         )
         initial.districts = [inactive]
         initial.hasLoadedDistricts = true
-        let spy = DistrictLoadSpy(response: LaunchDistrictPack(
-            performances: [], routes: [], points: [], passages: [], currentRouteId: nil
-        ))
+        let spy = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
@@ -493,7 +525,9 @@ struct HeadquarterDistrictListFeatureTests {
         createInitial.destination = .create(.init(festivalId: festival.id))
         let createStore = TestStore(initialState: createInitial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         createStore.exhaustivity = .off
 
         await createStore.send(.destination(.presented(.create(.createReceived(.success(createdPack))))))
@@ -510,7 +544,9 @@ struct HeadquarterDistrictListFeatureTests {
         updateInitial.destination = .detail(detailState)
         let updateStore = TestStore(initialState: updateInitial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         updateStore.exhaustivity = .off
         await updateStore.send(.destination(.presented(.detail(.updateReceived(.success(a))))))
         #expect(updateStore.state.districts.contains(a))
@@ -520,9 +556,12 @@ struct HeadquarterDistrictListFeatureTests {
         reissued.isActive = false
         let reissuePack = DistrictPack(district: reissued, performances: [])
         var reissueDetailState = HeadquarterDistrictDetailFeature.State(
-            reissued, appState: Shared(value: Optional(AppStateFixture.state(
-                districts: [], selectedDistrictId: nil
-            )))
+            reissued,
+            appState: Shared(
+                value: Optional(
+                    AppStateFixture.state(
+                        districts: [], selectedDistrictId: nil
+                    )))
         )
         reissueDetailState.destination = .reissue(.init(districtId: reissued.id))
         var reissueInitial = HeadquarterDistrictListFeature.State(
@@ -531,11 +570,18 @@ struct HeadquarterDistrictListFeatureTests {
         reissueInitial.destination = .detail(reissueDetailState)
         let reissueStore = TestStore(initialState: reissueInitial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         reissueStore.exhaustivity = .off
-        await reissueStore.send(.destination(.presented(.detail(.destination(.presented(
-            .reissue(.reissueReceived(.success(reissuePack)))
-        ))))))
+        await reissueStore.send(
+            .destination(
+                .presented(
+                    .detail(
+                        .destination(
+                            .presented(
+                                .reissue(.reissueReceived(.success(reissuePack)))
+                            ))))))
         #expect(reissueStore.state.districts.contains(reissued))
         await reissueStore.finish()
     }
@@ -546,9 +592,11 @@ struct HeadquarterDistrictListFeatureTests {
         let (festival, appState, district, _) = fixtures()
         let error = AppError.be(.network("offline"))
         let spy = FailingListDistrictLoadSpy(error: error)
-        let store = TestStore(initialState: HeadquarterDistrictListFeature.State(
-            festival, appState: Shared<AppState?>(value: appState)
-        )) {
+        let store = TestStore(
+            initialState: HeadquarterDistrictListFeature.State(
+                festival, appState: Shared<AppState?>(value: appState)
+            )
+        ) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -578,7 +626,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.batchExportTapped)
@@ -602,7 +652,9 @@ struct HeadquarterDistrictListFeatureTests {
         initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.tableExportTapped)

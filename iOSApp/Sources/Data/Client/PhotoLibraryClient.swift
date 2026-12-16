@@ -10,9 +10,11 @@ protocol PhotoLibraryClientProtocol: Sendable {
 struct PhotoLibraryClient: PhotoLibraryClientProtocol {
     private let loader: @Sendable (PhotosPickerItem) async throws -> Data?
 
-    init(loader: @escaping @Sendable (PhotosPickerItem) async throws -> Data? = {
-        try await $0.loadTransferable(type: Data.self)
-    }) {
+    init(
+        loader: @escaping @Sendable (PhotosPickerItem) async throws -> Data? = {
+            try await $0.loadTransferable(type: Data.self)
+        }
+    ) {
         self.loader = loader
     }
 

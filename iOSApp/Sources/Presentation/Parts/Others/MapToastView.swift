@@ -41,7 +41,7 @@ struct MapToastView: View {
                     .font(.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            
+
             dismissButton
         }
         .padding(16)
@@ -81,11 +81,11 @@ private struct MapToastSurface: ViewModifier {
         } else {
             content
                 .background {
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(.ultraThinMaterial)
-                            .shadow(radius: 2)
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(.ultraThinMaterial)
+                        .shadow(radius: 2)
 
-                    }
+                }
         }
     }
 }

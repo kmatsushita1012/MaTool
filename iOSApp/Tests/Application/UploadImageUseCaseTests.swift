@@ -22,11 +22,12 @@ struct UploadImageUseCaseTests {
         let jpeg = Data([0xFF, 0xD8, 0xFF, 0xD9])
         let processor = ImageJPEGProcessingClientSpy(output: jpeg)
         let target = ImageUploadTarget(type: .district, id: "district-1", variant: .light)
-        let fetcher = ImageUploadDataFetcherSpy(response: ImageUploadURLResponse(
-            url: "https://upload.example/signed",
-            path: "temporary/districts/district-1/light.jpg",
-            expiresAt: Date(timeIntervalSince1970: 1_800_000_000)
-        ))
+        let fetcher = ImageUploadDataFetcherSpy(
+            response: ImageUploadURLResponse(
+                url: "https://upload.example/signed",
+                path: "temporary/districts/district-1/light.jpg",
+                expiresAt: Date(timeIntervalSince1970: 1_800_000_000)
+            ))
         let s3 = S3ImageUploadClientSpy()
 
         let result = try await withDependencies {

@@ -11,27 +11,27 @@ import Shared
 
 @Reducer
 struct DistrictEditFeature {
-    
+
     @Reducer
     enum Destination {
         case base(MapCoordinatePickerFeature)
         case area(DistrictAreaEditFeature)
         case performance(PerformanceEditFeature)
     }
-    
+
     @ObservableState
-    struct State: Equatable{
+    struct State: Equatable {
         var district: District
         var performances: [Performance]
         var imageEdit: ImageEditFeature.State
         @Shared fileprivate var appState: AppState?
-        
+
         var isLoading: Bool = false
         var isImageEditPresented = false
         @Presents var destination: Destination.State?
         @Presents var alert: AlertFeature.State?
     }
-    
+
     @CasePathable
     enum Action: BindableAction, Equatable {
         case binding(BindingAction<State>)
@@ -47,16 +47,16 @@ struct DistrictEditFeature {
         case destination(PresentationAction<Destination.Action>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(SaveDistrictPackUseCaseKey.self) var saveDistrictPackUseCase
     @Dependency(\.dismiss) var dismiss
-    
-    var body: some ReducerOf<DistrictEditFeature>{
+
+    var body: some ReducerOf<DistrictEditFeature> {
         Scope(state: \.imageEdit, action: \.imageEdit) {
             ImageEditFeature()
         }
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none
@@ -72,7 +72,8 @@ struct DistrictEditFeature {
                 var updatedDistrict = state.district
                 updatedDistrict.image = image
                 state.isLoading = true
-                return .task(Action.postReceived) { [district = updatedDistrict, performances = state.performances, appState = state.$appState] in
+                return .task(Action.postReceived) {
+                    [district = updatedDistrict, performances = state.performances, appState = state.$appState] in
                     _ = try await saveDistrictPackUseCase(
                         district: district,
                         performances: performances,
@@ -88,7 +89,7 @@ struct DistrictEditFeature {
                 state.isImageEditPresented = false
                 return .none
             case .baseTapped:
-                if let base = state.district.base{
+                if let base = state.district.base {
                     state.destination = .base(
                         MapCoordinatePickerFeature.State(
                             coordinate: base,
@@ -130,7 +131,7 @@ struct DistrictEditFeature {
                 return .none
             case .postReceived(.failure(let error)):
                 state.isLoading = false
-                    state.alert = AlertFeature.error("保存に失敗しました。\(error.message)")
+                state.alert = AlertFeature.error("保存に失敗しました。\(error.message)")
                 return .none
             case .postReceived(.success):
                 state.isLoading = false
@@ -186,9 +187,10 @@ extension DistrictEditFeature.Destination.Action: Equatable {}
 extension DistrictEditFeature.State {
     init(_ district: District, appState: Shared<AppState?>) throws {
         guard let current = appState.wrappedValue,
-              let districtState = current.districtState,
-              districtState.districtId == district.id,
-              let currentDistrict = current.district(id: district.id) else {
+            let districtState = current.districtState,
+            districtState.districtId == district.id,
+            let currentDistrict = current.district(id: district.id)
+        else {
             throw PresentationError.notFound
         }
 

@@ -35,7 +35,8 @@ struct ConfirmSignInFeatureTests {
         }
 
         await store.send(.submitTapped) {
-            $0.alert = AlertFeature.error("パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
+            $0.alert = AlertFeature.error(
+                "パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
         }
         await store.finish()
     }

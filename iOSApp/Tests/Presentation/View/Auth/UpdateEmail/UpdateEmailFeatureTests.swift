@@ -11,7 +11,9 @@ struct UpdateEmailFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.updateReceived(.success(.completed))) {
             $0.isLoading = false
@@ -27,7 +29,9 @@ struct UpdateEmailFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.updateReceived(.success(.verificationRequired(destination: "new@example.com")))) {
             $0.isLoading = false
@@ -43,7 +47,9 @@ struct UpdateEmailFeatureTests {
         state.isLoading = true
         let store = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("offline"))
 
         await store.send(.updateReceived(.failure(error))) {
@@ -60,7 +66,9 @@ struct UpdateEmailFeatureTests {
         state.isLoading = true
         let successStore = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await successStore.send(.confirmUpdateReceived(.success)) {
             $0.isLoading = false
@@ -71,7 +79,9 @@ struct UpdateEmailFeatureTests {
         state.isLoading = true
         let failureStore = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         let error = AppError.be(.network("invalid code"))
         await failureStore.send(.confirmUpdateReceived(.failure(error))) {
             $0.isLoading = false
@@ -178,7 +188,9 @@ struct UpdateEmailFeatureTests {
         let error = AppError.be(.network("offline"))
         let store = TestStore(initialState: UpdateEmailFeature.State()) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.updateReceived(.failure(error))) {
             $0.errorAlert = .error(error.message)
@@ -196,7 +208,9 @@ struct UpdateEmailFeatureTests {
         state.completeAlert = AlertFeature.success("メールアドレスが変更されました")
         let store = TestStore(initialState: state) {
             UpdateEmailFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.completeAlert(.dismiss)) {
             $0.completeAlert = nil
@@ -221,7 +235,8 @@ struct UpdateEmailFeatureTests {
                 $0[UpdateEmailUseCaseKey.self] = updateSpy
                 $0[ConfirmUpdateEmailUseCaseKey.self] = confirmSpy
             }
-            let action: UpdateEmailFeature.Action = codeStep
+            let action: UpdateEmailFeature.Action =
+                codeStep
                 ? .enterCode(.dismissTapped) : .enterEmail(.dismissTapped)
             await store.send(action)
             #expect(store.state.email == "draft@example.com")

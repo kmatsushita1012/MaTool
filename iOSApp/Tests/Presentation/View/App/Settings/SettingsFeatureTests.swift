@@ -5,26 +5,28 @@ import Testing
 @testable import iOSApp
 
 struct SettingsFeatureTests {
-#if DEBUG
-    @Test("広告主ログインとDebugメニューの遷移先を設定する")
-    @MainActor
-    func advertiserLoginAndDebugMenuDestinations() async {
-        let store = TestStore(initialState: makeState()) {
-            SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+    #if DEBUG
+        @Test("広告主ログインとDebugメニューの遷移先を設定する")
+        @MainActor
+        func advertiserLoginAndDebugMenuDestinations() async {
+            let store = TestStore(initialState: makeState()) {
+                SettingsFeature()
+            } withDependencies: {
+                $0.installTestSpies()
+            }
 
-        await store.send(.advertiserLoginTapped) {
-            $0.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+            await store.send(.advertiserLoginTapped) {
+                $0.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+            }
+            await store.send(.debugMenuTapped) {
+                $0.debugMenu = DebugMenuFeature.State()
+            }
+            await store.send(.debugMenu(.dismiss)) {
+                $0.debugMenu = nil
+            }
+            await store.finish()
         }
-        await store.send(.debugMenuTapped) {
-            $0.debugMenu = DebugMenuFeature.State()
-        }
-        await store.send(.debugMenu(.dismiss)) {
-            $0.debugMenu = nil
-        }
-        await store.finish()
-    }
-#endif
+    #endif
 
     @Test("町Pickerはorderの昇順で並ぶ")
     func districtsAreSortedForPicker() {
@@ -55,17 +57,18 @@ struct SettingsFeatureTests {
             order: 1,
             group: "A"
         )
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [laterDistrict, firstDistrict, middleDistrict],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [laterDistrict, firstDistrict, middleDistrict],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+            ))
 
         let state = withDependencies {
             $0.installTestSpies()
@@ -106,25 +109,26 @@ struct SettingsFeatureTests {
         )
         let savedDistrict = District(id: "saved", name: "保存済み", festivalId: festival.id)
         let mapDistrict = District(id: "map", name: "Map表示中", festivalId: festival.id)
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [savedDistrict, mapDistrict],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-            districtPack: LaunchDistrictPack(
-                performances: [],
-                routes: [],
-                points: [],
-                passages: [],
-                currentRouteId: nil
-            ),
-            districtId: mapDistrict.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [savedDistrict, mapDistrict],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+                districtPack: LaunchDistrictPack(
+                    performances: [],
+                    routes: [],
+                    points: [],
+                    passages: [],
+                    currentRouteId: nil
+                ),
+                districtId: mapDistrict.id
+            ))
 
         let state = withDependencies {
             $0.installTestSpies()
@@ -159,7 +163,9 @@ struct SettingsFeatureTests {
     func licenseNavigationRoundTrip() async {
         let store = TestStore(initialState: makeState()) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.licenseTapped) {
             $0.navigationDestination = .license
@@ -178,7 +184,9 @@ struct SettingsFeatureTests {
         state.isSignOutLoading = true
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.signOutReceived(.failure(error))) {
             $0.isSignOutLoading = false
@@ -199,7 +207,9 @@ struct SettingsFeatureTests {
         state.isParticipationLoading = true
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.festivalSelectReceived(.success(.changed(.guest)))) {
             $0.selectedDistrict = nil
@@ -217,7 +227,9 @@ struct SettingsFeatureTests {
         state.isParticipationLoading = true
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.festivalSelectReceived(.success(.unchanged))) {
             $0.isParticipationLoading = false
@@ -232,7 +244,9 @@ struct SettingsFeatureTests {
         state.isParticipationLoading = true
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.districtSelectReceived(.success(.selected("route-1")))) {
             $0.isParticipationLoading = false
@@ -280,7 +294,9 @@ struct SettingsFeatureTests {
         )
         let store = TestStore(initialState: makeState(userRole: .headquarter("festival"))) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.binding(.set(\.selectedFestival, next))) {
             $0.selectedFestival = $0.confirmedFestival
@@ -297,7 +313,6 @@ struct SettingsFeatureTests {
         await store.finish()
     }
 
-
     @Test("参加設定の変更でサインアウトしなかった場合は権限を維持しエラーを示す")
     @MainActor
     func participationFailureWithoutSignOutPreservesAdminRole() async {
@@ -307,7 +322,9 @@ struct SettingsFeatureTests {
         state.pendingParticipationChange = .festival("next-festival")
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.participationChangeReceived(.init(didSignOut: false, error: error))) {
             $0.isParticipationLoading = false
@@ -326,17 +343,22 @@ struct SettingsFeatureTests {
         state.pendingParticipationChange = .district("district")
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.participationChangeReceived(.init(didSignOut: true, error: nil))) {
             $0.isParticipationLoading = false
             $0.pendingParticipationChange = nil
             $0.userRole = .guest
         }
-        await store.receive(.delegate(.participationChanged(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: .init(festivalId: "festival", districtId: "district")
-        ))))
+        await store.receive(
+            .delegate(
+                .participationChanged(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: .init(festivalId: "festival", districtId: "district")
+                    ))))
         await store.finish()
     }
 
@@ -348,17 +370,22 @@ struct SettingsFeatureTests {
         state.isParticipationLoading = true
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.participationChangeReceived(.init(didSignOut: true, error: error))) {
             $0.isParticipationLoading = false
             $0.userRole = .guest
             $0.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
         }
-        await store.receive(.delegate(.participationChanged(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: .init(festivalId: "festival", districtId: "district")
-        ))))
+        await store.receive(
+            .delegate(
+                .participationChanged(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: .init(festivalId: "festival", districtId: "district")
+                    ))))
         await store.finish()
     }
 
@@ -406,7 +433,9 @@ struct SettingsFeatureTests {
     func loginButtonOpensLoginFeature() async {
         let store = TestStore(initialState: makeState()) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         await store.send(.loginTapped)
         #expect(store.state.destination?.login != nil)
@@ -452,9 +481,12 @@ struct SettingsFeatureTests {
             $0.alert = nil
             $0.isParticipationLoading = true
         }
-        await store.receive(.participationChangeReceived(.init(
-            didSignOut: false, error: error
-        ))) {
+        await store.receive(
+            .participationChangeReceived(
+                .init(
+                    didSignOut: false, error: error
+                ))
+        ) {
             $0.isParticipationLoading = false
             $0.pendingParticipationChange = nil
             $0.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
@@ -485,18 +517,24 @@ struct SettingsFeatureTests {
             $0.alert = nil
             $0.isParticipationLoading = true
         }
-        await store.receive(.participationChangeReceived(.init(
-            didSignOut: true, error: error
-        ))) {
+        await store.receive(
+            .participationChangeReceived(
+                .init(
+                    didSignOut: true, error: error
+                ))
+        ) {
             $0.isParticipationLoading = false
             $0.pendingParticipationChange = nil
             $0.userRole = .guest
             $0.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
         }
-        await store.receive(.delegate(.participationChanged(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: .init(festivalId: "festival", districtId: "district")
-        ))))
+        await store.receive(
+            .delegate(
+                .participationChanged(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: .init(festivalId: "festival", districtId: "district")
+                    ))))
         #expect(await signOutSpy.calls == 1)
         #expect(await districtSpy.districtIDs == [nil])
         await store.finish()
@@ -509,14 +547,15 @@ struct SettingsFeatureTests {
         state.alert = AlertFeature.participationChangeConfirmation()
         let store = TestStore(initialState: state) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         await store.send(.alert(.presented(.confirmTapped))) {
             $0.alert = nil
         }
         #expect(!store.state.isParticipationLoading)
         await store.finish()
     }
-
 
     @Test("確定済みと同じ祭典や未選択の祭典は切替UseCaseを呼ばない")
     @MainActor
@@ -561,8 +600,6 @@ struct SettingsFeatureTests {
         await store.finish()
     }
 
-
-
     @Test("管理者が祭典変更を承認した場合はUseCaseへログアウト要求を明示しゲストの参加設定に戻る")
     @MainActor
     func approvedFestivalChangeSignsOutBeforeSwitchingParticipation() async {
@@ -580,10 +617,13 @@ struct SettingsFeatureTests {
 
         await store.send(.alert(.presented(.confirmTapped)))
         await store.receive(.participationChangeReceived(.init(didSignOut: true, error: nil)))
-        await store.receive(.delegate(.participationChanged(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: .init(festivalId: "festival", districtId: "district")
-        ))))
+        await store.receive(
+            .delegate(
+                .participationChanged(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: .init(festivalId: "festival", districtId: "district")
+                    ))))
         #expect(await spy.festivalIDs == ["other-festival"])
         #expect(await spy.signOutFlags == [true])
         #expect(store.state.userRole == .guest)
@@ -655,7 +695,9 @@ struct SettingsFeatureTests {
     func navigationBindingDismissesLicenseWithoutChangingParticipation() async {
         let store = TestStore(initialState: makeState()) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.binding(.set(\.navigationDestination, .license)))
@@ -673,7 +715,9 @@ struct SettingsFeatureTests {
         initial.alert = .error("変更に失敗しました")
         let store = TestStore(initialState: initial) {
             SettingsFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.alert(.presented(.okTapped)))
@@ -687,17 +731,18 @@ struct SettingsFeatureTests {
         let festival = AppStateFixture.festival()
         let later = District(id: "later", name: "B町", festivalId: festival.id, order: 1)
         let earlier = District(id: "earlier", name: "A町", festivalId: festival.id, order: 1)
-        let appState = Shared<AppState?>(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
-                districts: [later, earlier],
-                periods: [],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            )
-        ))
+        let appState = Shared<AppState?>(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: Edition(id: "edition-2026", festivalId: festival.id, year: 2026),
+                    districts: [later, earlier],
+                    periods: [],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                )
+            ))
         let populated = withDependencies {
             $0.installTestSpies()
         } operation: {
@@ -739,17 +784,23 @@ struct SettingsFeatureTests {
             $0.alert = nil
             $0.isParticipationLoading = true
         }
-        await store.receive(.participationChangeReceived(.init(
-            didSignOut: true, error: nil
-        ))) {
+        await store.receive(
+            .participationChangeReceived(
+                .init(
+                    didSignOut: true, error: nil
+                ))
+        ) {
             $0.isParticipationLoading = false
             $0.pendingParticipationChange = nil
             $0.userRole = .guest
         }
-        await store.receive(.delegate(.participationChanged(.init(
-            festivals: [AppStateFixture.festival()],
-            selection: .init(festivalId: "festival", districtId: "district")
-        ))))
+        await store.receive(
+            .delegate(
+                .participationChanged(
+                    .init(
+                        festivals: [AppStateFixture.festival()],
+                        selection: .init(festivalId: "festival", districtId: "district")
+                    ))))
         #expect(await signOutSpy.calls == 1)
         #expect(await districtSpy.districtIDs == [nil])
         #expect(store.state.userRole == .guest)
@@ -757,8 +808,6 @@ struct SettingsFeatureTests {
     }
 
 }
-
-
 
 private actor SuccessfulSelectFestivalUseCaseSpy: SelectFestivalUseCaseProtocol {
     let result: FestivalSelectionResult

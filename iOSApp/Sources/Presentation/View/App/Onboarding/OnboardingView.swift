@@ -23,18 +23,18 @@ struct OnboardingScreen: View {
             onDistrictSelected: { store.send(.districtSelected($0)) },
             onExternalGuestTapped: { store.send(.externalGuestTapped) },
             onDebugMenuTapped: {
-#if DEBUG
-                store.send(.debugMenuTapped)
-#endif
+                #if DEBUG
+                    store.send(.debugMenuTapped)
+                #endif
             }
         )
-#if DEBUG
-        .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
-            NavigationStack {
-                DebugMenuView(store: debugMenuStore)
+        #if DEBUG
+            .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
+                NavigationStack {
+                    DebugMenuView(store: debugMenuStore)
+                }
             }
-        }
-#endif
+        #endif
     }
 }
 
@@ -65,7 +65,7 @@ struct OnboardingContentView: View {
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
             }
-            VStack(spacing: 8){
+            VStack(spacing: 8) {
                 Text("① どの祭に参加しますか？")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
@@ -77,12 +77,12 @@ struct OnboardingContentView: View {
                     },
                     isNullable: false,
                     errorMessage: festivalErrorMessage,
-                    borderColor : .onboarding
+                    borderColor: .onboarding
                 )
                 .padding(.horizontal)
                 .loadingIndicator(isLoading: isFestivalLoading)
             }
-            VStack(spacing: 8){
+            VStack(spacing: 8) {
                 Text("② どのように祭に参加しますか？")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
@@ -121,14 +121,14 @@ struct OnboardingContentView: View {
                     .accessibilityHidden(true)
             }
         }
-#if DEBUG
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Debug", systemImage: "ladybug", action: onDebugMenuTapped)
+        #if DEBUG
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Debug", systemImage: "ladybug", action: onDebugMenuTapped)
+                }
             }
-        }
-        .toolbarBackground(.hidden, for: .navigationBar)
-#endif
+            .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
     }
 }
 

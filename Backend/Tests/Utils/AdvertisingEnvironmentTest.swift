@@ -11,7 +11,8 @@ struct AdvertisingEnvironmentTest {
         #expect(environment.sponsorshipProducts["sponsorship.silver.annual"] == .init(plan: .silver, kind: .annual))
         #expect(environment.sponsorshipProducts["sponsorship.gold.single"] == .init(plan: .gold, kind: .singleYear))
         #expect(environment.sponsorshipProducts["sponsorship.gold.annual"] == .init(plan: .gold, kind: .annual))
-        #expect(environment.sponsorshipProducts["sponsorship.platinum.single"] == .init(plan: .platinum, kind: .singleYear))
+        #expect(
+            environment.sponsorshipProducts["sponsorship.platinum.single"] == .init(plan: .platinum, kind: .singleYear))
         #expect(environment.sponsorshipProducts["sponsorship.platinum.annual"] == .init(plan: .platinum, kind: .annual))
     }
 

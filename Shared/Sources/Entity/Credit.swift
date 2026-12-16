@@ -138,7 +138,8 @@ public struct PurchaseRecord: Entity, Identifiable {
         transactionId = try container.decode(String.self, forKey: .transactionId)
 
         let decodedPlan = try container.decodeIfPresent(SponsorshipPlan.self, forKey: .plan)
-        let isLegacyCreditRecord = decodedPlan == nil
+        let isLegacyCreditRecord =
+            decodedPlan == nil
             && container.contains(.storeId)
             && container.contains(.creditedAmount)
             && container.contains(.creditGranted)
@@ -146,7 +147,8 @@ public struct PurchaseRecord: Entity, Identifiable {
 
         if isLegacyCreditRecord {
             // Old Credit records had no transaction-series ID; only those records may use this fallback.
-            originalTransactionId = try container.decodeIfPresent(String.self, forKey: .originalTransactionId) ?? transactionId
+            originalTransactionId =
+                try container.decodeIfPresent(String.self, forKey: .originalTransactionId) ?? transactionId
             _plan = try container.decode(NullEncodable<SponsorshipPlan>.self, forKey: .plan)
             _storeId = try container.decode(NullEncodable<Store.ID>.self, forKey: .storeId)
             creditedAmount = try container.decode(Int.self, forKey: .creditedAmount)

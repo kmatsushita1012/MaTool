@@ -4,8 +4,9 @@ import Shared
 
 enum AppStateFixture {
     static func festival() -> Festival {
-        Festival(id: "festival", name: "Festival", subname: "Festival",
-                 base: Coordinate(latitude: 35, longitude: 139))
+        Festival(
+            id: "festival", name: "Festival", subname: "Festival",
+            base: Coordinate(latitude: 35, longitude: 139))
     }
 
     static func district(
@@ -42,8 +43,9 @@ enum AppStateFixture {
         districtId: String = "district",
         description: String? = nil
     ) -> Route {
-        Route(id: id, districtId: districtId, periodId: periodId,
-              visibility: .admin, description: description)
+        Route(
+            id: id, districtId: districtId, periodId: periodId,
+            visibility: .admin, description: description)
     }
 
     static func state(

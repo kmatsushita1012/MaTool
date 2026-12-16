@@ -10,9 +10,10 @@ struct EditionStateUpdatesTests {
         let old = AppStateFixture.period()
         let validRoute = AppStateFixture.route(id: "valid")
         let orphanRoute = AppStateFixture.route(id: "orphan", periodId: "missing")
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            periods: [old], routes: [validRoute, orphanRoute], currentRouteId: orphanRoute.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                periods: [old], routes: [validRoute, orphanRoute], currentRouteId: orphanRoute.id
+            ))
         let sessionId = appState.wrappedValue?.sessionId
         var response = old
         response.title = "server response"
@@ -31,9 +32,10 @@ struct EditionStateUpdatesTests {
     @Test("保存後の空EditionPackは関連Routeと選択Routeも消去する")
     func emptyPackPrunesRoutesAndSelection() {
         let route = AppStateFixture.route()
-        let appState = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [route], currentRouteId: route.id
-        ))
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], currentRouteId: route.id
+            ))
         let sessionId = appState.wrappedValue?.sessionId
 
         applyEditionPack(

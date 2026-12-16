@@ -29,27 +29,27 @@ public extension Array where Element == District {
     func grouped() -> [String?: [District]] {
         Dictionary(grouping: self) { $0.group }
     }
-    
+
     func prioritizing(districtId id: District.ID) -> [District] {
         guard let target = first(where: { $0.id == id }) else {
-            return self.sorted() // 指定IDがなければソート済みで返す
+            return self.sorted()  // 指定IDがなければソート済みで返す
         }
-        
+
         let group = target.group
-        
+
         let sameGroup = filter { $0.group == group && $0.id != id }.sorted()
         let others = filter { $0.group != group && $0.id != id }.sorted()
-        
+
         return [target] + sameGroup + others
     }
-    
+
     func prioritizing(group: String) -> [District] {
         let prioritized = filter { $0.group == group }.sorted()
         let others = filter { $0.group != group }.sorted()
-        
+
         return prioritized + others
     }
-    
+
     // Keep original sequence while prioritizing:
     // 1) my district
     // 2) same group as my district

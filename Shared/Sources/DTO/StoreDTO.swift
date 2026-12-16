@@ -7,7 +7,10 @@ public struct StoreCreateRequest: DTO {
     public let businessHours: String
     @NullEncodable public var description: String?
 
-    public init(name: String, address: String? = nil, coordinate: Coordinate? = nil, businessHours: String, description: String? = nil) {
+    public init(
+        name: String, address: String? = nil, coordinate: Coordinate? = nil, businessHours: String,
+        description: String? = nil
+    ) {
         self.name = name
         self.address = address
         self.coordinate = coordinate

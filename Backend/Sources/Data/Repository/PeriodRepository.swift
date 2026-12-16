@@ -50,7 +50,8 @@ struct PeriodRepository: PeriodRepositoryProtocol {
 
     func query(by festivalId: Festival.ID, year: Int) async throws -> [Period] {
         let editionKeys = EditionRecord.makeKeys(festivalId: festivalId, year: year)
-        guard let edition = try await dataStore.get(pk: editionKeys.pk, sk: editionKeys.sk, as: EditionRecord.self) else {
+        guard let edition = try await dataStore.get(pk: editionKeys.pk, sk: editionKeys.sk, as: EditionRecord.self)
+        else {
             return []
         }
         return try await query(byEditionId: edition.content.id)
@@ -82,7 +83,8 @@ struct PeriodRepository: PeriodRepositoryProtocol {
 
         for existingRecord in existingRecords
         where existingRecord.id == period.id
-            && (existingRecord.pk != record.pk || existingRecord.sk != record.sk) {
+            && (existingRecord.pk != record.pk || existingRecord.sk != record.sk)
+        {
             try await dataStore.delete(pk: existingRecord.pk, sk: existingRecord.sk)
         }
 

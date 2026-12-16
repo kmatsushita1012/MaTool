@@ -14,7 +14,9 @@ struct FetchDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { FetchDistrictUseCase() }
+        } operation: {
+            FetchDistrictUseCase()
+        }
 
         let pack = try await useCase(districtId: "district")
 
@@ -31,7 +33,9 @@ struct FetchDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { FetchDistrictUseCase() }
+        } operation: {
+            FetchDistrictUseCase()
+        }
 
         let districts = try await useCase.fetchAll(festivalId: "festival")
 
@@ -48,7 +52,9 @@ struct FetchDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { FetchDistrictUseCase() }
+        } operation: {
+            FetchDistrictUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(districtId: "district")

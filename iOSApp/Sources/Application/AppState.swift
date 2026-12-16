@@ -21,7 +21,8 @@ struct FestivalState: Equatable, Sendable {
         var locationsByDistrict: [District.ID: FloatLocation] = [:]
         for location in pack.locations {
             if let existing = locationsByDistrict[location.districtId],
-               existing.timestamp >= location.timestamp {
+                existing.timestamp >= location.timestamp
+            {
                 continue
             }
             locationsByDistrict[location.districtId] = location
@@ -106,7 +107,8 @@ struct AppState: Equatable, Sendable {
         }
         let routeState: RouteState? = districtPack.flatMap { pack in
             guard let routeId = pack.currentRouteId,
-                  let route = districtState?.route(id: routeId) else { return nil }
+                let route = districtState?.route(id: routeId)
+            else { return nil }
             return RouteState(route: route, points: pack.points, passages: pack.passages)
         }
 

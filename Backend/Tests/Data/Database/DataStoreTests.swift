@@ -168,7 +168,9 @@ struct DataStoreConvenienceTests {
         })
         let repository = withDependencies {
             $0.dataStoreFactory = { store }
-        } operation: { DistrictRepository() }
+        } operation: {
+            DistrictRepository()
+        }
 
         #expect(try await repository.get(id: district.id) == district)
     }
@@ -193,7 +195,6 @@ struct DataStoreConvenienceTests {
         #expect(keys["sk"] as? String == "DISTRICT#district-1")
         #expect(store.getCallCount == 1)
     }
-
 
     @Test("DataStoreのデフォルト強整合取得と検索は通常のストア操作へ値を欠落させず委譲する")
     func defaultConsistentReadMethodsDelegateWithoutDroppingParameters() async throws {

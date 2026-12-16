@@ -137,10 +137,13 @@ struct FestivalEditFeatureTests {
 
         await uploadSpy.failUpload(with: "offline")
         let uploadID = UUID()
-        await store.send(.imageEdit(.photoSelected(
-            id: uploadID,
-            item: PhotosPickerItem(itemIdentifier: "picked-b")
-        ))) {
+        await store.send(
+            .imageEdit(
+                .photoSelected(
+                    id: uploadID,
+                    item: PhotosPickerItem(itemIdentifier: "picked-b")
+                ))
+        ) {
             $0.imageEdit.activeUploadID = uploadID
             $0.imageEdit.lightDraft = .loading
         }
@@ -237,7 +240,9 @@ struct FestivalEditFeatureTests {
         initial.isLoading = true
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.saveTapped)
         await store.send(.imageEditTapped)
@@ -255,7 +260,9 @@ struct FestivalEditFeatureTests {
         initial.imageEdit.activeUploadID = UUID()
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.imageEdit(.closeTapped))
         #expect(store.state.isImageEditPresented)
@@ -270,7 +277,9 @@ struct FestivalEditFeatureTests {
         initial.alert = AlertFeature.error("offline")
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.alert(.presented(.okTapped))) {
             $0.alert = nil
@@ -286,7 +295,9 @@ struct FestivalEditFeatureTests {
         let expected = state.base
         let store = TestStore(initialState: state) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.baseTapped)
@@ -305,14 +316,17 @@ struct FestivalEditFeatureTests {
     func finishedBaseEditUpdatesFestivalDraft() async {
         let origin = Coordinate(latitude: 34.5, longitude: 138.2)
         var initial = makeState()
-        initial.destination = .base(.init(
-            coordinate: origin,
-            regionOrigin: origin,
-            title: "祭典基準位置"
-        ))
+        initial.destination = .base(
+            .init(
+                coordinate: origin,
+                regionOrigin: origin,
+                title: "祭典基準位置"
+            ))
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.base(.doneTapped))))
@@ -332,7 +346,9 @@ struct FestivalEditFeatureTests {
         initial.destination = .checkpoint(.init(title: "交差点", item: updated))
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.checkpoint(.doneTapped))))
@@ -360,7 +376,9 @@ struct FestivalEditFeatureTests {
         initial.destination = .hazard(.init(hazard, mapRegion: makeRegion(hazard.coordinates)))
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.hazard(.doneTapped))))
@@ -378,12 +396,15 @@ struct FestivalEditFeatureTests {
     func invalidHazardIsNotCommitted() async {
         let invalid = HazardSection(id: "invalid", title: "", festivalId: "festival")
         var initial = makeState()
-        initial.destination = .hazard(.init(
-            invalid, mapRegion: makeRegion(origin: AppStateFixture.festival().base, spanDelta: spanDelta)
-        ))
+        initial.destination = .hazard(
+            .init(
+                invalid, mapRegion: makeRegion(origin: AppStateFixture.festival().base, spanDelta: spanDelta)
+            ))
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.hazard(.doneTapped))))
@@ -399,11 +420,14 @@ struct FestivalEditFeatureTests {
         state.base = nil
         let store = TestStore(initialState: state) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.baseTapped)
-        #expect(store.state.destination?.base?.region?.center.latitude
+        #expect(
+            store.state.destination?.base?.region?.center.latitude
                 == AppStateFixture.festival().base.latitude)
         await store.finish()
     }
@@ -413,7 +437,9 @@ struct FestivalEditFeatureTests {
     func checkpointCreationKeepsFestivalIdentity() async {
         let store = TestStore(initialState: makeState()) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.onCheckpointAdd)
@@ -428,7 +454,9 @@ struct FestivalEditFeatureTests {
     func hazardCreationStartsWithNoCoordinates() async {
         let store = TestStore(initialState: makeState()) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.hazardCreateTapped)
@@ -438,7 +466,6 @@ struct FestivalEditFeatureTests {
         await store.finish()
     }
 
-
     @Test("祭典編集をキャンセルすると画像シートを閉じ保存APIを呼ばず終了する")
     @MainActor
     func cancelTappedClosesImageEditorWithoutSaving() async {
@@ -447,7 +474,9 @@ struct FestivalEditFeatureTests {
         initial.festival.name = "保存していない祭典名"
         let store = TestStore(initialState: initial) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.cancelTapped)
@@ -462,7 +491,9 @@ struct FestivalEditFeatureTests {
     func emptyHazardUsesFestivalOriginForEditing() async {
         let store = TestStore(initialState: makeState()) {
             FestivalEditFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
         let emptyHazard = HazardSection(
             id: "empty-hazard", title: "入力中", festivalId: "festival"
@@ -470,7 +501,8 @@ struct FestivalEditFeatureTests {
 
         await store.send(.hazardTapped(emptyHazard))
         #expect(store.state.destination?.hazard?.item.id == "empty-hazard")
-        #expect(store.state.destination?.hazard?.mapRegion?.center.latitude
+        #expect(
+            store.state.destination?.hazard?.mapRegion?.center.latitude
                 == AppStateFixture.festival().base.latitude)
         await store.finish()
     }

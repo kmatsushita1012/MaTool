@@ -12,13 +12,13 @@ import Shared
 
 @Reducer
 struct HeadquarterDistrictListFeature {
-    
+
     @Reducer
     enum Destination {
         case detail(HeadquarterDistrictDetailFeature)
         case create(DistrictCreateFeature)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         @Shared fileprivate var appState: AppState?
@@ -48,7 +48,7 @@ struct HeadquarterDistrictListFeature {
             self.districts = appState.wrappedValue?.festivalState.districts ?? []
         }
     }
-    
+
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case onAppear
@@ -65,16 +65,16 @@ struct HeadquarterDistrictListFeature {
         case destination(PresentationAction<Destination.Action>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(FetchRouteUseCaseKey.self) var fetchRouteUseCase
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
     @Dependency(FetchDistrictUseCaseKey.self) var fetchDistrictUseCase
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     @Dependency(SaveDistrictUseCaseKey.self) var saveDistrictUseCase
-    
+
     var body: some ReducerOf<HeadquarterDistrictListFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding(\.searchText):
                 if state.isReordering {
@@ -179,7 +179,8 @@ struct HeadquarterDistrictListFeature {
             case .destination(.presented(.detail(.updateReceived(.success(let district))))):
                 upsert(district, in: &state.districts)
                 return .none
-            case .destination(.presented(.detail(.destination(.presented(.reissue(.reissueReceived(.success(let pack)))))))):
+            case .destination(
+                .presented(.detail(.destination(.presented(.reissue(.reissueReceived(.success(let pack)))))))):
                 upsert(pack.district, in: &state.districts)
                 return .none
             case .destination:
@@ -191,7 +192,7 @@ struct HeadquarterDistrictListFeature {
         .ifLet(\.$destination, action: \.destination)
         .ifLet(\.$alert, action: \.alert)
     }
-    
+
     func batchExportEffect(_ state: State, includesRouteMap: Bool) -> Effect<Action> {
         .task(Action.batchExportReceived) {
             var urls: [URL] = []
@@ -200,11 +201,12 @@ struct HeadquarterDistrictListFeature {
                 let suffix = includesRouteMap ? "" : "_行動表"
                 let renderer = await PDFRenderer(path: district.pdfFileName(suffix: suffix))
                 guard let festivalState = state.appState?.festivalState,
-                      let edition = festivalState.edition,
-                      let fetchedRoutes = try? await fetchRouteUseCase(
+                    let edition = festivalState.edition,
+                    let fetchedRoutes = try? await fetchRouteUseCase(
                         districtId: district.id,
                         query: .year(edition.year)
-                      ) else { continue }
+                    )
+                else { continue }
                 let slots = festivalState.routeSlots(for: fetchedRoutes)
                 let routes = slots.compactMap(\.route)
                 var routePacks: [RoutePack] = []
@@ -230,16 +232,17 @@ struct HeadquarterDistrictListFeature {
                 if !routes.isEmpty {
                     for route in routes {
                         guard let pack = routePacks.first(where: { $0.route.id == route.id }),
-                              let period = festivalState.periods.first(where: { $0.id == pack.route.periodId }),
-                              let snapshotter = try? await RouteSnapshotter(
+                            let period = festivalState.periods.first(where: { $0.id == pack.route.periodId }),
+                            let snapshotter = try? await RouteSnapshotter(
                                 route: pack.route,
                                 points: pack.points,
                                 district: district,
                                 period: period,
                                 checkpoints: festivalState.checkpoints,
                                 hazardSections: festivalState.hazardSections
-                              ),
-                              let image = try? await snapshotter.take() else { continue }
+                            ),
+                            let image = try? await snapshotter.take()
+                        else { continue }
                         await renderer.addPage(with: image)
                     }
                 }
@@ -283,7 +286,7 @@ extension HeadquarterDistrictListFeature.State {
         guard !searchText.isEmpty else { return source }
         return source.filter { $0.name.contains(searchText) }
     }
-    
+
     var isReorderDisabled: Bool {
         !isReordering && !searchText.isEmpty
     }

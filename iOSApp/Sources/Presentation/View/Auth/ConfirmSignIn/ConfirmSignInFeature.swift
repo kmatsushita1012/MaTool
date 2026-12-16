@@ -14,7 +14,7 @@ private enum ConfirmSignInCancellationID {
 
 @Reducer
 struct ConfirmSignInFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         var password1: String = ""
@@ -27,7 +27,7 @@ struct ConfirmSignInFeature {
             self._appState = appState
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -36,9 +36,9 @@ struct ConfirmSignInFeature {
         case received(AppResult<ConfirmSignInState>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(ConfirmSignInUseCaseKey.self) var confirmSignInUseCase
-    
+
     var body: some ReducerOf<ConfirmSignInFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -50,12 +50,14 @@ struct ConfirmSignInFeature {
                     state.alert = AlertFeature.error("パスワードが一致しません。")
                     return .none
                 } else if !PasswordPolicy.isValid(state.password1) {
-                    state.alert = AlertFeature.error("パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
+                    state.alert = AlertFeature.error(
+                        "パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む"
+                    )
                     return .none
                 }
                 state.isLoading = true
                 return .task(Action.received) { [password = state.password1, appState = state.$appState] in
-                try await confirmSignInUseCase(password: password, appState: appState)
+                    try await confirmSignInUseCase(password: password, appState: appState)
                 }
                 .cancellable(id: ConfirmSignInCancellationID.submit, cancelInFlight: true)
             case .dismissTapped:

@@ -31,34 +31,39 @@ struct PurchaseController: PurchaseControllerProtocol {
     func claim(_ request: Request, next: Handler) async throws -> Response {
         let storeId = try request.parameter("storeId", as: String.self)
         let body = try request.body(as: PurchaseClaimRequest.self)
-        return try .success(await usecase.claim(storeId: storeId, signedTransactionInfo: body.signedTransactionInfo, user: request.user ?? .guest))
+        return try .success(
+            await usecase.claim(
+                storeId: storeId, signedTransactionInfo: body.signedTransactionInfo, user: request.user ?? .guest))
     }
 
     func claimSponsorship(_ request: Request, next: Handler) async throws -> Response {
         let festivalId = try request.parameter("festivalId", as: String.self)
         let body = try request.body(as: PurchaseClaimRequest.self)
         guard let name = body.name else { throw Error.badRequest("協賛名を入力してください。") }
-        return try .privateSuccess(await usecase.claimSponsorship(
-            festivalId: festivalId,
-            signedTransactionInfo: body.signedTransactionInfo,
-            name: name,
-            user: request.user ?? .guest
-        ))
+        return try .privateSuccess(
+            await usecase.claimSponsorship(
+                festivalId: festivalId,
+                signedTransactionInfo: body.signedTransactionInfo,
+                name: name,
+                user: request.user ?? .guest
+            ))
     }
 
     func lookup(_ request: Request, next: Handler) async throws -> Response {
         let body = try request.body(as: PurchaseLookupRequest.self)
-        return try .privateSuccess(await usecase.lookup(signedTransactionInfo: body.signedTransactionInfo, user: request.user ?? .guest))
+        return try .privateSuccess(
+            await usecase.lookup(signedTransactionInfo: body.signedTransactionInfo, user: request.user ?? .guest))
     }
 
     func entitlement(_ request: Request, next: Handler) async throws -> Response {
         let festivalId = try request.parameter("festivalId", as: String.self)
         let body = try request.body(as: SponsorshipEntitlementRequest.self)
-        return try .privateSuccess(await usecase.entitlement(
-            festivalId: festivalId,
-            signedTransactionInfos: body.signedTransactionInfos,
-            user: request.user ?? .guest
-        ))
+        return try .privateSuccess(
+            await usecase.entitlement(
+                festivalId: festivalId,
+                signedTransactionInfos: body.signedTransactionInfos,
+                user: request.user ?? .guest
+            ))
     }
 
     func notification(_ request: Request, next: Handler) async throws -> Response {

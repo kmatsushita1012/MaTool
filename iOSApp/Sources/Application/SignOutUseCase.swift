@@ -37,7 +37,8 @@ struct SignOutUseCase: SignOutUseCaseProtocol {
     func callAsFunction(appState: Shared<AppState?>) async throws -> LaunchState {
         try await authProvider.signOut()
 
-        let activeDistrictId = appState.wrappedValue?.districtState?.districtId
+        let activeDistrictId =
+            appState.wrappedValue?.districtState?.districtId
             ?? userDefaults.defaultDistrictId
         if let activeDistrictId {
             await locationUsecase.stop(id: activeDistrictId)
@@ -123,20 +124,23 @@ struct SignOutUseCase: SignOutUseCaseProtocol {
         accessTokenFingerprint: String
     ) async -> ForcedSignOutResult {
         guard let activeAppState = appState.wrappedValue,
-              activeAppState.sessionId == expectedSessionId,
-              await sessionCoordinator.isCurrent(expectedSessionId) else {
+            activeAppState.sessionId == expectedSessionId,
+            await sessionCoordinator.isCurrent(expectedSessionId)
+        else {
             return .ignored
         }
 
         guard let currentAccessToken = try? await authProvider.getTokens(),
-              AuthenticationExpiredEvent.fingerprint(for: currentAccessToken) == accessTokenFingerprint else {
+            AuthenticationExpiredEvent.fingerprint(for: currentAccessToken) == accessTokenFingerprint
+        else {
             return .ignored
         }
         guard let requestId = await sessionCoordinator.beginSession(ifCurrent: expectedSessionId) else {
             return .ignored
         }
 
-        let activeDistrictId = activeAppState.districtState?.districtId
+        let activeDistrictId =
+            activeAppState.districtState?.districtId
             ?? userDefaults.defaultDistrictId
         try? await authProvider.signOut()
         guard await sessionCoordinator.isCurrent(requestId) else { return .ignored }

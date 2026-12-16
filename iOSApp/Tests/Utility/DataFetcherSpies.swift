@@ -83,15 +83,17 @@ actor SceneDataFetcherSpy: SceneDataFetcherProtocol {
         let edition = response.editionId.map {
             Edition(id: $0, festivalId: "festival", year: 2026)
         }
-        self.festivalPack = festivalPack ?? LaunchFestivalPack(
-            festival: AppStateFixture.festival(),
-            edition: edition,
-            districts: [AppStateFixture.district()],
-            periods: [],
-            locations: [],
-            checkpoints: [],
-            hazardSections: []
-        )
+        self.festivalPack =
+            festivalPack
+            ?? LaunchFestivalPack(
+                festival: AppStateFixture.festival(),
+                edition: edition,
+                districts: [AppStateFixture.district()],
+                periods: [],
+                locations: [],
+                checkpoints: [],
+                hazardSections: []
+            )
     }
 
     func launchFestival(festivalId: Festival.ID) async throws -> LaunchFestivalPack {
@@ -276,7 +278,6 @@ actor SignInSignOutSpy {
     func record() { calls += 1 }
     func count() -> Int { calls }
 }
-
 
 // Used only when a test needs a safe default; explicit fixture spies replace this.
 actor UnconfiguredSceneDataFetcherSpy: SceneDataFetcherProtocol {

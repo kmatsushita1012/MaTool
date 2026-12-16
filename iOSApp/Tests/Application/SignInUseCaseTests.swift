@@ -92,7 +92,9 @@ struct SignInUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.authProvider = auth
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         let result = try await useCase(
             username: "user", password: "temporary", appState: state
@@ -115,7 +117,9 @@ struct SignInUseCaseTests {
             $0.installTestSpies()
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         await #expect(throws: SignInTestError.roleLookup) {
             try await useCase(username: "user", password: "invalid", appState: state)
@@ -134,7 +138,9 @@ struct SignInUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.authProvider = auth
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         let result = try await useCase(username: "guest", password: "pw", appState: nil)
 
@@ -165,7 +171,9 @@ struct SignInUseCaseTests {
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = defaults
             $0[SceneDataFetcherKey.self] = fetcher
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         let result = try await useCase(
             username: "admin", password: "pass", appState: state
@@ -188,7 +196,8 @@ struct SignInUseCaseTests {
         )
         let fetcher = SignInSceneDataFetcherSpy(
             festivalPack: festivalPack,
-            districtPack: LaunchDistrictPack(performances: [], routes: [], points: [], passages: [], currentRouteId: nil)
+            districtPack: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil)
         )
         let signout = SignInSignOutSpy()
         var auth = AuthProviderSpy().client
@@ -202,7 +211,9 @@ struct SignInUseCaseTests {
             $0.authProvider = auth
             $0[SceneDataFetcherKey.self] = fetcher
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         let result = try await useCase(username: "admin", password: "secret", appState: state)
 
@@ -226,7 +237,9 @@ struct SignInUseCaseTests {
             $0.installTestSpies()
             $0.authProvider = auth
             $0[UserDefaltsManagerKey.self] = defaults
-        } operation: { SignInUseCase() }
+        } operation: {
+            SignInUseCase()
+        }
 
         let result = try await useCase(
             username: "guest", password: "pass", appState: state

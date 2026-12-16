@@ -54,7 +54,8 @@ struct DistrictEditScreen: View {
         .navigationDestination(item: $store.scope(state: \.destination?.area, action: \.destination.area)) { store in
             DistrictAreaEditView(store: store)
         }
-        .navigationDestination(item: $store.scope(state: \.destination?.performance, action: \.destination.performance)) { store in
+        .navigationDestination(item: $store.scope(state: \.destination?.performance, action: \.destination.performance))
+        { store in
             PerformanceEditView(store: store)
         }
         .alert($store.scope(state: \.alert, action: \.alert))

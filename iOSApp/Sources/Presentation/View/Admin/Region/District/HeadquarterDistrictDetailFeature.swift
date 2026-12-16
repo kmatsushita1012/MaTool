@@ -15,13 +15,13 @@ struct HeadquarterDistrictDetailFeature {
         case submission
         case table
     }
-    
+
     @Reducer
     enum Destination {
         case route(RouteEditFeature)
         case reissue(DistrictReissueFeature)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         @Shared fileprivate var appState: AppState?
@@ -37,12 +37,12 @@ struct HeadquarterDistrictDetailFeature {
             guard let appState else { return district.isActive }
             return appState.district(id: district.id)?.isActive ?? false
         }
-        
+
         var isEditable: Bool = false
         var isLoading: Bool = false
         var isSaving: Bool = false
         var activeExportKind: ExportKind? = nil
-        
+
         @Presents var destination: Destination.State?
         @Presents var alert: AlertFeature.State?
         var url: URL? = nil
@@ -52,7 +52,7 @@ struct HeadquarterDistrictDetailFeature {
             self.district = district
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -70,13 +70,13 @@ struct HeadquarterDistrictDetailFeature {
         case destination(PresentationAction<Destination.Action>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(SaveDistrictUseCaseKey.self) var saveDistrictUseCase
     @Dependency(\.dismiss) private var dismiss
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
     @Dependency(LoadRouteStateUseCaseKey.self) var loadRouteStateUseCase
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
-    
+
     var body: some ReducerOf<HeadquarterDistrictDetailFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -106,7 +106,9 @@ struct HeadquarterDistrictDetailFeature {
                 guard state.canManageOperations else { return .none }
                 guard let route = slot.route else { return .none }
                 if let draft = state.routeDrafts[route.id] {
-                    state.destination = try? { .route(try .init(mode: .preview, draft: draft, appState: state.$appState)) }()
+                    state.destination = try? {
+                        .route(try .init(mode: .preview, draft: draft, appState: state.$appState))
+                    }()
                     return .none
                 }
                 state.isLoading = true
@@ -120,7 +122,8 @@ struct HeadquarterDistrictDetailFeature {
             case .tableExportTapped:
                 guard state.canManageOperations else { return .none }
                 state.activeExportKind = .table
-                return exportEffect(state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
+                return exportEffect(
+                    state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
             case .resetDraftsTapped:
                 guard state.canManageOperations, !state.routeDrafts.isEmpty else { return .none }
                 state.routeDrafts = [:]
@@ -129,14 +132,16 @@ struct HeadquarterDistrictDetailFeature {
                 if !district.isActive {
                     state.routeDrafts = [:]
                 }
-                let shouldLoadOperationalState = district.isActive
+                let shouldLoadOperationalState =
+                    district.isActive
                     && state.appState?.districtState?.districtId != district.id
                 state.isLoading = shouldLoadOperationalState
                 state.isSaving = false
                 state.district = district
                 state.isEditable = false
                 guard shouldLoadOperationalState else { return .none }
-                return .task(Action.districtStateLoadReceived) { [districtId = district.id, appState = state.$appState] in
+                return .task(Action.districtStateLoadReceived) {
+                    [districtId = district.id, appState = state.$appState] in
                     _ = try await loadDistrictStateUseCase(districtId: districtId, appState: appState)
                 }
             case .districtStateLoadReceived(.success):
@@ -186,7 +191,7 @@ struct HeadquarterDistrictDetailFeature {
         .ifLet(\.$destination, action: \.destination)
         .ifLet(\.$alert, action: \.alert)
     }
-    
+
     func exportEffect(state: State, path: String, includesRouteMap: Bool) -> Effect<Action> {
         .task(Action.batchExportReceived) {
             //非同期並列にするとBEでアクセス過多
@@ -218,17 +223,18 @@ struct HeadquarterDistrictDetailFeature {
             let appState = state.appState
             for route in routes {
                 guard let pack = routePacks.first(where: { $0.route.id == route.id }),
-                      let appState,
-                      let period = appState.period(id: pack.route.periodId),
-                      let snapshotter = try? await RouteSnapshotter(
+                    let appState,
+                    let period = appState.period(id: pack.route.periodId),
+                    let snapshotter = try? await RouteSnapshotter(
                         route: pack.route,
                         points: pack.points,
                         district: state.district,
                         period: period,
                         checkpoints: appState.festivalState.checkpoints,
                         hazardSections: appState.festivalState.hazardSections
-                      ),
-                      let image = try? await snapshotter.take() else { continue }
+                    ),
+                    let image = try? await snapshotter.take()
+                else { continue }
                 await renderer.addPage(with: image)
             }
             let url = await renderer.finalize()
@@ -241,11 +247,11 @@ extension HeadquarterDistrictDetailFeature.State {
     var isExportLoading: Bool {
         activeExportKind != nil
     }
-    
+
     var isSubmissionExportLoading: Bool {
         activeExportKind == .submission
     }
-    
+
     var isTableExportLoading: Bool {
         activeExportKind == .table
     }

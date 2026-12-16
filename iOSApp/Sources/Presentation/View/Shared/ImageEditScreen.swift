@@ -150,11 +150,11 @@ struct ImageEditContentView: View {
                 role: .destructive,
                 action: onRemoveTapped
             )
-                .tint(.red)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .contentShape(.rect)
-                .disabled(isUploading || isSaving)
+            .tint(.red)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .contentShape(.rect)
+            .disabled(isUploading || isSaving)
         }
         .background(.background, in: RoundedRectangle(cornerRadius: 16))
     }

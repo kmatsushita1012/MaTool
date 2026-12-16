@@ -10,8 +10,13 @@ struct StoreCreditUsecaseTests {
         let store = makeStore()
         let products = [StoreCreditProduct(id: "credit-500", displayName: "500", description: "", displayPrice: "¥500")]
         let account = CreditAccount(storeId: store.id, balance: 250)
-        let history = [PurchaseHistoryItem(transactionId: "tx", productId: "credit-500", creditedAmount: 500, purchasedAt: .distantPast)]
-        let storeKit = StoreKitClientSpy(products: products)
+        let history = [
+            PurchaseHistoryItem(
+                transactionId: "tx", productId: "credit-500", creditedAmount: 500, purchasedAt: .distantPast)
+        ]
+        let storeKit = StoreKitClientSpy(
+            products: [StoreKitProductInfo(id: "credit-500", displayName: "500", description: "", displayPrice: "¥500")]
+        )
         let fetcher = CreditDataFetcherSpy(balance: account, history: history)
         let usecase = withDependencies {
             $0[StoreKitClientKey.self] = storeKit
@@ -41,7 +46,8 @@ struct StoreCreditUsecaseTests {
     @Test("購入済み取引を請求し成功後にStoreKit取引を確定する")
     func claimsPurchasedTransactionBeforeFinishing() async throws {
         let store = makeStore()
-        let transaction = StoreKitTransactionInfo(transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken)
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken)
         let purchase = PurchaseResult(transactionId: "tx", creditedAmount: 500, balance: 750)
         let storeKit = StoreKitClientSpy(purchaseOutcome: .purchased(transaction))
         let fetcher = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0), purchase: purchase)
@@ -61,7 +67,8 @@ struct StoreCreditUsecaseTests {
     @Test("購入請求の失敗時は取引を確定しない")
     func keepsTransactionUnfinishedWhenClaimFails() async {
         let store = makeStore()
-        let transaction = StoreKitTransactionInfo(transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken)
+        let transaction = StoreKitTransactionInfo(
+            transactionId: "tx", signedTransactionInfo: "jws", appAccountToken: store.purchaseAccountToken)
         let error = AppError.be(.network("offline"))
         let storeKit = StoreKitClientSpy(purchaseOutcome: .purchased(transaction))
         let fetcher = CreditDataFetcherSpy(balance: CreditAccount(storeId: store.id, balance: 0), failure: error)
@@ -112,7 +119,7 @@ struct StoreCreditUsecaseTests {
         let firstStore = makeStore()
         let secondStore = Store(
             id: "another-store", festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000002"),
             name: "Another shop", businessHours: "10:00-18:00"
         )
         let firstTransaction = StoreKitTransactionInfo(
@@ -125,7 +132,7 @@ struct StoreCreditUsecaseTests {
         )
         let unrelatedTransaction = StoreKitTransactionInfo(
             transactionId: "unrelated-transaction", signedTransactionInfo: "unrelated-jws",
-            appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
+            appAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000003"),
             productId: "credit-500"
         )
         let storeKit = StoreKitClientSpy(transactions: [
@@ -141,10 +148,11 @@ struct StoreCreditUsecaseTests {
 
         await usecase.recoverUnfinishedPurchases(for: [firstStore, secondStore])
 
-        #expect(await fetcher.calls() == [
-            .claim(firstStore.id, "first-jws"),
-            .claim(secondStore.id, "second-jws")
-        ])
+        #expect(
+            await fetcher.calls() == [
+                .claim(firstStore.id, "first-jws"),
+                .claim(secondStore.id, "second-jws")
+            ])
         #expect(await storeKit.finishedTransactionIDs == ["first-transaction", "second-transaction"])
     }
 
@@ -167,7 +175,7 @@ struct StoreCreditUsecaseTests {
 private func makeStore() -> Store {
     Store(
         id: "store", festivalId: "festival", ownerId: "owner",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Shop", businessHours: "10:00-18:00"
     )
 }

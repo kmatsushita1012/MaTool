@@ -10,7 +10,7 @@ import Shared
 
 @Reducer
 struct DistrictCreateFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         let festivalId: Festival.ID
@@ -33,13 +33,13 @@ struct DistrictCreateFeature {
         case createReceived(AppResult<DistrictPack>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(CreateDistrictUseCaseKey.self) var createDistrictUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<DistrictCreateFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none
@@ -67,7 +67,8 @@ struct DistrictCreateFeature {
     }
 
     private func createEffect(_ state: State) -> Effect<Action> {
-        .task(Action.createReceived) { [name = state.name, email = state.email, festivalId = state.festivalId, appState = state.$appState] in
+        .task(Action.createReceived) {
+            [name = state.name, email = state.email, festivalId = state.festivalId, appState = state.$appState] in
             try await createDistrictUseCase(
                 name: name,
                 email: email,

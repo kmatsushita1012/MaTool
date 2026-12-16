@@ -14,8 +14,9 @@ struct FetchLocationUseCase: FetchLocationUseCaseProtocol {
         let response = try await dataFetcher.fetchAll(festivalId: festivalId)
         appState.withLock { current in
             guard var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == festivalId else { return }
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == festivalId
+            else { return }
 
             updated.festivalState.replaceFloatLocations(with: response)
             current = updated

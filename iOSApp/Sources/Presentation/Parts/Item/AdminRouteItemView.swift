@@ -10,9 +10,9 @@ import SwiftUI
 struct AdminRouteItem: View {
     let text: String
     let onEdit: () -> Void
-    
+
     var body: some View {
-        HStack{
+        HStack {
             Text(text)
             Spacer()
             Button {
@@ -22,7 +22,7 @@ struct AdminRouteItem: View {
             }
             .tint(.blue)
             .buttonStyle(BorderlessButtonStyle())
-            .padding(.horizontal,4)
+            .padding(.horizontal, 4)
         }
         .contentShape(Rectangle())
         .onTapGesture {

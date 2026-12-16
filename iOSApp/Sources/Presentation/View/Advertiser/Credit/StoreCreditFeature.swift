@@ -30,7 +30,8 @@ struct StoreCreditFeature {
 
         var selectedProduct: StoreCreditProduct? {
             if let selectedProductID,
-               let selected = storeCreditCatalog.products.first(where: { $0.id == selectedProductID }) {
+                let selected = storeCreditCatalog.products.first(where: { $0.id == selectedProductID })
+            {
                 return selected
             }
             return storeCreditCatalog.products.first
@@ -69,7 +70,8 @@ struct StoreCreditFeature {
 
             case .productSelected(let productId):
                 guard !state.isPurchasing, !state.isRestoring,
-                      state.storeCreditCatalog.products.contains(where: { $0.id == productId }) else {
+                    state.storeCreditCatalog.products.contains(where: { $0.id == productId })
+                else {
                     return .none
                 }
                 state.selectedProductID = productId
@@ -92,7 +94,8 @@ struct StoreCreditFeature {
 
             case .purchaseTapped(let productId):
                 guard !state.isPurchasing, !state.isRestoring,
-                      state.storeCreditCatalog.products.contains(where: { $0.id == productId }) else {
+                    state.storeCreditCatalog.products.contains(where: { $0.id == productId })
+                else {
                     return .none
                 }
                 state.isPurchasing = true
@@ -158,13 +161,14 @@ struct StoreCreditFeature {
                     async let balance = try? await storeCreditUsecase.loadBalance(storeId: store.id)
                     async let history = try? await storeCreditUsecase.loadHistory(storeId: store.id)
                     let (refreshedBalance, refreshedHistory) = await (balance, history)
-                    return .restored(StoreCreditRestoreCompletion(
-                        balance: refreshedBalance,
-                        history: refreshedHistory,
-                        refreshErrorMessage: refreshedBalance == nil || refreshedHistory == nil
-                            ? "購入情報の同期後に残高または購入履歴を更新できませんでした。"
-                            : nil
-                    ))
+                    return .restored(
+                        StoreCreditRestoreCompletion(
+                            balance: refreshedBalance,
+                            history: refreshedHistory,
+                            refreshErrorMessage: refreshedBalance == nil || refreshedHistory == nil
+                                ? "購入情報の同期後に残高または購入履歴を更新できませんでした。"
+                                : nil
+                        ))
                 }
 
             case .restoreReceived(.success(.cancelled)):

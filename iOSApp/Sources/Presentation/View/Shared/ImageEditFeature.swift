@@ -162,7 +162,7 @@ struct ImageEditFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(PhotoLibraryClientKey.self) var photoLibraryClient
+    @Dependency(\.loadPhotoLibraryImageUseCase) var loadPhotoLibraryImageUseCase
     @Dependency(UploadImageUseCaseKey.self) var uploadImageUseCase
 
     private enum UploadTaskID: Hashable { case upload }
@@ -188,24 +188,26 @@ struct ImageEditFeature {
                 state.failureMessages[mode] = nil
                 state.activeUploadID = id
                 state.drafts[mode] = .loading
-                let photoLibraryClient = self.photoLibraryClient
+                let loadPhotoLibraryImageUseCase = self.loadPhotoLibraryImageUseCase
                 return .run { send in
                     do {
-                        guard let data = try await photoLibraryClient.loadImageData(from: item) else {
-                            await send(.photoDataFailed(
-                                id: id,
-                                mode: mode,
-                                message: "画像を読み込めませんでした。"
-                            ))
+                        guard let data = try await loadPhotoLibraryImageUseCase.loadImageData(from: item) else {
+                            await send(
+                                .photoDataFailed(
+                                    id: id,
+                                    mode: mode,
+                                    message: "画像を読み込めませんでした。"
+                                ))
                             return
                         }
                         await send(.photoDataReceived(id: id, mode: mode, data: data))
                     } catch {
-                        await send(.photoDataFailed(
-                            id: id,
-                            mode: mode,
-                            message: error.localizedDescription
-                        ))
+                        await send(
+                            .photoDataFailed(
+                                id: id,
+                                mode: mode,
+                                message: error.localizedDescription
+                            ))
                     }
                 }
                 .cancellable(id: UploadTaskID.upload, cancelInFlight: true)
@@ -219,17 +221,18 @@ struct ImageEditFeature {
                         let jpeg = try await uploadImageUseCase.prepareJPEG(from: data)
                         await send(.jpegPrepared(id: id, mode: mode, data: jpeg))
                     } catch {
-                        await send(.jpegPreparationFailed(
-                            id: id,
-                            mode: mode,
-                            message: error.localizedDescription
-                        ))
+                        await send(
+                            .jpegPreparationFailed(
+                                id: id,
+                                mode: mode,
+                                message: error.localizedDescription
+                            ))
                     }
                 }
                 .cancellable(id: UploadTaskID.upload, cancelInFlight: true)
 
             case .photoDataFailed(let id, let mode, let message),
-                 .jpegPreparationFailed(let id, let mode, let message):
+                .jpegPreparationFailed(let id, let mode, let message):
                 guard state.activeUploadID == id else { return .none }
                 state.activeUploadID = nil
                 state.drafts[mode] = .unchanged
@@ -302,11 +305,12 @@ struct ImageEditFeature {
                 let path = try await useCase.upload(target: target, jpegData: data)
                 await send(.uploadCompleted(id: id, mode: mode, data: data, path: path))
             } catch {
-                await send(.uploadFailed(
-                    id: id,
-                    mode: mode,
-                    message: error.localizedDescription
-                ))
+                await send(
+                    .uploadFailed(
+                        id: id,
+                        mode: mode,
+                        message: error.localizedDescription
+                    ))
             }
         }
         .cancellable(id: UploadTaskID.upload, cancelInFlight: true)

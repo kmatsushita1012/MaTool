@@ -11,7 +11,7 @@ import Shared
 
 @Reducer
 struct MapCoordinatePickerFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         let title: String
@@ -24,20 +24,20 @@ struct MapCoordinatePickerFeature {
         }
     }
     @CasePathable
-    enum Action: Equatable, BindableAction{
+    enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case mapTapped(Coordinate)
         case dismissTapped
         case doneTapped
         case clearTapped
     }
-    
+
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<MapCoordinatePickerFeature> {
         BindingReducer()
         Reduce { state, action in
-            switch(action){
+            switch action {
             case .binding:
                 return .none
             case .mapTapped(let coordinate):

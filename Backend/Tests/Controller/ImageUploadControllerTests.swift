@@ -43,7 +43,9 @@ struct ImageUploadControllerTests {
         let spy = ImageUploadUsecaseSpy()
         let controller = withDependencies {
             $0[ImageUploadUsecaseKey.self] = spy
-        } operation: { ImageUploadController() }
+        } operation: {
+            ImageUploadController()
+        }
         var request = Application.Request.make(
             method: .post,
             path: "/images/upload-url",
@@ -65,7 +67,9 @@ struct ImageUploadControllerTests {
         let spy = ImageUploadUsecaseSpy()
         let controller = withDependencies {
             $0[ImageUploadUsecaseKey.self] = spy
-        } operation: { ImageUploadController() }
+        } operation: {
+            ImageUploadController()
+        }
         for text in [#"{"invalid":true}"#, "not json"] {
             var request = Application.Request.make(
                 method: .post, path: "/images/upload-url", body: text
@@ -88,7 +92,9 @@ struct ImageUploadControllerTests {
         let spy = ImageUploadUsecaseSpy(shouldFail: true)
         let controller = withDependencies {
             $0[ImageUploadUsecaseKey.self] = spy
-        } operation: { ImageUploadController() }
+        } operation: {
+            ImageUploadController()
+        }
         let body = ImageUploadURLRequest(
             target: .init(type: .district, id: "district", variant: .dark),
             contentType: "image/jpeg"

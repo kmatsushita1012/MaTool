@@ -9,12 +9,17 @@ struct EditionListFeatureTests {
     func listFailureAndLoadedGuard() async {
         let edition = edition(id: "current", year: 2026)
         let error = AppError.be(.network("offline"))
-        let spy = makeSpy(list: .init(editions: [edition], activeEditionId: edition.id), pack: EditionPack(edition: edition, periods: []))
+        let spy = makeSpy(
+            list: .init(editions: [edition], activeEditionId: edition.id),
+            pack: EditionPack(edition: edition, periods: []))
         var initial = EditionListFeature.State(festivalID: "festival")
         initial.hasLoaded = true
         let store = TestStore(initialState: initial) {
             EditionListFeature()
-        } withDependencies: { $0[EditionDataFetcherKey.self] = spy }
+        } withDependencies: {
+            $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
+        }
         store.exhaustivity = .off
 
         await store.send(.onAppear)
@@ -36,10 +41,15 @@ struct EditionListFeatureTests {
         initial.editions = [current]
         initial.newEditionYearText = "2026"
         initial.isCreationAlertPresented = true
-        let spy = makeSpy(list: .init(editions: [current], activeEditionId: current.id), pack: EditionPack(edition: current, periods: []))
+        let spy = makeSpy(
+            list: .init(editions: [current], activeEditionId: current.id),
+            pack: EditionPack(edition: current, periods: []))
         let store = TestStore(initialState: initial) {
             EditionListFeature()
-        } withDependencies: { $0[EditionDataFetcherKey.self] = spy }
+        } withDependencies: {
+            $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
+        }
         store.exhaustivity = .off
 
         await store.send(.createConfirmed) {
@@ -56,7 +66,10 @@ struct EditionListFeatureTests {
         noSource.isCreationAlertPresented = true
         let emptyStore = TestStore(initialState: noSource) {
             EditionListFeature()
-        } withDependencies: { $0[EditionDataFetcherKey.self] = spy }
+        } withDependencies: {
+            $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
+        }
         await emptyStore.send(.autoCreateTapped) {
             $0.isCreationAlertPresented = false
             $0.alert = AlertFeature.error("コピー元となる年度がありません。")
@@ -112,6 +125,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = fetcher
+            $0.editionUseCase = EditionUseCase()
             $0[ActivateEditionUseCaseKey.self] = activate
             $0[AutoCreateEditionUseCaseKey.self] = autoCreate
         }
@@ -132,9 +146,12 @@ struct EditionListFeatureTests {
             $0.alert = nil
             $0.isActivating = true
         }
-        await store.receive(.activationReceived(.success(
-            EditionActivationResult(activeEdition: active, appStateReloadError: nil)
-        ))) {
+        await store.receive(
+            .activationReceived(
+                .success(
+                    EditionActivationResult(activeEdition: active, appStateReloadError: nil)
+                ))
+        ) {
             $0.isActivating = false
             $0.activeEditionID = target.id
             $0.isLoading = true
@@ -193,6 +210,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
 
         await store.send(.onAppear) { $0.isLoading = true }
@@ -214,11 +232,14 @@ struct EditionListFeatureTests {
         var state = EditionListFeature.State(festivalID: "festival")
         state.editions = [current, archive]
         state.activeEditionID = current.id
-        let spy = makeSpy(list: .init(editions: state.editions, activeEditionId: current.id), pack: EditionPack(edition: archive, periods: []))
+        let spy = makeSpy(
+            list: .init(editions: state.editions, activeEditionId: current.id),
+            pack: EditionPack(edition: archive, periods: []))
         let store = TestStore(initialState: state) {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -242,6 +263,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -272,6 +294,7 @@ struct EditionListFeatureTests {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = spy
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -294,15 +317,17 @@ struct EditionListFeatureTests {
         let response = EditionListResponse(editions: [next, current], activeEditionId: next.id)
         let editionFetcher = makeSpy(list: response, pack: pack)
         var initialState = EditionListFeature.State(festivalID: "festival")
-        initialState.destination = .edit(EditionEditFeature.State(
-            festivalID: "festival",
-            pack: pack,
-            activeEditionID: current.id
-        ))
+        initialState.destination = .edit(
+            EditionEditFeature.State(
+                festivalID: "festival",
+                pack: pack,
+                activeEditionID: current.id
+            ))
         let store = TestStore(initialState: initialState) {
             EditionListFeature()
         } withDependencies: {
             $0[EditionDataFetcherKey.self] = editionFetcher
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 

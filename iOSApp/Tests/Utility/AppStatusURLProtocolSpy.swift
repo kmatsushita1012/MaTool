@@ -12,18 +12,21 @@ final class AppStatusURLProtocolSpy: URLProtocol {
 
     override func startLoading() {
         guard let url = request.url,
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
         }
         let items = components.queryItems ?? []
         let raw = items.first(where: { $0.name == "data" })?.value ?? ""
         let status = Int(items.first(where: { $0.name == "status" })?.value ?? "200") ?? 200
-        guard let response = HTTPURLResponse(
-            url: url, statusCode: status,
-            httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
-        ) else {
+        guard
+            let response = HTTPURLResponse(
+                url: url, statusCode: status,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json"]
+            )
+        else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
@@ -44,7 +47,10 @@ final class AppStatusURLProtocolSpy: URLProtocol {
             URLQueryItem(name: "data", value: Data(json.utf8).base64EncodedString()),
             URLQueryItem(name: "status", value: String(status))
         ]
-        return components.url!
+        guard let url = components.url else {
+            fatalError("Unable to construct app status test URL")
+        }
+        return url
     }
 
     static func makeSession() -> URLSession {

@@ -14,17 +14,17 @@ final class PDFRenderer: Sendable {
     private let pdfDocument = PDFDocument()
     private let path: String
     private var pageIndex = 0
-    
+
     init(path: String) {
         self.path = path
     }
-    
+
     func addPage(with image: UIImage) {
-        let page = PDFPage(image: image)
-        pdfDocument.insert(page!, at: pageIndex)
+        guard let page = PDFPage(image: image) else { return }
+        pdfDocument.insert(page, at: pageIndex)
         pageIndex += 1
     }
-    
+
     func finalize() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(path)
         pdfDocument.write(to: url)
@@ -171,7 +171,7 @@ struct ActionTableSnapshotter: Sendable {
     }
 
     private func drawPage(date: SimpleDate, daySlots: [RouteSlot]) -> UIImage {
-        let pageSize = CGSize(width: 595, height: 842) // A4 portrait 72dpi
+        let pageSize = CGSize(width: 595, height: 842)  // A4 portrait 72dpi
         let renderer = UIGraphicsImageRenderer(size: pageSize)
         return renderer.image { context in
             UIColor.white.setFill()
@@ -393,9 +393,10 @@ struct ActionTableSnapshotter: Sendable {
             let entries: [String] = {
                 guard let route = slot.route else { return [] }
                 let passages = routePacks.first { $0.route.id == route.id }?.passages ?? []
-                return Array(passages.compactMap {
-                    Self.passageTitle($0, routeDistrictId: route.districtId, districts: districts)
-                }.prefix(linesPerPeriod * columnsPerLine))
+                return Array(
+                    passages.compactMap {
+                        Self.passageTitle($0, routeDistrictId: route.districtId, districts: districts)
+                    }.prefix(linesPerPeriod * columnsPerLine))
             }()
             return Row(
                 period: slot.period,

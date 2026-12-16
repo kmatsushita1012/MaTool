@@ -44,7 +44,9 @@ struct AdvertiserAuthUsecaseTests {
     @Test("一時パスワードの更新要求は広告主ログイン拒否として返す")
     func rejectsNewPasswordChallenge() async {
         let auth = AdvertiserAuthProviderSpy(signInResponse: .newPasswordRequired)
-        let usecase = withDependencies { $0.authProvider = auth.client } operation: {
+        let usecase = withDependencies {
+            $0.authProvider = auth.client
+        } operation: {
             AdvertiserAuthUsecase()
         }
 
@@ -59,7 +61,9 @@ struct AdvertiserAuthUsecaseTests {
     func signsOutAfterRoleLookupFailure() async {
         let error = AppError.auth(.network("offline"))
         let auth = AdvertiserAuthProviderSpy(roleResult: .failure(error))
-        let usecase = withDependencies { $0.authProvider = auth.client } operation: {
+        let usecase = withDependencies {
+            $0.authProvider = auth.client
+        } operation: {
             AdvertiserAuthUsecase()
         }
 
@@ -72,7 +76,9 @@ struct AdvertiserAuthUsecaseTests {
     @Test("広告主以外のロールはセッションを終了して拒否する")
     func signsOutNonAdvertiser() async {
         let auth = AdvertiserAuthProviderSpy(roleResult: .success(.headquarter("region")))
-        let usecase = withDependencies { $0.authProvider = auth.client } operation: {
+        let usecase = withDependencies {
+            $0.authProvider = auth.client
+        } operation: {
             AdvertiserAuthUsecase()
         }
 

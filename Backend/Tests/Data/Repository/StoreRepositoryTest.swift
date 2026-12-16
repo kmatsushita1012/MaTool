@@ -91,9 +91,10 @@ struct StoreRepositoryTest {
         var captured: [String: Codable] = [:]
         let dataStore = DataStoreMock(getHandler: { keys, _ in
             captured = keys
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -139,13 +140,15 @@ struct StoreRepositoryTest {
         let dataStore = DataStoreMock(getHandler: { keys, type in
             if type == Record<StoreOwnerReference>.self {
                 #expect(keys["pk"] as? String == "USER#owner-1")
-                return try encodeForDataStore(Record(
-                    pk: "USER#owner-1", sk: "STORE#store-1", content: reference
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "USER#owner-1", sk: "STORE#store-1", content: reference
+                    ))
             }
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -164,9 +167,10 @@ struct StoreRepositoryTest {
         let reference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let dataStore = DataStoreMock(
             getHandler: { _, _ in
-                try encodeForDataStore(Record(
-                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-                ))
+                try encodeForDataStore(
+                    Record(
+                        pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                    ))
             },
             consistentQueryHandler: { index, conditions, _, _, _, consistent, type in
                 #expect(index == nil)
@@ -195,13 +199,15 @@ struct StoreRepositoryTest {
         let reference = StoreOwnerReference(storeId: item.id, festivalId: item.festivalId)
         let dataStore = DataStoreMock(getHandler: { _, type in
             if type == Record<StoreOwnerReference>.self {
-                return try encodeForDataStore(Record(
-                    pk: "USER#another-owner", sk: "STORE#store-1", content: reference
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "USER#another-owner", sk: "STORE#store-1", content: reference
+                    ))
             }
-            return try encodeForDataStore(Record(
-                pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "FESTIVAL#festival-1", sk: "STORE#store-1", content: item
+                ))
         })
 
         let result = try await withDependencies {
@@ -229,9 +235,10 @@ struct StoreRepositoryTest {
         let dataStore = DataStoreMock(
             getHandler: { keys, _ in
                 let store = (keys["sk"] as? String) == "STORE#new" ? newer : older
-                return try encodeForDataStore(Record(
-                    pk: "FESTIVAL#festival-1", sk: "STORE#\(store.id)", content: store
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "FESTIVAL#festival-1", sk: "STORE#\(store.id)", content: store
+                    ))
             },
             consistentQueryHandler: { _, _, _, _, _, _, _ in
                 try encodeForDataStore([
@@ -256,11 +263,12 @@ struct StoreRepositoryTest {
         #expect(result.map(\.id) == ["old", "new"])
     }
 
-    @Test("店舗登録はStore本体・Owner参照・初期Creditを同一トランザクションで保存する")
-    func createAtomicallyInsertsStoreReferenceAndCredit() async throws {
+    @Test("店舗登録はStore本体・Owner参照・初期Creditを汎用putで保存する")
+    func createInsertsStoreReferenceAndCredit() async throws {
         let item = makeStore()
-        let dataStore = DataStoreMock(transactWriteHandler: { operations in
-            #expect(operations.count == 3)
+        var putTypes: [Any.Type] = []
+        let dataStore = DataStoreMock(putHandler: { record in
+            putTypes.append(type(of: record))
         })
 
         try await withDependencies {
@@ -269,17 +277,12 @@ struct StoreRepositoryTest {
             try await StoreRepository().create(item)
         }
 
-        let writes = try #require(dataStore.lastTransaction)
-        #expect(writes.count == 3)
-        for write in writes {
-            guard case let .put(_, condition, _, _) = write else {
-                Issue.record("店舗登録が条件付きPutではありません")
-                continue
-            }
-            #expect(condition == "attribute_not_exists(#pk)")
-        }
+        #expect(dataStore.putCallCount == 3)
+        #expect(
+            putTypes.map { String(describing: $0) } == [
+                "Record<Store>", "Record<StoreOwnerReference>", "Record<CreditAccount>"
+            ])
     }
-
 
 }
 
@@ -292,7 +295,7 @@ private func makeStore(
         id: "store-1",
         festivalId: "festival-1",
         ownerId: "owner-1",
-        purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         name: "Store",
         address: address,
         coordinate: coordinate,

@@ -27,9 +27,11 @@ struct PerformanceEditFeatureTests {
     @Test("作成モードでは削除確認を表示しない")
     @MainActor
     func deleteInCreateModeIsIgnored() async {
-        let store = TestStore(initialState: PerformanceEditFeature.State(
-            districtId: "district"
-        )) {
+        let store = TestStore(
+            initialState: PerformanceEditFeature.State(
+                districtId: "district"
+            )
+        ) {
             PerformanceEditFeature()
         }
 

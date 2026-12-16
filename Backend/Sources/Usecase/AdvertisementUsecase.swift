@@ -23,14 +23,17 @@ struct AdvertisementUsecase: AdvertisementUsecaseProtocol {
 
     func next(festivalId: Festival.ID, placement: StoreAdPlacement) async throws -> AdCandidate? {
         guard try await festivals.get(id: festivalId) != nil else { throw Error.notFound("指定された祭典が見つかりません。") }
-        guard let edition = try await resolveActiveEdition(
-            festivalId: festivalId,
-            activeEditionRepository: activeEditions,
-            editionRepository: editions
-        ) else { return nil }
-        let eligibleOwners = Set(try await sponsorships.query(editionId: edition.id)
-            .filter { $0.plan == .platinum && $0.revokedAt == nil }
-            .compactMap(\.ownerId))
+        guard
+            let edition = try await resolveActiveEdition(
+                festivalId: festivalId,
+                activeEditionRepository: activeEditions,
+                editionRepository: editions
+            )
+        else { return nil }
+        let eligibleOwners = Set(
+            try await sponsorships.query(editionId: edition.id)
+                .filter { $0.plan == .platinum && $0.revokedAt == nil }
+                .compactMap(\.ownerId))
         let candidates = try await stores.stores(in: festivalId)
             .filter { eligibleOwners.contains($0.ownerId) && $0.moderationStatus == .approved && !$0.ownerPaused }
             .compactMap { store -> (Store, String)? in

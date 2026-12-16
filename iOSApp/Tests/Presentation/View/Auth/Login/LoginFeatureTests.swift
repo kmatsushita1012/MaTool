@@ -97,9 +97,10 @@ struct LoginFeatureTests {
         await store.receive(.received(.success(.signedIn(.guest)))) {
             $0.isLoading = false
         }
-        #expect(await spy.calls == [
-            SignInUseCaseSpy.Call(username: "user@example.com", password: "ValidPass123")
-        ])
+        #expect(
+            await spy.calls == [
+                SignInUseCaseSpy.Call(username: "user@example.com", password: "ValidPass123")
+            ])
         await store.finish()
     }
 
@@ -127,7 +128,9 @@ struct LoginFeatureTests {
     func resetPasswordUsesEnteredUsername() async {
         let store = TestStore(initialState: LoginFeature.State(id: "user@example.com")) {
             LoginFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.resetPasswordTapped) {
             $0.destination = .resetPassword(ResetPasswordFeature.State(username: "user@example.com"))
@@ -143,7 +146,9 @@ struct LoginFeatureTests {
         state.errorMessage = "previous error"
         let store = TestStore(initialState: state) {
             LoginFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.received(.success(.newPasswordRequired))) {
             $0.destination = .confirmSignIn(ConfirmSignInFeature.State())
@@ -177,7 +182,9 @@ struct LoginFeatureTests {
         initial.destination = .resetPassword(.init(username: initial.id))
         let store = TestStore(initialState: initial) {
             LoginFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
         await store.send(.destination(.presented(.resetPassword(.confirmResetReceived(.success)))))
@@ -196,12 +203,17 @@ struct LoginFeatureTests {
         initial.destination = .confirmSignIn(.init())
         let store = TestStore(initialState: initial) {
             LoginFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
         store.exhaustivity = .off
 
-        await store.send(.destination(.presented(.confirmSignIn(
-            .received(.success(.signedIn(.headquarter("festival"))))
-        ))))
+        await store.send(
+            .destination(
+                .presented(
+                    .confirmSignIn(
+                        .received(.success(.signedIn(.headquarter("festival"))))
+                    ))))
         #expect(store.state.destination == nil)
         #expect(!store.state.isLoading)
         #expect(store.state.errorMessage == nil)
@@ -216,7 +228,9 @@ struct LoginFeatureTests {
         initial.destination = .resetPassword(.init(username: initial.id))
         let store = TestStore(initialState: initial) {
             LoginFeature()
-        } withDependencies: { $0.installTestSpies() }
+        } withDependencies: {
+            $0.installTestSpies()
+        }
 
         await store.send(.destination(.dismiss)) {
             $0.destination = nil
@@ -225,6 +239,5 @@ struct LoginFeatureTests {
         #expect(store.state.password == "draft-password")
         await store.finish()
     }
-
 
 }

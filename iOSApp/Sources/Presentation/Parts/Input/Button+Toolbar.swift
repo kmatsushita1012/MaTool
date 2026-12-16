@@ -18,7 +18,7 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 
 extension Button where Label == Image {
     init(systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) {
-        self.init(role: role,action: action) {
+        self.init(role: role, action: action) {
             Image(systemName: systemImage)
         }
     }
@@ -27,12 +27,12 @@ extension Button where Label == Image {
 struct SaveButton: View {
     let title: String
     let action: () -> Void
-    
+
     init(title: String = "保存", action: @escaping () -> Void) {
         self.title = title
         self.action = action
     }
-    
+
     var body: some View {
         Button(title) {
             action()
@@ -45,7 +45,7 @@ struct ToolbarSaveButton: ToolbarContent {
     let isDisabled: Bool
     let isLoading: Bool
     let action: () -> Void
-    
+
     init(
         title: String = "保存",
         isDisabled: Bool = false,
@@ -57,9 +57,9 @@ struct ToolbarSaveButton: ToolbarContent {
         self.isLoading = isLoading
         self.action = action
     }
-    
+
     @Environment(\.isLiquidGlassDisabled) var isLiquidGlassDisabled
- 
+
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
             if #available(iOS 26.0, *), !isLiquidGlassDisabled {
@@ -92,7 +92,7 @@ struct ToolbarSaveButton: ToolbarContent {
 
 struct DoneButton: View {
     let action: () -> Void
-    
+
     var body: some View {
         Button("完了") {
             action()
@@ -101,15 +101,15 @@ struct DoneButton: View {
 }
 
 struct ToolbarDoneButton: ToolbarContent {
-    
+
     let isDisabled: Bool
     let action: () -> Void
-    
+
     init(isDisabled: Bool = false, action: @escaping () -> Void) {
         self.isDisabled = isDisabled
         self.action = action
     }
-    
+
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
             DoneButton {

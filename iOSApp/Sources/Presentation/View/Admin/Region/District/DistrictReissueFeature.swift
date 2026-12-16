@@ -48,7 +48,8 @@ struct DistrictReissueFeature {
                     return .none
                 }
                 state.isLoading = true
-                return .task(Action.reissueReceived) { [districtId = state.districtId, email = state.email, appState = state.$appState] in
+                return .task(Action.reissueReceived) {
+                    [districtId = state.districtId, email = state.email, appState = state.$appState] in
                     try await reissueDistrictUseCase(
                         districtId: districtId,
                         email: email,
@@ -72,4 +73,3 @@ struct DistrictReissueFeature {
         .ifLet(\.$alert, action: \.alert)
     }
 }
-

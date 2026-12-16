@@ -21,7 +21,7 @@ struct ImageUploadUsecase: ImageUploadUsecaseProtocol {
         // Validate the type and variant before looking up the target.
         if target.type == .festival { _ = try ImageObjectKey(target: target) }
         if target.type == .store {
-            guard (target.variant == .banner || target.variant == .interstitial), !target.id.isEmpty else {
+            guard target.variant == .banner || target.variant == .interstitial, !target.id.isEmpty else {
                 throw Error.badRequest("画像の対象と種類が一致しません。")
             }
         }

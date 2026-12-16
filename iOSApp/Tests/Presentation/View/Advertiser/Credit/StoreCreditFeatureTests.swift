@@ -50,11 +50,15 @@ struct StoreCreditFeatureTests {
             $0.isHistoryLoading = false
             $0.alert = AlertFeature.error("購入履歴を取得できませんでした。\n\(error.message)")
         }
-        await store.send(.purchaseReceived(.success(StoreCreditPurchaseCompletion(
-            result: .completed(PurchaseResult(transactionId: "tx", creditedAmount: 500, balance: 750)),
-            balance: CreditAccount(storeId: "store", balance: 750),
-            history: [makeHistory(id: "tx", amount: 500)]
-        )))) {
+        await store.send(
+            .purchaseReceived(
+                .success(
+                    StoreCreditPurchaseCompletion(
+                        result: .completed(PurchaseResult(transactionId: "tx", creditedAmount: 500, balance: 750)),
+                        balance: CreditAccount(storeId: "store", balance: 750),
+                        history: [makeHistory(id: "tx", amount: 500)]
+                    )))
+        ) {
             $0.isPurchasing = false
             $0.purchasingProductID = nil
             $0.balance = CreditAccount(storeId: "store", balance: 750)
@@ -99,12 +103,16 @@ struct StoreCreditFeatureTests {
             $0.isPurchasing = true
             $0.purchasingProductID = products[0].id
         }
-        await store.receive(.purchaseReceived(.success(StoreCreditPurchaseCompletion(
-            result: .completed(result),
-            balance: CreditAccount(storeId: "store", balance: result.balance),
-            history: [],
-            refreshErrorMessage: "購入は完了しましたが、残高または購入履歴を更新できませんでした。"
-        )))) {
+        await store.receive(
+            .purchaseReceived(
+                .success(
+                    StoreCreditPurchaseCompletion(
+                        result: .completed(result),
+                        balance: CreditAccount(storeId: "store", balance: result.balance),
+                        history: [],
+                        refreshErrorMessage: "購入は完了しましたが、残高または購入履歴を更新できませんでした。"
+                    )))
+        ) {
             $0.isPurchasing = false
             $0.purchasingProductID = nil
             $0.balance = CreditAccount(storeId: "store", balance: result.balance)
@@ -112,9 +120,10 @@ struct StoreCreditFeatureTests {
             $0.hasLoadedHistory = true
             $0.alert = AlertFeature.error("購入は完了しましたが、残高または購入履歴を更新できませんでした。")
         }
-        #expect(await usecase.calls() == [
-            .purchase("store", products[0].id), .balance("store"), .history("store")
-        ])
+        #expect(
+            await usecase.calls() == [
+                .purchase("store", products[0].id), .balance("store"), .history("store")
+            ])
         await store.finish()
     }
 
@@ -123,9 +132,11 @@ struct StoreCreditFeatureTests {
     func restoreOutcomesAndGuards() async {
         let error = AppError.be(.network("offline"))
         let cancelledUsecase = StoreCreditUsecaseSpy(shouldRestore: false)
-        let cancelledStore = makeStore(initial: makeState(), dependencies: {
-            $0.storeCreditUsecase = cancelledUsecase
-        })
+        let cancelledStore = makeStore(
+            initial: makeState(),
+            dependencies: {
+                $0.storeCreditUsecase = cancelledUsecase
+            })
         cancelledStore.exhaustivity = .off
         await cancelledStore.send(.restoreTapped) { $0.isRestoring = true }
         await cancelledStore.receive(.restoreReceived(.success(.cancelled))) {
@@ -136,14 +147,21 @@ struct StoreCreditFeatureTests {
         let balance = CreditAccount(storeId: "store", balance: 500)
         let history = [makeHistory(id: "restored", amount: 500)]
         let usecase = StoreCreditUsecaseSpy(balance: balance, history: history, shouldRestore: true)
-        let store = makeStore(initial: makeState(), dependencies: {
-            $0.storeCreditUsecase = usecase
-        })
+        let store = makeStore(
+            initial: makeState(),
+            dependencies: {
+                $0.storeCreditUsecase = usecase
+            })
         store.exhaustivity = .off
         await store.send(.restoreTapped) { $0.isRestoring = true }
-        await store.receive(.restoreReceived(.success(.restored(StoreCreditRestoreCompletion(
-            balance: balance, history: history, refreshErrorMessage: nil
-        ))))) {
+        await store.receive(
+            .restoreReceived(
+                .success(
+                    .restored(
+                        StoreCreditRestoreCompletion(
+                            balance: balance, history: history, refreshErrorMessage: nil
+                        ))))
+        ) {
             $0.isRestoring = false
             $0.balance = balance
             $0.purchaseHistory = history
@@ -152,9 +170,14 @@ struct StoreCreditFeatureTests {
         }
 
         await store.send(.restoreTapped) { $0.isRestoring = true }
-        await store.send(.restoreReceived(.success(.restored(StoreCreditRestoreCompletion(
-            balance: nil, history: nil, refreshErrorMessage: "購入情報の同期後に残高または購入履歴を更新できませんでした。"
-        ))))) {
+        await store.send(
+            .restoreReceived(
+                .success(
+                    .restored(
+                        StoreCreditRestoreCompletion(
+                            balance: nil, history: nil, refreshErrorMessage: "購入情報の同期後に残高または購入履歴を更新できませんでした。"
+                        ))))
+        ) {
             $0.isRestoring = false
             $0.alert = AlertFeature.error("購入情報の同期後に残高または購入履歴を更新できませんでした。")
         }
@@ -222,7 +245,7 @@ struct StoreCreditFeatureTests {
     private func makeStoreModel() -> AdvertiserStore {
         Store(
             id: "store", festivalId: "festival", ownerId: "owner",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Shop", businessHours: "10:00-18:00"
         )
     }

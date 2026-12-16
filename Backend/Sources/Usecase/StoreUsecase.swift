@@ -29,7 +29,9 @@ struct StoreUsecase: StoreUsecaseProtocol {
 
     func create(festivalId: Festival.ID, request: StoreCreateRequest, user: UserRole) async throws -> Store {
         let ownerId = try await advertiserId(user)
-        try validate(name: request.name, address: request.address, businessHours: request.businessHours, description: request.description, coordinate: request.coordinate)
+        try validate(
+            name: request.name, address: request.address, businessHours: request.businessHours,
+            description: request.description, coordinate: request.coordinate)
         guard try await festivals.get(id: festivalId) != nil else { throw Error.notFound("指定された祭典が見つかりません。") }
 
         let current = try await stores.storesOwned(by: ownerId)
@@ -70,12 +72,15 @@ struct StoreUsecase: StoreUsecaseProtocol {
             throw Error.notFound("指定された店舗が見つかりません。")
         }
         guard request.ownerId == current.ownerId,
-              request.festivalId == current.festivalId,
-              request.purchaseAccountToken == current.purchaseAccountToken,
-              request.moderationStatus == current.moderationStatus else {
+            request.festivalId == current.festivalId,
+            request.purchaseAccountToken == current.purchaseAccountToken,
+            request.moderationStatus == current.moderationStatus
+        else {
             throw Error.badRequest("サーバー管理項目は変更できません。")
         }
-        try validate(name: request.name, address: request.address, businessHours: request.businessHours, description: request.description, coordinate: request.coordinate)
+        try validate(
+            name: request.name, address: request.address, businessHours: request.businessHours,
+            description: request.description, coordinate: request.coordinate)
 
         let imagePaths: (banner: String?, interstitial: String?)
         if current.moderationStatus == .approved {
@@ -89,7 +94,8 @@ struct StoreUsecase: StoreUsecaseProtocol {
             )
         } else {
             guard request.bannerImagePath == current.bannerImagePath,
-                  request.interstitialImagePath == current.interstitialImagePath else {
+                request.interstitialImagePath == current.interstitialImagePath
+            else {
                 throw Error.forbidden("掲載停止中は広告画像を変更できません。")
             }
             imagePaths = (current.bannerImagePath, current.interstitialImagePath)
@@ -117,11 +123,13 @@ struct StoreUsecase: StoreUsecaseProtocol {
     }
 
     func publicStores(in festivalId: Festival.ID) async throws -> [PublicStore] {
-        guard let edition = try await resolveActiveEdition(
-            festivalId: festivalId,
-            activeEditionRepository: activeEditions,
-            editionRepository: editions
-        ) else { return [] }
+        guard
+            let edition = try await resolveActiveEdition(
+                festivalId: festivalId,
+                activeEditionRepository: activeEditions,
+                editionRepository: editions
+            )
+        else { return [] }
         let qualifications = try await sponsorships.query(editionId: edition.id)
             .filter { $0.revokedAt == nil && ($0.plan == .gold || $0.plan == .platinum) }
         let qualifiedOwners = Set(qualifications.compactMap(\.ownerId))
@@ -151,15 +159,18 @@ struct StoreUsecase: StoreUsecaseProtocol {
         }
     }
 
-    private func validate(name: String, address: String?, businessHours: String, description: String?, coordinate: Coordinate?) throws {
+    private func validate(
+        name: String, address: String?, businessHours: String, description: String?, coordinate: Coordinate?
+    ) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let address = address?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hours = businessHours.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 120,
-              address.map({ !$0.isEmpty && $0.count <= 300 }) ?? true,
-              hours.count <= 300,
-              (description?.count ?? 0) <= 2_000,
-              coordinate.map({ (-90...90).contains($0.latitude) && (-180...180).contains($0.longitude) }) ?? true else {
+            address.map({ !$0.isEmpty && $0.count <= 300 }) ?? true,
+            hours.count <= 300,
+            (description?.count ?? 0) <= 2_000,
+            coordinate.map({ (-90...90).contains($0.latitude) && (-180...180).contains($0.longitude) }) ?? true
+        else {
             throw Error.badRequest("店舗情報が不正です。")
         }
     }

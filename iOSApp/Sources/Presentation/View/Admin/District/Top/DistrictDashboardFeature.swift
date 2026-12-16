@@ -16,7 +16,7 @@ struct DistrictDashboardFeature {
         case submission
         case table
     }
-    
+
     @Reducer
     enum Destination {
         case edit(DistrictEditFeature)
@@ -28,7 +28,7 @@ struct DistrictDashboardFeature {
     }
 
     @ObservableState
-    struct State:Equatable {
+    struct State: Equatable {
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
 
@@ -37,21 +37,22 @@ struct DistrictDashboardFeature {
         }
         var hasActiveEditionWithoutPeriods: Bool {
             guard let festivalState = appState?.festivalState,
-                  festivalState.edition != nil else { return false }
+                festivalState.edition != nil
+            else { return false }
             return festivalState.periods.isEmpty
         }
         @Fallback(select: { (state: DistrictDashboardFeature.State) in state.appStateDistrict })
         @ObservationStateIgnored
         var district: District
         var routes: [RouteSlot]
-        
+
         var isAWSLoading: Bool = false
         var isRouteLoading: Bool = false
         var isLocationLoading: Bool = false
         var isSettingsLoading: Bool = false
         var activeExportKind: ExportKind? = nil
         var url: URL? = nil
-        
+
         // Navigation
         @Presents var destination: Destination.State?
         @Presents var alert: AlertFeature.State?
@@ -63,7 +64,7 @@ struct DistrictDashboardFeature {
             self.routes = appState.wrappedValue?.routeSlots(for: district.id) ?? []
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -77,7 +78,7 @@ struct DistrictDashboardFeature {
         case routeCreatePrepared
         case locationPrepared(
             isTracking: Bool,
-            interval: Interval?,
+            interval: Int?,
             permissionState: LocationPermissionState
         )
         case onLocation
@@ -90,7 +91,7 @@ struct DistrictDashboardFeature {
         case dismissTapped
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(\.locationUsecase) var locationUsecase
     @Dependency(SignOutUseCaseKey.self) var signOutUseCase
     @Dependency(FetchFestivalListUseCaseKey.self) var fetchFestivalListUseCase
@@ -98,10 +99,10 @@ struct DistrictDashboardFeature {
     @Dependency(FetchRoutePackUseCaseKey.self) var fetchRoutePackUseCase
     @Dependency(LoadRouteStateUseCaseKey.self) var loadRouteStateUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<DistrictDashboardFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none
@@ -160,12 +161,13 @@ struct DistrictDashboardFeature {
                 }
             case .settingsPrepared(.success(let preparation)):
                 state.isSettingsLoading = false
-                state.destination = .settings(.init(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: .district(state.district.id),
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    .init(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: .district(state.district.id),
+                        appState: state.$appState
+                    ))
                 return .none
             case .settingsPrepared(.failure(let error)):
                 state.isSettingsLoading = false
@@ -181,7 +183,8 @@ struct DistrictDashboardFeature {
                     LocationTrackingFeature.State(
                         id: state.district.id,
                         isTracking: isTracking,
-                        selectedInterval: interval ?? Interval.sample,
+                        selectedInterval: interval.flatMap { value in Interval.options.first { $0.value == value } }
+                            ?? Interval.sample,
                         permissionState: permissionState,
                         appState: state.$appState
                     )
@@ -191,18 +194,20 @@ struct DistrictDashboardFeature {
                 state.isLocationLoading = true
                 return .run { send in
                     let preparation = await locationUsecase.prepareTracking()
-                    await send(.locationPrepared(
-                        isTracking: preparation.isTracking,
-                        interval: preparation.interval,
-                        permissionState: preparation.permissionState
-                    ))
+                    await send(
+                        .locationPrepared(
+                            isTracking: preparation.isTracking,
+                            interval: preparation.interval,
+                            permissionState: preparation.permissionState
+                        ))
                 }
             case .submissionExportTapped:
                 state.activeExportKind = .submission
                 return exportEffect(state: state, path: state.district.pdfFileName(), includesRouteMap: true)
             case .tableExportTapped:
                 state.activeExportKind = .table
-                return exportEffect(state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
+                return exportEffect(
+                    state: state, path: state.district.pdfFileName(suffix: "_行動表"), includesRouteMap: false)
             case .exportReceived(.success(let url)):
                 state.activeExportKind = nil
                 state.url = url
@@ -259,7 +264,7 @@ struct DistrictDashboardFeature {
 extension DistrictDashboardFeature.Destination.State: Equatable {}
 extension DistrictDashboardFeature.Destination.Action: Equatable {}
 
-extension DistrictDashboardFeature.State{
+extension DistrictDashboardFeature.State {
     var isLoading: Bool {
         isNavigationLoading || activeExportKind != nil
     }
@@ -267,15 +272,15 @@ extension DistrictDashboardFeature.State{
     var isNavigationLoading: Bool {
         isAWSLoading || isRouteLoading || isLocationLoading || isSettingsLoading
     }
-    
+
     var isSubmissionExportLoading: Bool {
         activeExportKind == .submission
     }
-    
+
     var isTableExportLoading: Bool {
         activeExportKind == .table
     }
-    
+
 }
 
 private extension DistrictDashboardFeature {
@@ -305,17 +310,18 @@ private extension DistrictDashboardFeature {
             let appState = state.appState
             for pack in routePacks {
                 guard let appState,
-                      let district = appState.district(id: pack.route.districtId),
-                      let period = appState.period(id: pack.route.periodId),
-                      let snapshotter = try? await RouteSnapshotter(
+                    let district = appState.district(id: pack.route.districtId),
+                    let period = appState.period(id: pack.route.periodId),
+                    let snapshotter = try? await RouteSnapshotter(
                         route: pack.route,
                         points: pack.points,
                         district: district,
                         period: period,
                         checkpoints: appState.festivalState.checkpoints,
                         hazardSections: appState.festivalState.hazardSections
-                      ),
-                      let image = try? await snapshotter.take() else { continue }
+                    ),
+                    let image = try? await snapshotter.take()
+                else { continue }
                 await renderer.addPage(with: image)
             }
             let url = await renderer.finalize()

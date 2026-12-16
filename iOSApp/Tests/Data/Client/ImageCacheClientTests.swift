@@ -23,9 +23,10 @@ struct ImageCacheClientTests {
             "https://example.com/a.jpg", "https://example.com/b.jpg"
         ])
 
-        #expect(await recorder.paths() == [
-            "https://example.com/a.jpg", "https://example.com/b.jpg"
-        ])
+        #expect(
+            await recorder.paths() == [
+                "https://example.com/a.jpg", "https://example.com/b.jpg"
+            ])
     }
 
     @Test("画像取得失敗後も次のURLを処理する")
@@ -43,10 +44,11 @@ struct ImageCacheClientTests {
             "https://example.com/success.jpg"
         ])
 
-        #expect(await recorder.paths() == [
-            "https://example.com/fail.jpg",
-            "https://example.com/success.jpg"
-        ])
+        #expect(
+            await recorder.paths() == [
+                "https://example.com/fail.jpg",
+                "https://example.com/success.jpg"
+            ])
     }
 
     @Test("URLが空の場合は画像取得処理を一切実行しない")
@@ -72,10 +74,11 @@ struct ImageCacheClientTests {
             "https://example.com/available.jpg"
         ])
 
-        #expect(await recorder.paths() == [
-            "https://example.com/unavailable.jpg",
-            "https://example.com/available.jpg"
-        ])
+        #expect(
+            await recorder.paths() == [
+                "https://example.com/unavailable.jpg",
+                "https://example.com/available.jpg"
+            ])
     }
 
     @Test("別のpreload呼び出しでは同じ画像を再取得できる")
@@ -86,12 +89,12 @@ struct ImageCacheClientTests {
         await client.preload(paths: ["https://example.com/retry.jpg"])
         await client.preload(paths: ["https://example.com/retry.jpg"])
 
-        #expect(await recorder.paths() == [
-            "https://example.com/retry.jpg",
-            "https://example.com/retry.jpg"
-        ])
+        #expect(
+            await recorder.paths() == [
+                "https://example.com/retry.jpg",
+                "https://example.com/retry.jpg"
+            ])
     }
-
 
     @Test("空配列のpreloadでは取得処理を呼び出さない")
     func emptyBatchDoesNotRetrieve() async {
@@ -114,10 +117,11 @@ struct ImageCacheClientTests {
             "https://example.com/banner.jpg?version=1"
         ])
 
-        #expect(await recorder.paths() == [
-            "https://example.com/banner.jpg?version=1",
-            "https://example.com/banner.jpg?version=2"
-        ])
+        #expect(
+            await recorder.paths() == [
+                "https://example.com/banner.jpg?version=1",
+                "https://example.com/banner.jpg?version=2"
+            ])
     }
 
     @Test("DependencyValuesから差し替えた画像キャッシュ実装を取得して利用できる")

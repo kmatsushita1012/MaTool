@@ -1,16 +1,18 @@
 @testable import Backend
 import Foundation
 
-final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
+final class DataStoreMock: LimitedMonetaryPurchaseTransactionDataStore, @unchecked Sendable {
     init(
         putHandler: ((any Encodable) async throws -> Void)? = nil,
         getHandler: (([String: Codable], Any.Type) async throws -> Data?)? = nil,
         deleteHandler: (([String: Codable]) async throws -> Void)? = nil,
         scanHandler: ((Bool, Any.Type) async throws -> Data)? = nil,
-        queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)? = nil,
-        consistentQueryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)? = nil,
-        updateItemHandler: (([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool) async throws -> [String: DynamoDBAttribute]?)? = nil,
-        transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)? = nil
+        queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)? =
+            nil,
+        consistentQueryHandler: (
+            (String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data
+        )? = nil,
+        writeAtomicallyHandler: (([PurchaseTransactionOperation]) async throws -> Void)? = nil
     ) {
         self.putHandler = putHandler
         self.getHandler = getHandler
@@ -18,8 +20,7 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
         self.scanHandler = scanHandler
         self.queryHandler = queryHandler
         self.consistentQueryHandler = consistentQueryHandler
-        self.updateItemHandler = updateItemHandler
-        self.transactWriteHandler = transactWriteHandler
+        self.writeAtomicallyHandler = writeAtomicallyHandler
     }
 
     nonisolated(unsafe) private(set) var putCallCount = 0
@@ -64,14 +65,14 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
     }
 
     nonisolated(unsafe) private(set) var queryCallCount = 0
-    private let queryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)?
-    private let consistentQueryHandler: ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)?
+    private let queryHandler:
+        ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Any.Type) async throws -> Data)?
+    private let consistentQueryHandler:
+        ((String?, [QueryCondition], [FilterCondition], Int?, Bool, Bool, Any.Type) async throws -> Data)?
     private(set) var lastQueryConsistentRead: Bool?
 
-    private let updateItemHandler: (([String: DynamoDBAttribute], String, String?, [String: String], [String: DynamoDBAttribute], Bool) async throws -> [String: DynamoDBAttribute]?)?
-    private(set) var lastUpdateConditionExpression: String?
-    private let transactWriteHandler: (([DynamoDBTransactionOperation]) async throws -> Void)?
-    private(set) var lastTransaction: [DynamoDBTransactionOperation]?
+    private let writeAtomicallyHandler: (([PurchaseTransactionOperation]) async throws -> Void)?
+    private(set) var lastAtomicWrite: [PurchaseTransactionOperation]?
 
     func query<T: RecordProtocol>(
         indexName: String?,
@@ -98,7 +99,8 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
     ) async throws -> [T] {
         lastQueryConsistentRead = consistentRead
         if let consistentQueryHandler {
-            let data = try await consistentQueryHandler(indexName, keyConditions, filterConditions, limit, ascending, consistentRead, type)
+            let data = try await consistentQueryHandler(
+                indexName, keyConditions, filterConditions, limit, ascending, consistentRead, type)
             return try JSONDecoder().decode([T].self, from: data)
         }
         return try await query(
@@ -111,22 +113,9 @@ final class DataStoreMock: DynamoDBTransactionalDataStore, @unchecked Sendable {
         )
     }
 
-    func updateItem(
-        keys: [String: DynamoDBAttribute],
-        updateExpression: String,
-        conditionExpression: String?,
-        expressionAttributeNames: [String: String],
-        expressionAttributeValues: [String: DynamoDBAttribute],
-        returnAllNew: Bool
-    ) async throws -> [String: DynamoDBAttribute]? {
-        lastUpdateConditionExpression = conditionExpression
-        guard let updateItemHandler else { throw TestError.unimplemented }
-        return try await updateItemHandler(keys, updateExpression, conditionExpression, expressionAttributeNames, expressionAttributeValues, returnAllNew)
-    }
-
-    func transactWrite(_ operations: [DynamoDBTransactionOperation]) async throws {
-        lastTransaction = operations
-        guard let transactWriteHandler else { throw TestError.unimplemented }
-        try await transactWriteHandler(operations)
+    func writeAtomically(_ operations: [PurchaseTransactionOperation]) async throws {
+        lastAtomicWrite = operations
+        guard let writeAtomicallyHandler else { throw TestError.unimplemented }
+        try await writeAtomicallyHandler(operations)
     }
 }

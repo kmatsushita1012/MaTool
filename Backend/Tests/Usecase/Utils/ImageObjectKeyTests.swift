@@ -5,7 +5,8 @@ import Testing
 struct ImageObjectKeyTests {
     @Test("対象種別とvariantに応じたキーを生成する")
     func createsTargetSpecificKeys() throws {
-        let key = try ImageObjectKey(target: .init(type: .district, id: "district-1", variant: .dark), festivalId: "festival-1")
+        let key = try ImageObjectKey(
+            target: .init(type: .district, id: "district-1", variant: .dark), festivalId: "festival-1")
         #expect(key.temporary == "temporary/festivals/festival-1/districts/district-1/dark.jpg")
         #expect(key.permanent == "festivals/festival-1/districts/district-1/dark.jpg")
     }

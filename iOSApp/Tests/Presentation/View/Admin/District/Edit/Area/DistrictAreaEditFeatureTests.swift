@@ -38,9 +38,11 @@ struct DistrictAreaEditFeatureTests {
     @Test("Undoは最後の地点だけを取り除く")
     @MainActor
     func undoRemovesLastCoordinate() async {
-        let store = TestStore(initialState: DistrictAreaEditFeature.State(
-            coordinates: [first, second], origin: origin
-        )) { DistrictAreaEditFeature() }
+        let store = TestStore(
+            initialState: DistrictAreaEditFeature.State(
+                coordinates: [first, second], origin: origin
+            )
+        ) { DistrictAreaEditFeature() }
 
         await store.send(.undoTapped) {
             $0.coordinates = [first]
@@ -54,9 +56,11 @@ struct DistrictAreaEditFeatureTests {
     @Test("空のポリゴンでUndoしてもクラッシュや負数Indexは発生しない")
     @MainActor
     func undoEmptyIsNoOp() async {
-        let store = TestStore(initialState: DistrictAreaEditFeature.State(
-            coordinates: [], origin: origin
-        )) { DistrictAreaEditFeature() }
+        let store = TestStore(
+            initialState: DistrictAreaEditFeature.State(
+                coordinates: [], origin: origin
+            )
+        ) { DistrictAreaEditFeature() }
 
         await store.send(.undoTapped)
         #expect(store.state.coordinates.isEmpty)
@@ -66,9 +70,11 @@ struct DistrictAreaEditFeatureTests {
     @Test("地点配列のBindingは指定した新しい内容を保持する")
     @MainActor
     func bindingCanReplaceCoordinates() async {
-        let store = TestStore(initialState: DistrictAreaEditFeature.State(
-            coordinates: [], origin: origin
-        )) { DistrictAreaEditFeature() }
+        let store = TestStore(
+            initialState: DistrictAreaEditFeature.State(
+                coordinates: [], origin: origin
+            )
+        ) { DistrictAreaEditFeature() }
 
         await store.send(.binding(.set(\.coordinates, [first, second]))) {
             $0.coordinates = [first, second]
@@ -79,9 +85,11 @@ struct DistrictAreaEditFeatureTests {
     @Test("完了操作はポリゴンを変更せず親画面の保存に委譲する")
     @MainActor
     func doneKeepsEditedPolygon() async {
-        let store = TestStore(initialState: DistrictAreaEditFeature.State(
-            coordinates: [first, second], origin: origin
-        )) { DistrictAreaEditFeature() }
+        let store = TestStore(
+            initialState: DistrictAreaEditFeature.State(
+                coordinates: [first, second], origin: origin
+            )
+        ) { DistrictAreaEditFeature() }
 
         await store.send(.doneTapped)
         #expect(store.state.coordinates == [first, second])

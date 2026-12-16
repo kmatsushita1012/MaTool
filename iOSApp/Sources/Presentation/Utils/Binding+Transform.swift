@@ -20,7 +20,6 @@ extension Binding {
     }
 }
 
-
 extension Binding where Value == String? {
     /// nil を "" に変換し、"" を nil に変換する Binding<String> を作成
     var nonOptional: Binding<String> {
@@ -47,7 +46,7 @@ extension Binding where Value == SimpleTime? {
             set: { self.wrappedValue = SimpleTime.from($0) }
         )
     }
-    
+
     var unwrapped: Binding<SimpleTime> {
         Binding<SimpleTime>(
             get: { self.wrappedValue ?? .now },

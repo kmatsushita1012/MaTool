@@ -15,9 +15,10 @@ struct SaveDistrictUseCase: SaveDistrictUseCaseProtocol {
         let response = try await dataFetcher.update(district: district)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId,
-                  updated.festivalState.festival.id == response.festivalId else { return }
+                var updated = current,
+                updated.sessionId == sessionId,
+                updated.festivalState.festival.id == response.festivalId
+            else { return }
             if response.isActive {
                 updated.festivalState.upsertDistrict(response)
             } else {

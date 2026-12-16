@@ -21,7 +21,8 @@ struct SelectDistrictUseCase: SelectDistrictUseCaseProtocol {
     @Dependency(\.authProvider) private var authProvider
     @Dependency(\.locationUsecase) private var locationUsecase
 
-    func callAsFunction(districtId: District.ID?, appState: Shared<AppState?>?) async throws -> DistrictSelectionResult {
+    func callAsFunction(districtId: District.ID?, appState: Shared<AppState?>?) async throws -> DistrictSelectionResult
+    {
         guard let districtId else {
             userDefaults.saveDefaultDistrictId(nil)
             if let appState {
@@ -31,7 +32,8 @@ struct SelectDistrictUseCase: SelectDistrictUseCaseProtocol {
         }
 
         let context = appState.map { beginDistrictStateLoad(in: $0) }
-        let trackingDistrictId = appState?.wrappedValue?.districtState?.districtId
+        let trackingDistrictId =
+            appState?.wrappedValue?.districtState?.districtId
             ?? userDefaults.defaultDistrictId
         let resolution = await resolveLaunchPacks(
             districtID: districtId,
@@ -88,8 +90,9 @@ struct SelectDistrictUseCase: SelectDistrictUseCaseProtocol {
                 if let appState, let context {
                     let installed = appState.withLock { value -> Bool in
                         guard let existing = value,
-                              existing.sessionId == context.sessionId,
-                              existing.districtLoadRequestId == context.requestId else { return false }
+                            existing.sessionId == context.sessionId,
+                            existing.districtLoadRequestId == context.requestId
+                        else { return false }
                         value = AppState(festivalPack: festivalPack, sessionId: requestId)
                         return true
                     }

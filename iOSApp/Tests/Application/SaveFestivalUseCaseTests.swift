@@ -18,7 +18,9 @@ struct SaveFestivalUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[FestivalDataFetcherKey.self] = spy
-        } operation: { SaveFestivalUseCase() }
+        } operation: {
+            SaveFestivalUseCase()
+        }
 
         let result = try await useCase(
             festival: submitted, checkpoints: [], hazardSections: [], appState: state
@@ -43,7 +45,9 @@ struct SaveFestivalUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[FestivalDataFetcherKey.self] = spy
-        } operation: { SaveFestivalUseCase() }
+        } operation: {
+            SaveFestivalUseCase()
+        }
 
         _ = try await useCase(
             festival: AppStateFixture.festival(), checkpoints: [], hazardSections: [], appState: state
@@ -65,7 +69,9 @@ struct SaveFestivalUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[FestivalDataFetcherKey.self] = spy
-        } operation: { SaveFestivalUseCase() }
+        } operation: {
+            SaveFestivalUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(

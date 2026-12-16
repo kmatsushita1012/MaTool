@@ -11,15 +11,15 @@ import Shared
 
 @MainActor
 final class ReplayController: ObservableObject {
-    
+
     enum State: Equatable {
         case playing(Double)
         case paused
     }
-    
+
     // MARK: - Properties
     private var timer: Timer?
-    
+
     private var name: String
     private var coords: [Coordinate]
     private var stepDistance: CLLocationDistance
@@ -27,14 +27,14 @@ final class ReplayController: ObservableObject {
     private(set) var state: State = .paused
     private var onEnd: (() -> Void)?
     private var index: Int = 0 {
-        didSet{
+        didSet {
             seekValue = coords.count <= 1 ? 0 : min(1, Double(index) / Double(coords.count - 1))
         }
     }
-    
+
     @Published private(set) var annotation: FloatReplayAnnotation?
     @Published private(set) var seekValue: Double = 0.0
-    
+
     // MARK: - Init
     init(
         name: String,
@@ -50,46 +50,46 @@ final class ReplayController: ObservableObject {
         self.index = 0
         self.onEnd = onEnd
     }
-    
+
     // MARK: - Public Methods
-    
+
     func prepare(coordinates: [Coordinate]?) {
-        if case .playing = state  {
+        if case .playing = state {
             stop()
         }
         updateCoordinates(coordinates)
     }
-    
+
     func start() {
         guard !coords.isEmpty else { return }
-        state = .playing(Double(index) / Double(max(coords.count-1,1)))
+        state = .playing(Double(index) / Double(max(coords.count - 1, 1)))
         annotation = FloatReplayAnnotation(title: name, coordinate: coords[index])
         startTimer()
     }
-    
+
     func pause() {
         state = .paused
         stopTimer()
     }
-    
+
     func stop() {
         state = .paused
         stopTimer()
         index = 0
         annotation = nil
     }
-    
+
     func seek(to progress: Double) {
         guard !coords.isEmpty else { return }
         let clamped = max(0, min(1, progress))
-        index = Int(Double(coords.count-1) * clamped)
+        index = Int(Double(coords.count - 1) * clamped)
         annotation?.coordinate = coords[index].toCL()
         state = .playing(clamped)
         if timer == nil {
             startTimer()
         }
     }
-    
+
     // MARK: - Private
     private func updateCoordinates(_ newCoords: [Coordinate]?) {
         if let newCoords {
@@ -97,27 +97,27 @@ final class ReplayController: ObservableObject {
         } else {
             self.coords = []
         }
-        
+
         self.index = 0
-        if let newCoordinate = coords.first{
+        if let newCoordinate = coords.first {
             annotation?.coordinate = newCoordinate.toCL()
         }
     }
-    
+
     private func startTimer() {
         guard timer == nil else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) {  [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.tick()
-           }
+            }
         }
     }
-    
+
     private func stopTimer() {
         timer?.invalidate()
         timer = nil
     }
-    
+
     // Internal to allow deterministic unit verification of replay progression.
     func tick() {
         guard index < coords.count else {
@@ -129,20 +129,20 @@ final class ReplayController: ObservableObject {
         index += 1
         state = .playing(min(1, Double(index) / Double(max(coords.count - 1, 1))))
     }
-    
+
     // MARK: - Static interpolation
     private static func interpolateCoordinates(_ coords: [Coordinate], step: CLLocationDistance) -> [Coordinate] {
         guard coords.count > 1, step > 0 else { return coords }
-        
+
+        guard var prev = coords.first else { return coords }
         var result: [Coordinate] = []
-        var prev = coords.first!
         result.append(prev)
-        
+
         for next in coords.dropFirst() {
             let start = CLLocation(latitude: prev.latitude, longitude: prev.longitude)
             let end = CLLocation(latitude: next.latitude, longitude: next.longitude)
             let distance = start.distance(from: end)
-            
+
             if distance > step {
                 let steps = Int(distance / step)
                 for i in 1..<steps {
@@ -158,6 +158,3 @@ final class ReplayController: ObservableObject {
         return result
     }
 }
-
-
-

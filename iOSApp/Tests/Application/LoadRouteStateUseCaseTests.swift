@@ -76,7 +76,8 @@ struct LoadRouteStateUseCaseTests {
         let result = try await useCase(routeId: fixture.route.id, appState: fixture.appState)
 
         #expect(result == pack)
-        #expect(fixture.appState.wrappedValue?.districtState?.route(id: fixture.route.id)?.description == "stale response")
+        #expect(
+            fixture.appState.wrappedValue?.districtState?.route(id: fixture.route.id)?.description == "stale response")
         #expect(fixture.appState.wrappedValue?.routeState?.route.description == "stale response")
         #expect(await fetcher.recordedCalls() == ["fetch:route"])
     }
@@ -137,25 +138,26 @@ private struct RouteLoadingFixture {
         self.district = district
         self.route = route
         self.responseRoute = responseRoute
-        appState = Shared(value: AppState(
-            festivalPack: LaunchFestivalPack(
-                festival: festival,
-                edition: edition,
-                districts: [district],
-                periods: [period],
-                locations: [],
-                checkpoints: [],
-                hazardSections: []
-            ),
-            districtPack: LaunchDistrictPack(
-                editionId: edition.id,
-                performances: [],
-                routes: [route],
-                points: [],
-                passages: [],
-                currentRouteId: route.id
-            ),
-            districtId: district.id
-        ))
+        appState = Shared(
+            value: AppState(
+                festivalPack: LaunchFestivalPack(
+                    festival: festival,
+                    edition: edition,
+                    districts: [district],
+                    periods: [period],
+                    locations: [],
+                    checkpoints: [],
+                    hazardSections: []
+                ),
+                districtPack: LaunchDistrictPack(
+                    editionId: edition.id,
+                    performances: [],
+                    routes: [route],
+                    points: [],
+                    passages: [],
+                    currentRouteId: route.id
+                ),
+                districtId: district.id
+            ))
     }
 }

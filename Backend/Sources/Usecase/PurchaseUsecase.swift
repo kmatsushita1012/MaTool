@@ -10,9 +10,11 @@ protocol PurchaseUsecaseProtocol: Sendable {
     func credits(storeId: Store.ID, user: UserRole) async throws -> CreditAccount
     func history(storeId: Store.ID, user: UserRole) async throws -> [PurchaseHistoryItem]
     func claim(storeId: Store.ID, signedTransactionInfo: String, user: UserRole) async throws -> PurchaseResult
-    func claimSponsorship(festivalId: Festival.ID, signedTransactionInfo: String, name: String, user: UserRole) async throws -> PurchaseResult
+    func claimSponsorship(festivalId: Festival.ID, signedTransactionInfo: String, name: String, user: UserRole)
+        async throws -> PurchaseResult
     func lookup(signedTransactionInfo: String, user: UserRole) async throws -> PurchaseLookupResponse
-    func entitlement(festivalId: Festival.ID, signedTransactionInfos: [String], user: UserRole) async throws -> SponsorshipEntitlementResponse
+    func entitlement(festivalId: Festival.ID, signedTransactionInfos: [String], user: UserRole) async throws
+        -> SponsorshipEntitlementResponse
     func applyNotification(signedPayload: String) async throws
 }
 
@@ -43,10 +45,12 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         }
         let ownerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: advertiserUser)
         guard verified.environment == advertisingEnvironment.appStoreEnvironment.rawValue,
-              verified.revocationDate == nil else {
+            verified.revocationDate == nil
+        else {
             throw Error.conflict("返金済みまたは対象外の取引です。")
         }
-        let current = try await appStore.currentPurchase(transactionId: verified.transactionId, environment: verified.environment)
+        let current = try await appStore.currentPurchase(
+            transactionId: verified.transactionId, environment: verified.environment)
         guard current == verified, current.revocationDate == nil else {
             throw Error.conflict("Apple の現在の取引情報が一致しません。")
         }
@@ -62,28 +66,37 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             throw Error.conflict("返金済み取引は協賛に紐付けられません。")
         }
         if let existingRecord,
-           existingRecord.editionId == nil,
-           (existingRecord.festivalId != nil || existingRecord.ownerId != nil) {
+            existingRecord.editionId == nil,
+            existingRecord.festivalId != nil || existingRecord.ownerId != nil
+        {
             guard existingRecord.festivalId == festivalId,
-                  existingRecord.ownerId == ownerId,
-                  existingRecord.plan == product.plan else {
+                existingRecord.ownerId == ownerId,
+                existingRecord.plan == product.plan
+            else {
                 throw Error.conflict("この取引系列は別の祭典または広告主に確定済みです。")
             }
         }
         if let existingRecord, existingRecord.editionId != nil {
             guard existingRecord.festivalId == festivalId,
-                  existingRecord.ownerId == ownerId,
-                  existingRecord.originalTransactionId == verified.originalTransactionId,
-                  existingRecord.plan == product.plan,
-                  let editionId = existingRecord.editionId else {
+                existingRecord.ownerId == ownerId,
+                existingRecord.originalTransactionId == verified.originalTransactionId,
+                existingRecord.plan == product.plan,
+                let editionId = existingRecord.editionId
+            else {
                 throw Error.conflict("この取引は別の祭典または広告主に確定済みです。")
             }
-            guard linkedSeries.allSatisfy({
-                $0.festivalId == festivalId && $0.ownerId == ownerId
-            }) else {
+            guard
+                linkedSeries.allSatisfy({
+                    $0.festivalId == festivalId && $0.ownerId == ownerId
+                })
+            else {
                 throw Error.conflict("この取引系列は別の祭典または広告主に確定済みです。")
             }
-            guard let sponsorship = try await sponsorships.query(editionId: editionId).first(where: { $0.sourceTransactionIds.contains(verified.transactionId) }) else {
+            guard
+                let sponsorship = try await sponsorships.query(editionId: editionId).first(where: {
+                    $0.sourceTransactionIds.contains(verified.transactionId)
+                })
+            else {
                 throw Error.conflict("確定済みの協賛資格を参照できません。")
             }
             return PurchaseResult(transactionId: verified.transactionId, sponsorship: sponsorship)
@@ -91,8 +104,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
 
         for linked in linkedSeries {
             guard linked.festivalId == festivalId,
-                  linked.ownerId == ownerId,
-                  linked.plan == product.plan else {
+                linked.ownerId == ownerId,
+                linked.plan == product.plan
+            else {
                 throw Error.conflict("この取引系列は別の祭典または広告主に確定済みです。")
             }
         }
@@ -151,18 +165,23 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             festivalId: festivalId,
             editionId: edition.id
         )
-        guard try await purchases.saveSponsorshipPurchase(
-            record,
-            replacing: existingRecord,
-            sponsorship: sponsorship,
-            replacingSponsorship: existingSponsorship,
-            history: history,
-            bindsTransactionSeries: linkedSeries.isEmpty
-        ) else {
+        guard
+            try await purchases.saveSponsorshipPurchase(
+                record,
+                replacing: existingRecord,
+                sponsorship: sponsorship,
+                replacingSponsorship: existingSponsorship,
+                history: history,
+                bindsTransactionSeries: linkedSeries.isEmpty
+            )
+        else {
             if let saved = try await purchases.get(transactionId: verified.transactionId),
-               saved.festivalId == festivalId, saved.ownerId == ownerId,
-               let editionId = saved.editionId,
-               let savedSponsorship = try await sponsorships.query(editionId: editionId).first(where: { $0.sourceTransactionIds.contains(verified.transactionId) }) {
+                saved.festivalId == festivalId, saved.ownerId == ownerId,
+                let editionId = saved.editionId,
+                let savedSponsorship = try await sponsorships.query(editionId: editionId).first(where: {
+                    $0.sourceTransactionIds.contains(verified.transactionId)
+                })
+            {
                 return PurchaseResult(transactionId: verified.transactionId, sponsorship: savedSponsorship)
             }
             throw Error.conflict("購入処理が競合しました。時間をおいて再試行してください。")
@@ -179,8 +198,10 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         } else {
             advertiserUser = try await districtUserRole(user)
         }
-        let expectedOwnerId = try advertiserOwnerId(for: product.plan, token: verified.appAccountToken, user: advertiserUser)
-        let current = try await appStore.currentPurchase(transactionId: verified.transactionId, environment: verified.environment)
+        let expectedOwnerId = try advertiserOwnerId(
+            for: product.plan, token: verified.appAccountToken, user: advertiserUser)
+        let current = try await appStore.currentPurchase(
+            transactionId: verified.transactionId, environment: verified.environment)
         guard current == verified, current.revocationDate == nil else {
             throw Error.conflict("Apple の現在の取引情報が一致しません。")
         }
@@ -199,20 +220,26 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         }
         if let record, record.editionId != nil {
             guard let festivalId = record.festivalId, let editionId = record.editionId,
-                  record.plan == product.plan,
-                  (product.plan == .silver ? record.ownerId == nil : record.ownerId != nil),
-                  let sponsorship = try await sponsorships.query(editionId: editionId).first(where: { $0.sourceTransactionIds.contains(verified.transactionId) }) else {
+                record.plan == product.plan,
+                product.plan == .silver ? record.ownerId == nil : record.ownerId != nil,
+                let sponsorship = try await sponsorships.query(editionId: editionId).first(where: {
+                    $0.sourceTransactionIds.contains(verified.transactionId)
+                })
+            else {
                 throw Error.conflict("確定済み取引の協賛資格を参照できません。")
             }
             guard record.ownerId == expectedOwnerId else {
                 throw Error.forbidden("この取引は別の広告主に紐付いています。")
             }
-            guard linkedSeries.allSatisfy({
-                $0.festivalId == festivalId && $0.ownerId == expectedOwnerId
-            }) else {
+            guard
+                linkedSeries.allSatisfy({
+                    $0.festivalId == festivalId && $0.ownerId == expectedOwnerId
+                })
+            else {
                 throw Error.conflict("購入系列の確定済み協賛情報が一致しません。")
             }
-            return PurchaseLookupResponse(festivalId: festivalId, editionId: editionId, name: sponsorship.name, isClaimed: true)
+            return PurchaseLookupResponse(
+                festivalId: festivalId, editionId: editionId, name: sponsorship.name, isClaimed: true)
         }
         if let boundRecord = linkedSeries.first {
             guard let festivalId = boundRecord.festivalId else {
@@ -220,9 +247,10 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             }
             for linkedRecord in linkedSeries {
                 guard linkedRecord.festivalId == festivalId,
-                      linkedRecord.ownerId == expectedOwnerId,
-                      linkedRecord.plan == product.plan,
-                      linkedRecord.environment == verified.environment else {
+                    linkedRecord.ownerId == expectedOwnerId,
+                    linkedRecord.plan == product.plan,
+                    linkedRecord.environment == verified.environment
+                else {
                     throw Error.forbidden("この購入系列を復元する権限がありません。")
                 }
             }
@@ -249,9 +277,10 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         var eligiblePlans: [SponsorshipPlan] = []
         if case .advertiser = effectiveUser {
             let ownerId = try advertiserId(effectiveUser)
-            eligiblePlans.append(contentsOf: try await sponsorships.query(ownerId: ownerId)
-                .filter { $0.editionId == edition.id && $0.revokedAt == nil && $0.ownerId == ownerId }
-                .map(\.plan))
+            eligiblePlans.append(
+                contentsOf: try await sponsorships.query(ownerId: ownerId)
+                    .filter { $0.editionId == edition.id && $0.revokedAt == nil && $0.ownerId == ownerId }
+                    .map(\.plan))
         } else {
             switch effectiveUser {
             case .guest, .advertiser: break
@@ -264,8 +293,10 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             guard verified.environment == advertisingEnvironment.appStoreEnvironment.rawValue else {
                 throw Error.badRequest("購入取引の環境が一致しません。")
             }
-            guard let product = advertisingEnvironment.sponsorshipProducts[verified.productId], product.plan == .silver else { continue }
-            let current = try await appStore.currentPurchase(transactionId: verified.transactionId, environment: verified.environment)
+            guard let product = advertisingEnvironment.sponsorshipProducts[verified.productId], product.plan == .silver
+            else { continue }
+            let current = try await appStore.currentPurchase(
+                transactionId: verified.transactionId, environment: verified.environment)
             guard current == verified else {
                 throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
             }
@@ -277,11 +308,13 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             }
             let linkedSeries = try boundSponsorshipRecords(in: series, plan: .silver)
             guard let firstLinked = linkedSeries.first else { continue }
-            guard linkedSeries.allSatisfy({
-                $0.festivalId == firstLinked.festivalId
-                    && $0.ownerId == nil
-                    && $0.environment == firstLinked.environment
-            }) else {
+            guard
+                linkedSeries.allSatisfy({
+                    $0.festivalId == firstLinked.festivalId
+                        && $0.ownerId == nil
+                        && $0.environment == firstLinked.environment
+                })
+            else {
                 throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
             }
             guard firstLinked.festivalId == festivalId else { continue }
@@ -307,17 +340,20 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         return SponsorshipEntitlementResponse(editionId: edition.id, plan: plan)
     }
 
-    private func sponsorshipProduct(for purchase: VerifiedPurchase) throws -> AdvertisingEnvironment.SponsorshipProduct {
+    private func sponsorshipProduct(for purchase: VerifiedPurchase) throws -> AdvertisingEnvironment.SponsorshipProduct
+    {
         guard let product = advertisingEnvironment.sponsorshipProducts[purchase.productId] else {
             throw Error.badRequest("協賛商品として登録されていない取引です。")
         }
         return product
     }
 
-    private func boundSponsorshipRecords(in records: [PurchaseRecord], plan: SponsorshipPlan) throws -> [PurchaseRecord] {
+    private func boundSponsorshipRecords(in records: [PurchaseRecord], plan: SponsorshipPlan) throws -> [PurchaseRecord]
+    {
         var bound: [PurchaseRecord] = []
         for record in records {
-            let hasBindingIdentity = record.festivalId != nil
+            let hasBindingIdentity =
+                record.festivalId != nil
                 || record.editionId != nil
                 || record.ownerId != nil
             if !hasBindingIdentity {
@@ -327,8 +363,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 continue
             }
             guard record.festivalId != nil,
-                  record.plan == plan,
-                  (plan == .silver ? record.ownerId == nil : record.ownerId != nil) else {
+                record.plan == plan,
+                plan == .silver ? record.ownerId == nil : record.ownerId != nil
+            else {
                 throw Error.conflict("購入系列の確定済み協賛情報が不完全です。")
             }
             bound.append(record)
@@ -340,9 +377,10 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         guard let first = records.first else { return true }
         for record in records.dropFirst() {
             guard record.festivalId == first.festivalId,
-                  record.ownerId == first.ownerId,
-                  record.plan == first.plan,
-                  record.environment == first.environment else { return false }
+                record.ownerId == first.ownerId,
+                record.plan == first.plan,
+                record.environment == first.environment
+            else { return false }
         }
         return true
     }
@@ -351,7 +389,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         for record in linkedRecords.sorted(by: { $0.purchasedAt < $1.purchasedAt }) {
             guard let editionId = record.editionId else { continue }
             if let sponsorship = try await sponsorships.query(editionId: editionId)
-                .first(where: { $0.sourceTransactionIds.contains(record.transactionId) }) {
+                .first(where: { $0.sourceTransactionIds.contains(record.transactionId) })
+            {
                 return sponsorship.name
             }
         }
@@ -366,7 +405,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
         for transactionId in transactionIds {
             if let record = recordsByTransactionId[transactionId] {
                 if record.refundStatus == .active { return true }
-            } else if let record = try await purchases.get(transactionId: transactionId), record.refundStatus == .active {
+            } else if let record = try await purchases.get(transactionId: transactionId), record.refundStatus == .active
+            {
                 return true
             }
         }
@@ -384,8 +424,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
 
     private func activeEdition(festivalId: Festival.ID) async throws -> Edition? {
         guard let active = try await activeEditions.get(festivalId: festivalId),
-              let edition = try await editions.get(id: active.editionId),
-              edition.festivalId == festivalId else { return nil }
+            let edition = try await editions.get(id: active.editionId),
+            edition.festivalId == festivalId
+        else { return nil }
         return edition
     }
 
@@ -400,29 +441,38 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
     func credits(storeId: Store.ID, user: UserRole) async throws -> CreditAccount {
         let effectiveUser = try await districtUserRole(user)
         let ownerId = try advertiserId(effectiveUser)
-        guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else { throw Error.notFound("指定された店舗が見つかりません。") }
-        guard let account = try await creditsRepository.get(storeId: storeId) else { throw Error.notFound("Credit 残高が見つかりません。") }
+        guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else {
+            throw Error.notFound("指定された店舗が見つかりません。")
+        }
+        guard let account = try await creditsRepository.get(storeId: storeId) else {
+            throw Error.notFound("Credit 残高が見つかりません。")
+        }
         return account
     }
 
     func history(storeId: Store.ID, user: UserRole) async throws -> [PurchaseHistoryItem] {
         let effectiveUser = try await districtUserRole(user)
         let ownerId = try advertiserId(effectiveUser)
-        guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else { throw Error.notFound("指定された店舗が見つかりません。") }
+        guard try await stores.getOwned(id: storeId, ownerId: ownerId) != nil else {
+            throw Error.notFound("指定された店舗が見つかりません。")
+        }
         return try await purchases.history(storeId: storeId)
     }
 
     func claim(storeId: Store.ID, signedTransactionInfo: String, user: UserRole) async throws -> PurchaseResult {
         let effectiveUser = try await districtUserRole(user)
         let ownerId = try advertiserId(effectiveUser)
-        guard let store = try await stores.getOwned(id: storeId, ownerId: ownerId) else { throw Error.notFound("指定された店舗が見つかりません。") }
+        guard let store = try await stores.getOwned(id: storeId, ownerId: ownerId) else {
+            throw Error.notFound("指定された店舗が見つかりません。")
+        }
         let verified = try await appStore.verifyPurchase(signedTransactionInfo: signedTransactionInfo)
         guard verified.appAccountToken == store.purchaseAccountToken else {
             throw Error.forbidden("購入取引と店舗の購入 token が一致しません。")
         }
         let config = advertisingEnvironment
         guard verified.environment == config.appStoreEnvironment.rawValue,
-              let amount = config.productCredits[verified.productId] else {
+            let amount = config.productCredits[verified.productId]
+        else {
             throw Error.badRequest("対象外の商品または環境の取引です。")
         }
 
@@ -431,24 +481,31 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             if let old {
                 try validate(old, matches: verified, store: store)
                 if old.creditGranted {
-                    guard let account = try await creditsRepository.get(storeId: storeId) else { throw Error.notFound("Credit 残高が見つかりません。") }
-                    return PurchaseResult(transactionId: old.transactionId, creditedAmount: old.creditedAmount, balance: account.balance)
+                    guard let account = try await creditsRepository.get(storeId: storeId) else {
+                        throw Error.notFound("Credit 残高が見つかりません。")
+                    }
+                    return PurchaseResult(
+                        transactionId: old.transactionId, creditedAmount: old.creditedAmount, balance: account.balance)
                 }
                 guard old.refundStatus == .active else { throw Error.conflict("返金済み取引に Credit は付与できません。") }
             }
 
-            let current = try await appStore.currentPurchase(transactionId: verified.transactionId, environment: verified.environment)
+            let current = try await appStore.currentPurchase(
+                transactionId: verified.transactionId, environment: verified.environment)
             guard current.transactionId == verified.transactionId,
-                  current.productId == verified.productId,
-                  current.appAccountToken == verified.appAccountToken,
-                  current.purchasedAt == verified.purchasedAt,
-                  current.environment == verified.environment,
-                  current.isConsumable,
-                  current.revocationDate == nil else {
+                current.productId == verified.productId,
+                current.appAccountToken == verified.appAccountToken,
+                current.purchasedAt == verified.purchasedAt,
+                current.environment == verified.environment,
+                current.isConsumable,
+                current.revocationDate == nil
+            else {
                 throw Error.conflict("Apple で購入取引が返金済み、または内容が一致しません。")
             }
 
-            guard let credit = try await creditsRepository.get(storeId: storeId) else { throw Error.notFound("Credit 残高が見つかりません。") }
+            guard let credit = try await creditsRepository.get(storeId: storeId) else {
+                throw Error.notFound("Credit 残高が見つかりません。")
+            }
             let lastPurchasedAt = max(credit.lastPurchasedAt ?? .distantPast, verified.purchasedAt)
             let record = PurchaseRecord(
                 transactionId: verified.transactionId,
@@ -464,8 +521,12 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 lastRefundEventSignedDate: old?.lastRefundEventSignedDate,
                 refundedAt: old?.refundedAt
             )
-            if try await purchases.grant(record, replacing: old, credit: credit, newBalance: credit.balance + amount, newLastPurchasedAt: lastPurchasedAt) {
-                return PurchaseResult(transactionId: verified.transactionId, creditedAmount: amount, balance: credit.balance + amount)
+            if try await purchases.grant(
+                record, replacing: old, credit: credit, newBalance: credit.balance + amount,
+                newLastPurchasedAt: lastPurchasedAt)
+            {
+                return PurchaseResult(
+                    transactionId: verified.transactionId, creditedAmount: amount, balance: credit.balance + amount)
             }
         }
         throw Error.conflict("購入処理が競合しました。時間をおいて再試行してください。")
@@ -482,7 +543,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             return
         }
         guard verified.isConsumable,
-              let amount = advertisingEnvironment.productCredits[verified.productId] else { return }
+            let amount = advertisingEnvironment.productCredits[verified.productId]
+        else { return }
         let refundStatus: PurchaseRefundStatus = notification.type == .refund ? .refunded : .active
 
         for _ in 0..<5 {
@@ -507,7 +569,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
 
             try validate(old, matches: verified)
             if let previousEventDate = old.lastRefundEventSignedDate,
-               notification.signedDate <= previousEventDate {
+                notification.signedDate <= previousEventDate
+            {
                 return
             }
 
@@ -530,7 +593,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             var newBalance: Int?
             if old.creditGranted, old.refundStatus != refundStatus {
                 guard let storeId = old.storeId,
-                      let credit = try await creditsRepository.get(storeId: storeId) else {
+                    let credit = try await creditsRepository.get(storeId: storeId)
+                else {
                     throw Error.internalServerError("購入済み Credit の店舗残高を取得できません。")
                 }
                 account = credit
@@ -562,16 +626,18 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             let isRefundEvent = notification.type == .refund || notification.type == .refundReversed
             if let old {
                 guard old.originalTransactionId == verified.originalTransactionId,
-                      old.productId == verified.productId,
-                      old.purchasedAt == verified.purchasedAt,
-                      old.environment == verified.environment,
-                      old.appAccountToken == nil || verified.appAccountToken == nil
-                        || old.appAccountToken == verified.appAccountToken else {
+                    old.productId == verified.productId,
+                    old.purchasedAt == verified.purchasedAt,
+                    old.environment == verified.environment,
+                    old.appAccountToken == nil || verified.appAccountToken == nil
+                        || old.appAccountToken == verified.appAccountToken
+                else {
                     throw Error.conflict("Apple 通知と購入台帳の取引情報が一致しません。")
                 }
                 if isRefundEvent,
-                   let previousDate = old.lastRefundEventSignedDate,
-                   notification.signedDate <= previousDate {
+                    let previousDate = old.lastRefundEventSignedDate,
+                    notification.signedDate <= previousDate
+                {
                     return
                 }
                 guard old.plan == nil || old.plan == product.plan else {
@@ -579,8 +645,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 }
                 if old.festivalId != nil || old.editionId != nil || old.ownerId != nil {
                     guard old.festivalId != nil,
-                          old.plan == product.plan,
-                          (product.plan == .silver ? old.ownerId == nil : old.ownerId != nil) else {
+                        old.plan == product.plan,
+                        product.plan == .silver ? old.ownerId == nil : old.ownerId != nil
+                    else {
                         throw Error.conflict("購入台帳の確定済み協賛情報が不完全です。")
                     }
                 }
@@ -590,21 +657,24 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             let linked = linkedSeries.first
             for linkedRecord in linkedSeries {
                 guard linkedRecord.festivalId == linked?.festivalId,
-                      linkedRecord.ownerId == linked?.ownerId,
-                      linkedRecord.plan == product.plan,
-                      linkedRecord.environment == linked?.environment else {
+                    linkedRecord.ownerId == linked?.ownerId,
+                    linkedRecord.plan == product.plan,
+                    linkedRecord.environment == linked?.environment
+                else {
                     throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
                 }
             }
             if let old, let linked,
-               (old.festivalId != nil || old.ownerId != nil),
-               (old.festivalId != linked.festivalId || old.ownerId != linked.ownerId) {
+                old.festivalId != nil || old.ownerId != nil,
+                old.festivalId != linked.festivalId || old.ownerId != linked.ownerId
+            {
                 throw Error.conflict("購入系列内で確定済みの祭典・広告主情報が一致しません。")
             }
             if let linked {
                 guard linked.festivalId != nil,
-                      linked.plan == product.plan,
-                      (product.plan == .silver ? linked.ownerId == nil : linked.ownerId != nil) else {
+                    linked.plan == product.plan,
+                    product.plan == .silver ? linked.ownerId == nil : linked.ownerId != nil
+                else {
                     throw Error.conflict("Apple 通知の取引系列が確定済みの広告主情報と一致しません。")
                 }
             }
@@ -647,13 +717,15 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             )
 
             if linked != nil,
-               editionId == nil,
-               product.kind == .annual,
-               (notification.type == .subscribed || notification.type == .didRenew || notification.type == .refundReversed),
-               updated.refundStatus == .active,
-               verified.revocationDate == nil,
-               let festivalId,
-               let name = try await sponsorshipName(in: linkedSeries) {
+                editionId == nil,
+                product.kind == .annual,
+                notification.type == .subscribed || notification.type == .didRenew
+                    || notification.type == .refundReversed,
+                updated.refundStatus == .active,
+                verified.revocationDate == nil,
+                let festivalId,
+                let name = try await sponsorshipName(in: linkedSeries)
+            {
                 guard let edition = try await activeEdition(festivalId: festivalId) else {
                     if try await purchases.saveSponsorshipNotification(
                         updated,
@@ -661,7 +733,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                         expectedPurchaseSources: series.filter { $0.transactionId != verified.transactionId },
                         expectedSponsorships: [],
                         sponsorships: []
-                    ) { return }
+                    ) {
+                        return
+                    }
                     continue
                 }
                 let knownTransactionIds = Set(series.map(\.transactionId) + [verified.transactionId])
@@ -681,7 +755,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                     plan: product.plan,
                     grantedAt: existingSponsorship?.grantedAt ?? verified.purchasedAt,
                     revokedAt: nil,
-                    sourceTransactionIds: (existingSponsorship?.sourceTransactionIds ?? []).union([verified.transactionId]),
+                    sourceTransactionIds: (existingSponsorship?.sourceTransactionIds ?? []).union([
+                        verified.transactionId
+                    ]),
                     revision: (existingSponsorship?.revision ?? -1) + 1
                 )
                 let boundPurchase = PurchaseRecord(
@@ -748,7 +824,8 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
             let affectedEditionIds = recordedEditionIds.union(linkedSponsorships.map(\.editionId))
             for affectedEditionId in affectedEditionIds.sorted() {
                 let editionSponsorships = linkedSponsorships.filter { $0.editionId == affectedEditionId }
-                let hadConfirmedTransaction = series.contains { $0.editionId == affectedEditionId }
+                let hadConfirmedTransaction =
+                    series.contains { $0.editionId == affectedEditionId }
                     || old?.editionId == affectedEditionId
                 if hadConfirmedTransaction, editionSponsorships.isEmpty {
                     throw Error.conflict("確定済み購入系列の協賛資格を参照できません。")
@@ -756,7 +833,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 for sponsorship in editionSponsorships {
                     var sourceTransactionIds = sponsorship.sourceTransactionIds
                     if sponsorship.editionId == updated.editionId,
-                       (notification.type == .subscribed || notification.type == .didRenew || notification.type == .refundReversed) {
+                        notification.type == .subscribed || notification.type == .didRenew
+                            || notification.type == .refundReversed
+                    {
                         sourceTransactionIds.insert(verified.transactionId)
                     }
                     let hasActiveSource = try await hasActivePurchaseSource(
@@ -768,17 +847,18 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                     // visible qualification unchanged. Competing refunds then retry
                     // against the latest set of transaction roots.
                     expectedSponsorships.append(sponsorship)
-                    sponsorshipUpdates.append(Sponsorship(
-                        id: sponsorship.id,
-                        editionId: sponsorship.editionId,
-                        ownerId: sponsorship.ownerId,
-                        name: sponsorship.name,
-                        plan: sponsorship.plan,
-                        grantedAt: sponsorship.grantedAt,
-                        revokedAt: revokedAt,
-                        sourceTransactionIds: sourceTransactionIds,
-                        revision: sponsorship.revision + 1
-                    ))
+                    sponsorshipUpdates.append(
+                        Sponsorship(
+                            id: sponsorship.id,
+                            editionId: sponsorship.editionId,
+                            ownerId: sponsorship.ownerId,
+                            name: sponsorship.name,
+                            plan: sponsorship.plan,
+                            grantedAt: sponsorship.grantedAt,
+                            revokedAt: revokedAt,
+                            sourceTransactionIds: sourceTransactionIds,
+                            revision: sponsorship.revision + 1
+                        ))
                 }
             }
             if try await purchases.saveSponsorshipNotification(
@@ -787,7 +867,9 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
                 expectedPurchaseSources: series.filter { $0.transactionId != verified.transactionId },
                 expectedSponsorships: expectedSponsorships,
                 sponsorships: sponsorshipUpdates
-            ) { return }
+            ) {
+                return
+            }
         }
         throw Error.conflict("協賛通知の処理が競合しました。")
     }
@@ -810,28 +892,32 @@ struct PurchaseUsecase: PurchaseUsecaseProtocol {
 
     private func validate(_ record: PurchaseRecord, matches purchase: VerifiedPurchase, store: Store) throws {
         try validate(record, matches: purchase)
-        let storeMatches = record.creditGranted
+        let storeMatches =
+            record.creditGranted
             ? record.storeId == store.id
             : record.storeId == nil || record.storeId == store.id
         guard storeMatches,
-              record.appAccountToken == store.purchaseAccountToken else {
+            record.appAccountToken == store.purchaseAccountToken
+        else {
             throw Error.conflict("この購入取引は別の店舗に紐付いています。")
         }
     }
 
     private func validate(_ record: PurchaseRecord, matches purchase: VerifiedPurchase) throws {
         guard record.transactionId == purchase.transactionId,
-              record.productId == purchase.productId,
-              record.originalTransactionId == purchase.originalTransactionId,
-              record.appAccountToken == nil || purchase.appAccountToken == nil
+            record.productId == purchase.productId,
+            record.originalTransactionId == purchase.originalTransactionId,
+            record.appAccountToken == nil || purchase.appAccountToken == nil
                 || record.appAccountToken == purchase.appAccountToken,
-              record.purchasedAt == purchase.purchasedAt,
-              record.expiresAt == purchase.expiresAt,
-              record.environment == purchase.environment else {
+            record.purchasedAt == purchase.purchasedAt,
+            record.expiresAt == purchase.expiresAt,
+            record.environment == purchase.environment
+        else {
             throw Error.conflict("購入台帳と Apple 取引の内容が一致しません。")
         }
         if let configuredProduct = advertisingEnvironment.sponsorshipProducts[purchase.productId],
-           record.plan != configuredProduct.plan {
+            record.plan != configuredProduct.plan
+        {
             throw Error.conflict("購入台帳の協賛プランが Apple 商品設定と一致しません。")
         }
     }

@@ -12,9 +12,10 @@ struct PurchaseRepositoryTest {
         let dataStore = DataStoreMock(
             getHandler: { keys, _ in
                 #expect(keys["pk"] as? String == "PURCHASE#renewal-2")
-                return try encodeForDataStore(Record(
-                    pk: "PURCHASE#renewal-2", sk: "METADATA", content: purchase
-                ))
+                return try encodeForDataStore(
+                    Record(
+                        pk: "PURCHASE#renewal-2", sk: "METADATA", content: purchase
+                    ))
             },
             consistentQueryHandler: { index, conditions, filters, limit, ascending, consistent, _ in
                 #expect(index == nil)
@@ -34,6 +35,7 @@ struct PurchaseRepositoryTest {
 
         let results = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().series(originalTransactionId: "series-1")
         }
@@ -52,14 +54,19 @@ struct PurchaseRepositoryTest {
             },
             consistentQueryHandler: { _, _, _, _, _, _, _ in
                 try encodeForDataStore([
-                    Record(pk: "PURCHASESERIES#series-with-gap", sk: "TRANSACTION#existing-tx", content: PurchaseSeriesFixture(transactionId: "existing-tx")),
-                    Record(pk: "PURCHASESERIES#series-with-gap", sk: "TRANSACTION#deleted-tx", content: PurchaseSeriesFixture(transactionId: "deleted-tx"))
+                    Record(
+                        pk: "PURCHASESERIES#series-with-gap", sk: "TRANSACTION#existing-tx",
+                        content: PurchaseSeriesFixture(transactionId: "existing-tx")),
+                    Record(
+                        pk: "PURCHASESERIES#series-with-gap", sk: "TRANSACTION#deleted-tx",
+                        content: PurchaseSeriesFixture(transactionId: "deleted-tx"))
                 ])
             }
         )
 
         let results = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().series(originalTransactionId: "series-with-gap")
         }
@@ -77,7 +84,8 @@ struct PurchaseRepositoryTest {
         )
         var queryWasCorrect = false
         let store = DataStoreMock(consistentQueryHandler: { index, keys, filters, limit, ascending, consistent, _ in
-            queryWasCorrect = index == nil && filters.isEmpty && limit == nil && !ascending && consistent
+            queryWasCorrect =
+                index == nil && filters.isEmpty && limit == nil && !ascending && consistent
                 && keys.contains { isOwnerPurchaseKey($0, ownerId: "owner-1") }
                 && keys.contains { isPurchaseHistoryPrefix($0) }
             return try encodeForDataStore([Record(pk: "USER#owner-1", sk: "PURCHASE#2026#owner-tx", content: item)])
@@ -85,6 +93,7 @@ struct PurchaseRepositoryTest {
 
         let history = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().advertiserHistory(ownerId: "owner-1")
         }
@@ -95,7 +104,8 @@ struct PurchaseRepositoryTest {
 
     @Test("協賛購入はPurchaseRecord・系列・資格・広告主履歴を同一transactionに保存する")
     func sponsorshipPurchaseWritesQualificationAtomically() async throws {
-        let purchase = sponsorshipRecord(transactionId: "gold-transaction", originalTransactionId: "gold-series", ownerId: "owner-1")
+        let purchase = sponsorshipRecord(
+            transactionId: "gold-transaction", originalTransactionId: "gold-series", ownerId: "owner-1")
         let sponsorship = Sponsorship(
             id: "opaque-sponsorship", editionId: "edition-2026", ownerId: "owner-1",
             name: "Gold sponsor", plan: .gold, grantedAt: purchase.purchasedAt,
@@ -106,10 +116,11 @@ struct PurchaseRepositoryTest {
             purchasedAt: purchase.purchasedAt, plan: .gold,
             festivalId: "festival-1", editionId: "edition-2026"
         )
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil, sponsorship: sponsorship, replacingSponsorship: nil,
@@ -118,17 +129,18 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(committed)
-        let writes = try #require(dataStore.lastTransaction)
+        let writes = try #require(dataStore.lastAtomicWrite)
         #expect(writes.count == 7)
-        guard case let .put(_, purchaseCondition, _, _) = writes[0],
-              case let .put(_, seriesCondition, _, _) = writes[1],
-              case let .put(_, bindingCondition, _, _) = writes[2] else {
+        guard let purchaseCondition = condition(of: writes[0]),
+            let seriesCondition = condition(of: writes[1]),
+            let bindingCondition = condition(of: writes[2])
+        else {
             Issue.record("購入台帳・取引系列参照・系列BindingのPutが transaction に含まれていません。")
             return
         }
-        #expect(purchaseCondition == "attribute_not_exists(#pk)")
-        #expect(seriesCondition == "attribute_not_exists(#sk)")
-        #expect(bindingCondition == "attribute_not_exists(#sk)")
+        #expect(hasAbsent(purchaseCondition, ["pk"]))
+        #expect(hasAbsent(seriesCondition, ["sk"]))
+        #expect(hasAbsent(bindingCondition, ["sk"]))
     }
 
     @Test("通知先行レコードのClaim更新はFestival・owner・Editionの旧値を条件確認する")
@@ -156,10 +168,11 @@ struct PurchaseRepositoryTest {
             purchasedAt: newRecord.purchasedAt, plan: .silver,
             festivalId: "festival-1", editionId: "edition-2026"
         )
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 newRecord, replacing: oldRecord, sponsorship: sponsorship, replacingSponsorship: nil,
@@ -167,14 +180,14 @@ struct PurchaseRepositoryTest {
             )
         }
 
-        let writes = try #require(dataStore.lastTransaction)
-        guard case let .put(_, condition, _, _) = writes[0] else {
+        let writes = try #require(dataStore.lastAtomicWrite)
+        guard let condition = condition(of: writes[0]) else {
             Issue.record("Claim条件付きの台帳Putがありません。")
             return
         }
-        #expect(condition?.contains("attribute_type(#content.#ownerId, :nullType)") == true)
-        #expect(condition?.contains("attribute_type(#content.#festivalId, :nullType)") == true)
-        #expect(condition?.contains("attribute_type(#content.#editionId, :nullType)") == true)
+        #expect(hasNull(condition, ["content", "ownerId"]))
+        #expect(hasNull(condition, ["content", "festivalId"]))
+        #expect(hasNull(condition, ["content", "editionId"]))
     }
 
     @Test("既存協賛の購入更新は読み取ったrevisionに条件を付ける")
@@ -189,16 +202,18 @@ struct PurchaseRepositoryTest {
             name: oldSponsorship.name, plan: oldSponsorship.plan, grantedAt: oldSponsorship.grantedAt,
             sourceTransactionIds: ["gold-previous", "gold-current"], revision: 5
         )
-        let purchase = sponsorshipRecord(transactionId: "gold-current", originalTransactionId: "gold-series", ownerId: "owner-1")
+        let purchase = sponsorshipRecord(
+            transactionId: "gold-current", originalTransactionId: "gold-series", ownerId: "owner-1")
         let history = PurchaseHistoryItem(
             transactionId: purchase.transactionId, productId: purchase.productId,
             purchasedAt: purchase.purchasedAt, plan: .gold,
             festivalId: "festival-1", editionId: "edition-2026"
         )
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil, sponsorship: updatedSponsorship,
@@ -207,15 +222,15 @@ struct PurchaseRepositoryTest {
             )
         }
 
-        let writes = try #require(dataStore.lastTransaction)
+        let writes = try #require(dataStore.lastAtomicWrite)
         #expect(writes.count == 7)
         for index in [2, 3] {
-            guard case let .put(_, condition, _, values) = writes[index] else {
+            guard let condition = condition(of: writes[index]) else {
                 Issue.record("協賛本体と広告主参照を条件付きで保存していません。")
                 return
             }
-            #expect(condition == "attribute_exists(#pk) AND #content.#revision = :revision")
-            #expect(values[":revision"] == .n("4"))
+            #expect(hasExists(condition, ["pk"]))
+            #expect(hasEquals(condition, ["content", "revision"], 4))
         }
     }
 
@@ -246,27 +261,29 @@ struct PurchaseRepositoryTest {
             revokedAt: date.addingTimeInterval(60), sourceTransactionIds: oldSponsorship.sourceTransactionIds,
             revision: 3
         )
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
-                updatedRecord, replacing: oldRecord, expectedPurchaseSources: [], expectedSponsorships: [oldSponsorship],
+                updatedRecord, replacing: oldRecord, expectedPurchaseSources: [],
+                expectedSponsorships: [oldSponsorship],
                 sponsorships: [updatedSponsorship]
             )
         }
 
         #expect(committed)
-        let writes = try #require(dataStore.lastTransaction)
+        let writes = try #require(dataStore.lastAtomicWrite)
         #expect(writes.count == 4)
         for index in [1, 2] {
-            guard case let .put(_, condition, _, values) = writes[index] else {
+            guard let condition = condition(of: writes[index]) else {
                 Issue.record("返金対象の資格を条件付きで保存していません。")
                 return
             }
-            #expect(condition == "attribute_exists(#pk) AND #content.#revision = :revision")
-            #expect(values[":revision"] == .n("2"))
+            #expect(hasExists(condition, ["pk"]))
+            #expect(hasEquals(condition, ["content", "revision"], 2))
         }
     }
 
@@ -302,10 +319,11 @@ struct PurchaseRepositoryTest {
             plan: sponsorship.plan, grantedAt: sponsorship.grantedAt,
             revokedAt: nil, sourceTransactionIds: sponsorship.sourceTransactionIds, revision: 5
         )
-        let store = DataStoreMock(transactWriteHandler: { _ in })
+        let store = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 updated, replacing: current, expectedPurchaseSources: [otherSource],
@@ -313,18 +331,15 @@ struct PurchaseRepositoryTest {
             )
         }
 
-        let operations = try #require(store.lastTransaction)
+        let operations = try #require(store.lastAtomicWrite)
         let sourceCheck = try #require(operations.first { if case .conditionCheck = $0 { true } else { false } })
-        guard case let .conditionCheck(keys, condition, names, values) = sourceCheck else {
+        guard case let .conditionCheck(keys, condition) = sourceCheck else {
             Issue.record("根拠取引のcondition checkがtransactionにありません。")
             return
         }
-        #expect(keys["pk"] == .s("PURCHASE#refund-source"))
-        #expect(condition.contains("#content.#refundStatus = :refundStatus"))
-        #expect(condition.contains("#content.#lastRefundDate = :lastRefundDate") == false)
-        #expect(condition.contains("attribute_type(#content.#lastRefundDate, :nullType)"))
-        #expect(names["#refundStatus"] == "refund_status")
-        #expect(values[":refundStatus"] != nil)
+        #expect(keys["pk"] == "PURCHASE#refund-source")
+        #expect(hasEquals(condition, ["content", "refundStatus"], PurchaseRefundStatus.active))
+        #expect(hasNull(condition, ["content", "lastRefundEventSignedDate"]))
     }
 
     @Test("根拠取引が更新されていたら資格revisionが一致していても通知を再試行させる")
@@ -363,19 +378,24 @@ struct PurchaseRepositoryTest {
             getHandler: { keys, _ in
                 switch (keys["pk"] as? String, keys["sk"] as? String) {
                 case ("PURCHASE#notification-current", "METADATA"):
-                    return try encodeForDataStore(Record(pk: "PURCHASE#notification-current", sk: "METADATA", content: current))
+                    return try encodeForDataStore(
+                        Record(pk: "PURCHASE#notification-current", sk: "METADATA", content: current))
                 case ("PURCHASE#notification-source", "METADATA"):
-                    return try encodeForDataStore(Record(pk: "PURCHASE#notification-source", sk: "METADATA", content: latestSource))
+                    return try encodeForDataStore(
+                        Record(pk: "PURCHASE#notification-source", sk: "METADATA", content: latestSource))
                 case ("EDITION#edition-2026", "SPONSORSHIP#opaque-silver"):
-                    return try encodeForDataStore(Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#opaque-silver", content: expectedSponsorship))
+                    return try encodeForDataStore(
+                        Record(
+                            pk: "EDITION#edition-2026", sk: "SPONSORSHIP#opaque-silver", content: expectedSponsorship))
                 default: return nil
                 }
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 updated, replacing: current, expectedPurchaseSources: [source],
@@ -403,11 +423,12 @@ struct PurchaseRepositoryTest {
             getHandler: { _, _ in
                 try encodeForDataStore(Record(pk: "PURCHASE#duplicate-tx", sk: "METADATA", content: existing))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 record, replacing: nil, sponsorship: sponsorship,
@@ -420,14 +441,18 @@ struct PurchaseRepositoryTest {
 
     @Test("協賛購入は既存の広告主資格・Silver系列・年額系列bindingとの競合を識別する")
     func sponsorshipPurchaseReturnsFalseForUniqueConflicts() async throws {
-        func attempt(ownerId: String?, originalTransactionId: String, existingKey: String, existingSortKey: String, bindsSeries: Bool) async throws -> Bool {
+        func attempt(
+            ownerId: String?, originalTransactionId: String, existingKey: String, existingSortKey: String,
+            bindsSeries: Bool
+        ) async throws -> Bool {
             let purchase = sponsorshipRecord(
                 transactionId: "incoming-tx-\(originalTransactionId)",
                 originalTransactionId: originalTransactionId, ownerId: ownerId
             )
             guard let plan = purchase.plan,
-                  let festivalId = purchase.festivalId,
-                  let editionId = purchase.editionId else {
+                let festivalId = purchase.festivalId,
+                let editionId = purchase.editionId
+            else {
                 Issue.record("Sponsorship purchase fixture must include its plan, festival and edition")
                 return false
             }
@@ -444,31 +469,36 @@ struct PurchaseRepositoryTest {
             let store = DataStoreMock(
                 getHandler: { keys, _ in
                     guard keys["pk"] as? String == existingKey,
-                          keys["sk"] as? String == existingSortKey else { return nil }
+                        keys["sk"] as? String == existingSortKey
+                    else { return nil }
                     if ownerId != nil {
-                        return try encodeForDataStore(OwnerQualificationFixture(
-                            pk: existingKey, sk: existingSortKey,
-                            type: "SPONSORSHIPOWNERREFERENCE", id: "existing", content: sponsorship
-                        ))
+                        return try encodeForDataStore(
+                            OwnerQualificationFixture(
+                                pk: existingKey, sk: existingSortKey,
+                                type: "SPONSORSHIPOWNERREFERENCE", id: "existing", content: sponsorship
+                            ))
                     }
                     if existingSortKey != "BINDING" {
-                        return try encodeForDataStore(SilverSponsorshipUniqueFixture(
+                        return try encodeForDataStore(
+                            SilverSponsorshipUniqueFixture(
+                                pk: existingKey, sk: existingSortKey,
+                                type: "SILVERSPONSORSHIPREFERENCE", id: "existing",
+                                content: PurchaseSeriesFixture(transactionId: "already-claimed")
+                            ))
+                    }
+                    return try encodeForDataStore(
+                        Record(
                             pk: existingKey, sk: existingSortKey,
-                            type: "SILVERSPONSORSHIPREFERENCE", id: "existing",
+                            type: "PURCHASESERIESBINDINGREFERENCE",
                             content: PurchaseSeriesFixture(transactionId: "already-claimed")
                         ))
-                    }
-                    return try encodeForDataStore(Record(
-                        pk: existingKey, sk: existingSortKey,
-                        type: "PURCHASESERIESBINDINGREFERENCE",
-                        content: PurchaseSeriesFixture(transactionId: "already-claimed")
-                    ))
                 },
-                transactWriteHandler: { _ in throw TestError.intentional }
+                writeAtomicallyHandler: { _ in throw TestError.intentional }
             )
 
             return try await withDependencies {
                 $0.dataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipPurchase(
                     purchase, replacing: nil, sponsorship: sponsorship,
@@ -477,18 +507,22 @@ struct PurchaseRepositoryTest {
             }
         }
 
-        #expect(try await attempt(
-            ownerId: "owner-1", originalTransactionId: "owner-series",
-            existingKey: "USER#owner-1", existingSortKey: "SPONSORSHIP#edition-2026", bindsSeries: false
-        ) == false)
-        #expect(try await attempt(
-            ownerId: nil, originalTransactionId: "silver-series",
-            existingKey: "EDITION#edition-2026", existingSortKey: "SILVER_SPONSORSHIP#silver-series", bindsSeries: false
-        ) == false)
-        #expect(try await attempt(
-            ownerId: nil, originalTransactionId: "annual-series",
-            existingKey: "PURCHASESERIES#annual-series", existingSortKey: "BINDING", bindsSeries: true
-        ) == false)
+        #expect(
+            try await attempt(
+                ownerId: "owner-1", originalTransactionId: "owner-series",
+                existingKey: "USER#owner-1", existingSortKey: "SPONSORSHIP#edition-2026", bindsSeries: false
+            ) == false)
+        #expect(
+            try await attempt(
+                ownerId: nil, originalTransactionId: "silver-series",
+                existingKey: "EDITION#edition-2026", existingSortKey: "SILVER_SPONSORSHIP#silver-series",
+                bindsSeries: false
+            ) == false)
+        #expect(
+            try await attempt(
+                ownerId: nil, originalTransactionId: "annual-series",
+                existingKey: "PURCHASESERIES#annual-series", existingSortKey: "BINDING", bindsSeries: true
+            ) == false)
     }
 
     @Test("協賛transaction失敗時に競合状態がなければ元のDBエラーを伝播する")
@@ -505,12 +539,13 @@ struct PurchaseRepositoryTest {
         )
         let store = DataStoreMock(
             getHandler: { _, _ in nil },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipPurchase(
                     purchase, replacing: nil, sponsorship: sponsorship,
@@ -522,7 +557,8 @@ struct PurchaseRepositoryTest {
 
     @Test("協賛更新transaction失敗後にqualification revisionが進んでいればfalseを返す")
     func sponsorshipPurchaseReturnsFalseForStaleQualification() async throws {
-        let purchase = sponsorshipRecord(transactionId: "new-owner-tx", originalTransactionId: "owner-series", ownerId: "owner-1")
+        let purchase = sponsorshipRecord(
+            transactionId: "new-owner-tx", originalTransactionId: "owner-series", ownerId: "owner-1")
         let oldSponsorship = Sponsorship(
             id: "owner-sponsor", editionId: "edition-2026", ownerId: "owner-1", name: "Sponsor",
             plan: .gold, grantedAt: purchase.purchasedAt, sourceTransactionIds: ["old-tx"], revision: 2
@@ -535,9 +571,10 @@ struct PurchaseRepositoryTest {
                     name: oldSponsorship.name, plan: oldSponsorship.plan, grantedAt: oldSponsorship.grantedAt,
                     sourceTransactionIds: oldSponsorship.sourceTransactionIds, revision: 3
                 )
-                return try encodeForDataStore(Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#owner-sponsor", content: latest))
+                return try encodeForDataStore(
+                    Record(pk: "EDITION#edition-2026", sk: "SPONSORSHIP#owner-sponsor", content: latest))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
         let history = PurchaseHistoryItem(
             transactionId: purchase.transactionId, productId: purchase.productId,
@@ -547,6 +584,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil,
@@ -573,6 +611,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: Error.internalServerError("協賛資格の更新対象が一致しません。")) {
             try await withDependencies {
                 $0.dataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipNotification(
                     record, replacing: nil, expectedPurchaseSources: [],
@@ -580,7 +619,7 @@ struct PurchaseRepositoryTest {
                 )
             }
         }
-        #expect(store.lastTransaction == nil)
+        #expect(store.lastAtomicWrite == nil)
     }
 
     @Test("根拠取引に直近返金通知日時がある場合はその値も条件照合する")
@@ -594,10 +633,11 @@ struct PurchaseRepositoryTest {
             purchasedAt: date, environment: "Sandbox",
             lastRefundEventSignedDate: date
         )
-        let store = DataStoreMock(transactWriteHandler: { _ in })
+        let store = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 record, replacing: nil, expectedPurchaseSources: [source],
@@ -605,27 +645,30 @@ struct PurchaseRepositoryTest {
             )
         }
 
-        let operations = try #require(store.lastTransaction)
-        guard case let .conditionCheck(_, condition, _, values) = try #require(operations.first(where: {
-            if case .conditionCheck = $0 { true } else { false }
-        })) else {
+        let operations = try #require(store.lastAtomicWrite)
+        guard
+            case let .conditionCheck(_, condition) = try #require(
+                operations.first(where: {
+                    if case .conditionCheck = $0 { true } else { false }
+                }))
+        else {
             Issue.record("根拠取引のcondition checkがtransactionにありません。")
             return
         }
-        #expect(condition.contains("#content.#lastRefundDate = :lastRefundDate"))
-        #expect(values[":lastRefundDate"] != nil)
-        #expect(values[":nullType"] == nil)
+        #expect(hasEquals(condition, ["content", "lastRefundEventSignedDate"], date))
+        #expect(!hasNull(condition, ["content", "lastRefundEventSignedDate"]))
     }
 
     @Test("購入付与は台帳・店舗履歴・Credit を一つの transaction にまとめる")
     func grantWritesAllRecordsAtomically() async throws {
         let record = makeRecord()
         let credit = CreditAccount(storeId: "store-1", balance: 100)
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
         let credits = CreditRepositorySpy(account: credit)
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -638,38 +681,42 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(committed)
-        guard let writes = dataStore.lastTransaction else {
+        guard let writes = dataStore.lastAtomicWrite else {
             Issue.record("購入の transaction が記録されていません。")
             return
         }
         #expect(writes.count == 3)
-        guard case let .put(_, purchaseCondition, _, _) = writes[0],
-              case let .put(_, historyCondition, _, _) = writes[1],
-              case .update = writes[2] else {
+        guard let purchaseCondition = condition(of: writes[0]),
+            let historyCondition = condition(of: writes[1]),
+            let balanceCondition = condition(of: writes[2])
+        else {
             Issue.record("購入・履歴・Credit の3操作が transaction に含まれていません。")
             return
         }
-        #expect(purchaseCondition == "attribute_not_exists(#pk)")
-        #expect(historyCondition == "attribute_not_exists(#pk)")
+        #expect(hasAbsent(purchaseCondition, ["pk"]))
+        #expect(hasAbsent(historyCondition, ["pk"]))
+        #expect(hasEquals(balanceCondition, ["content", "balance"], 100))
     }
 
     @Test("transaction が既存購入と Credit 競合を検出した場合は二重付与しない")
     func grantReturnsFalseWhenTransactionWasAlreadyApplied() async throws {
         let record = makeRecord()
         let credit = CreditAccount(storeId: "store-1", balance: 600, lastPurchasedAt: record.purchasedAt)
-        let existingRecord = try JSONEncoder().encode(Record(
-            pk: "PURCHASE#\(record.transactionId)",
-            sk: "METADATA",
-            content: record
-        ))
+        let existingRecord = try JSONEncoder().encode(
+            Record(
+                pk: "PURCHASE#\(record.transactionId)",
+                sk: "METADATA",
+                content: record
+            ))
         let dataStore = DataStoreMock(
             getHandler: { _, _ in existingRecord },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
         let credits = CreditRepositorySpy(account: credit)
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -682,7 +729,7 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(!committed)
-        #expect(dataStore.lastTransaction?.count == 3)
+        #expect(dataStore.lastAtomicWrite?.count == 3)
     }
 
     @Test("購入transaction失敗後にCredit残高が変わっていたら再試行する")
@@ -692,12 +739,13 @@ struct PurchaseRepositoryTest {
         let latestCredit = CreditAccount(storeId: "store-1", balance: 90)
         let dataStore = DataStoreMock(
             getHandler: { _, _ in nil },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
         let credits = CreditRepositorySpy(account: latestCredit)
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -715,12 +763,13 @@ struct PurchaseRepositoryTest {
         let credit = CreditAccount(storeId: "store-1", balance: 100)
         let dataStore = DataStoreMock(
             getHandler: { _, _ in nil },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
                 $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: credit)
             } operation: {
                 try await PurchaseRepository().grant(
@@ -734,7 +783,8 @@ struct PurchaseRepositoryTest {
     @Test("返金状態の更新と Credit 減算は一つの条件付き transaction で確定する")
     func refundNotificationUpdatesPurchaseAndCreditAtomically() async throws {
         var oldRecord = makeRecord()
-        oldRecord.lastRefundEventSignedDate = Date(timeIntervalSince1970: 1_700_000_050)
+        let priorRefundDate = Date(timeIntervalSince1970: 1_700_000_050)
+        oldRecord.lastRefundEventSignedDate = priorRefundDate
         let refundedAt = Date(timeIntervalSince1970: 1_700_000_100)
         let newRecord = PurchaseRecord(
             transactionId: oldRecord.transactionId,
@@ -751,11 +801,12 @@ struct PurchaseRepositoryTest {
             refundedAt: refundedAt
         )
         let credit = CreditAccount(storeId: "store-1", balance: 100)
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
         let credits = CreditRepositorySpy(account: credit)
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().applyNotification(
@@ -767,15 +818,18 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(committed)
-        guard let writes = dataStore.lastTransaction,
-              writes.count == 2,
-              case let .put(_, purchaseCondition, _, _) = writes[0],
-              case let .update(_, _, balanceCondition, _, _) = writes[1] else {
+        guard let writes = dataStore.lastAtomicWrite,
+            writes.count == 2,
+            let purchaseCondition = condition(of: writes[0]),
+            let balanceCondition = condition(of: writes[1])
+        else {
             Issue.record("返金状態と Credit 更新が同一 transaction にありません。")
             return
         }
-        #expect(purchaseCondition?.contains("#content.#lastRefundDate = :lastRefundDate") == true)
-        #expect(balanceCondition?.contains("#content.#balance = :oldBalance") == true)
+        #expect(
+            hasEquals(
+                purchaseCondition, ["content", "lastRefundEventSignedDate"], priorRefundDate))
+        #expect(hasEquals(balanceCondition, ["content", "balance"], credit.balance))
     }
     @Test("transactionIdから購入台帳を強整合読み取りする")
     func getFetchesPurchaseByExactKey() async throws {
@@ -783,13 +837,15 @@ struct PurchaseRepositoryTest {
         var readKeys: [String: Codable] = [:]
         let dataStore = DataStoreMock(getHandler: { keys, _ in
             readKeys = keys
-            return try encodeForDataStore(Record(
-                pk: "PURCHASE#transaction-1", sk: "METADATA", content: record
-            ))
+            return try encodeForDataStore(
+                Record(
+                    pk: "PURCHASE#transaction-1", sk: "METADATA", content: record
+                ))
         })
 
         let fetched = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().get(transactionId: record.transactionId)
         }
@@ -822,6 +878,7 @@ struct PurchaseRepositoryTest {
 
         let entries = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().history(storeId: "store-1")
         }
@@ -834,22 +891,23 @@ struct PurchaseRepositoryTest {
     @Test("返金マーカーの新規登録は購入台帳に条件付き一件Putする")
     func refundMarkerCreateUsesConditionalPut() async throws {
         let marker = makeRecord()
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         let inserted = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().createRefundMarker(marker)
         }
 
         #expect(inserted)
-        let writes = try #require(dataStore.lastTransaction)
+        let writes = try #require(dataStore.lastAtomicWrite)
         #expect(writes.count == 1)
-        guard case let .put(_, condition, _, _) = writes[0] else {
+        guard let condition = condition(of: writes[0]) else {
             Issue.record("返金マーカーがPutではない")
             return
         }
-        #expect(condition == "attribute_not_exists(#pk)")
+        #expect(hasAbsent(condition, ["pk"]))
     }
 
     @Test("既存マーカーが競合した場合は再作成せずfalseを返す")
@@ -857,15 +915,17 @@ struct PurchaseRepositoryTest {
         let marker = makeRecord()
         let dataStore = DataStoreMock(
             getHandler: { _, _ in
-                try encodeForDataStore(Record(
-                    pk: "PURCHASE#transaction-1", sk: "METADATA", content: marker
-                ))
+                try encodeForDataStore(
+                    Record(
+                        pk: "PURCHASE#transaction-1", sk: "METADATA", content: marker
+                    ))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         let inserted = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().createRefundMarker(marker)
         }
@@ -877,12 +937,14 @@ struct PurchaseRepositoryTest {
     func grantWithPriorRefundDateChecksPriorVersion() async throws {
         var prior = makeRecord()
         prior.creditGranted = false
-        prior.lastRefundEventSignedDate = Date(timeIntervalSince1970: 1_700_000_100)
+        let priorRefundDate = Date(timeIntervalSince1970: 1_700_000_100)
+        prior.lastRefundEventSignedDate = priorRefundDate
         let credit = CreditAccount(storeId: "store-1", balance: 0)
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         let updated = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().grant(
                 makeRecord(), replacing: prior, credit: credit,
@@ -891,15 +953,13 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(updated)
-        let writes = try #require(dataStore.lastTransaction)
-        guard case let .put(_, condition, _, values) = writes[0] else {
+        let writes = try #require(dataStore.lastAtomicWrite)
+        guard let condition = condition(of: writes[0]) else {
             Issue.record("購入台帳の更新がPutではない")
             return
         }
-        #expect(condition?.contains("#content.#lastRefundDate = :lastRefundDate") == true)
-        #expect(values[":lastRefundDate"] != nil)
+        #expect(hasEquals(condition, ["content", "lastRefundEventSignedDate"], priorRefundDate))
     }
-
 
     @Test("店舗IDのない購入台帳をCreditへ付与することを拒否する")
     func grantRequiresStoreID() async {
@@ -917,6 +977,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: Error.internalServerError("購入記録に店舗IDがありません。")) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             } operation: {
                 try await PurchaseRepository().grant(
                     record, replacing: nil,
@@ -925,7 +986,7 @@ struct PurchaseRepositoryTest {
                 )
             }
         }
-        #expect(dataStore.lastTransaction == nil)
+        #expect(dataStore.lastAtomicWrite == nil)
     }
 
     @Test("通知処理の競合でより新しい台帳が存在すれば古い更新を諦める")
@@ -935,22 +996,24 @@ struct PurchaseRepositoryTest {
         latest.refundStatus = .refunded
         let dataStore = DataStoreMock(
             getHandler: { _, _ in
-                try encodeForDataStore(Record(
-                    pk: "PURCHASE#transaction-1", sk: "METADATA", content: latest
-                ))
+                try encodeForDataStore(
+                    Record(
+                        pk: "PURCHASE#transaction-1", sk: "METADATA", content: latest
+                    ))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().applyNotification(
                 old, replacing: old, credit: nil, newBalance: nil
             )
         }
         #expect(!applied)
-        #expect(dataStore.lastTransaction?.count == 1)
+        #expect(dataStore.lastAtomicWrite?.count == 1)
     }
 
     @Test("返金transaction失敗後にCredit残高が変わっていたら古い残高更新を諦める")
@@ -963,11 +1026,12 @@ struct PurchaseRepositoryTest {
             getHandler: { _, _ in
                 try encodeForDataStore(Record(pk: "PURCHASE#transaction-1", sk: "METADATA", content: old))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: "store-1", balance: 90))
         } operation: {
             try await PurchaseRepository().applyNotification(
@@ -988,12 +1052,13 @@ struct PurchaseRepositoryTest {
             getHandler: { _, _ in
                 try encodeForDataStore(Record(pk: "PURCHASE#transaction-1", sk: "METADATA", content: old))
             },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
 
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
                 $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: credit)
             } operation: {
                 try await PurchaseRepository().applyNotification(
@@ -1007,11 +1072,12 @@ struct PurchaseRepositoryTest {
     func refundMarkerPersistsDatabaseErrors() async {
         let dataStore = DataStoreMock(
             getHandler: { _, _ in nil },
-            transactWriteHandler: { _ in throw TestError.intentional }
+            writeAtomicallyHandler: { _ in throw TestError.intentional }
         )
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             } operation: {
                 try await PurchaseRepository().createRefundMarker(makeRecord())
             }
@@ -1023,10 +1089,11 @@ struct PurchaseRepositoryTest {
         let prior = makeRecord()
         var updated = prior
         updated.refundStatus = .refunded
-        let dataStore = DataStoreMock(transactWriteHandler: { _ in })
+        let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().applyNotification(
                 updated, replacing: prior,
@@ -1036,15 +1103,14 @@ struct PurchaseRepositoryTest {
         }
 
         #expect(applied)
-        let writes = try #require(dataStore.lastTransaction)
+        let writes = try #require(dataStore.lastAtomicWrite)
         #expect(writes.count == 1)
-        guard case let .put(_, condition, _, _) = writes[0] else {
+        guard let condition = condition(of: writes[0]) else {
             Issue.record("返金通知の更新がPutではない")
             return
         }
-        #expect(condition?.contains("attribute_type(#content.#lastRefundDate") == true)
+        #expect(hasNull(condition, ["content", "lastRefundEventSignedDate"]))
     }
-
 
 }
 
@@ -1052,7 +1118,7 @@ private func makeRecord() -> PurchaseRecord {
     PurchaseRecord(
         transactionId: "transaction-1",
         storeId: "store-1",
-        appAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        appAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
         productId: "credit-500",
         creditedAmount: 500,
         purchasedAt: Date(timeIntervalSince1970: 1_700_000_000),
@@ -1079,6 +1145,42 @@ private func sponsorshipRecord(
     )
 }
 
+private func condition(of operation: PurchaseTransactionOperation) -> PurchaseTransactionCondition? {
+    guard case let .put(_, condition) = operation else { return nil }
+    return condition
+}
+
+private func hasAbsent(_ condition: PurchaseTransactionCondition, _ path: [String]) -> Bool {
+    condition.predicates.contains { predicate in
+        guard case let .absent(actualPath) = predicate else { return false }
+        return actualPath == path
+    }
+}
+
+private func hasExists(_ condition: PurchaseTransactionCondition, _ path: [String]) -> Bool {
+    condition.predicates.contains { predicate in
+        guard case let .exists(actualPath) = predicate else { return false }
+        return actualPath == path
+    }
+}
+
+private func hasNull(_ condition: PurchaseTransactionCondition, _ path: [String]) -> Bool {
+    condition.predicates.contains { predicate in
+        guard case let .isNull(actualPath) = predicate else { return false }
+        return actualPath == path
+    }
+}
+
+private func hasEquals<Value: Equatable>(
+    _ condition: PurchaseTransactionCondition?, _ path: [String], _ value: Value
+) -> Bool {
+    guard let condition else { return false }
+    return condition.predicates.contains { predicate in
+        guard case let .equals(actualPath, actualValue) = predicate else { return false }
+        return actualPath == path && (actualValue as? Value) == value
+    }
+}
+
 private func isPurchaseSeriesKey(_ condition: QueryCondition, originalTransactionId: String) -> Bool {
     switch condition {
     case let .equals(field, value):
@@ -1093,13 +1195,15 @@ private func isPurchaseSeriesKey(_ condition: QueryCondition, originalTransactio
 
 private func isOwnerPurchaseKey(_ condition: QueryCondition, ownerId: String) -> Bool {
     guard case let .equals(field, value) = condition,
-          let value = value as? String else { return false }
+        let value = value as? String
+    else { return false }
     return field == "pk" && value == "USER#\(ownerId)"
 }
 
 private func isPurchaseHistoryPrefix(_ condition: QueryCondition) -> Bool {
     guard case let .beginsWith(field, prefix) = condition,
-          let prefix = prefix as? String else { return false }
+        let prefix = prefix as? String
+    else { return false }
     return field == "sk" && prefix == "PURCHASE#"
 }
 

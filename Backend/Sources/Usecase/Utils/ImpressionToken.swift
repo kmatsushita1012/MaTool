@@ -37,15 +37,17 @@ struct ImpressionToken: Sendable {
         }
         let components = token.split(separator: ".", omittingEmptySubsequences: false)
         guard components.count == 2,
-              let signature = Data(base64URLString: String(components[1])) else {
+            let signature = Data(base64URLString: String(components[1]))
+        else {
             throw Error.badRequest("広告表示 token が不正です。")
         }
         let payloadPart = String(components[0])
         let key = SymmetricKey(data: Data(secret.utf8))
         guard HMAC<SHA256>.isValidAuthenticationCode(signature, authenticating: Data(payloadPart.utf8), using: key),
-              let payloadData = Data(base64URLString: payloadPart),
-              let payload = try? JSONDecoder.withUnixDates.decode(ImpressionTokenPayload.self, from: payloadData),
-              payload.expiresAt > now else {
+            let payloadData = Data(base64URLString: payloadPart),
+            let payload = try? JSONDecoder.withUnixDates.decode(ImpressionTokenPayload.self, from: payloadData),
+            payload.expiresAt > now
+        else {
             throw Error.badRequest("広告表示 token が無効または期限切れです。")
         }
         return payload

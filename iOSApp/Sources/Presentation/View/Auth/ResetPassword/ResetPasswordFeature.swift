@@ -10,7 +10,7 @@ import Shared
 
 @Reducer
 struct ResetPasswordFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         var username: String = ""
@@ -19,15 +19,15 @@ struct ResetPasswordFeature {
         var code: String = ""
         var isLoading: Bool = false
         var step: Step = .enterUsername
-        
+
         enum Step: Equatable {
             case enterUsername
             case enterCode
         }
-        
+
         @Presents var alert: AlertFeature.State? = nil
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
@@ -37,22 +37,22 @@ struct ResetPasswordFeature {
         case confirmResetReceived(VoidAppResult)
         case resendTapped
         case alert(PresentationAction<AlertFeature.Action>)
-        
+
         @CasePathable
         enum NavigationAction: Equatable {
             case okTapped
             case dismissTapped
         }
     }
-    
+
     @Dependency(ResetPasswordUseCaseKey.self) var resetPasswordUseCase
     @Dependency(ConfirmResetPasswordUseCaseKey.self) var confirmResetPasswordUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<ResetPasswordFeature> {
         BindingReducer()
-        Reduce{ state, action in
-            switch action{
+        Reduce { state, action in
+            switch action {
             case .binding:
                 return .none
             case .enterUsername(.okTapped),
@@ -66,7 +66,9 @@ struct ResetPasswordFeature {
                     state.alert = AlertFeature.error("パスワード（確認用）が一致しません")
                     return .none
                 } else if !PasswordPolicy.isValid(state.newPassword1) {
-                    state.alert =  AlertFeature.error("パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む")
+                    state.alert = AlertFeature.error(
+                        "パスワードが条件を満たしていません。次の条件を満たしてください。\n 8文字以上 \n 少なくとも 1 つの数字を含む \n 少なくとも 1 つの大文字を含む \n 少なくとも 1 つの小文字を含む"
+                    )
                     return .none
                 }
                 state.isLoading = true

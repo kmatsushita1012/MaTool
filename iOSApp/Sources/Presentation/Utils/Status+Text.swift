@@ -8,11 +8,11 @@ extension Status {
         case .loading(let date):
             return "\(date.text(of: "HH:mm:ss")) 読み込み中"
         case .locationError(let date, let detail):
-#if DEBUG
-            if detail.isEmpty == false {
-                return "\(date.text(of: "HH:mm:ss")) 取得失敗\n\(detail)"
-            }
-#endif
+            #if DEBUG
+                if detail.isEmpty == false {
+                    return "\(date.text(of: "HH:mm:ss")) 取得失敗\n\(detail)"
+                }
+            #endif
             return "\(date.text(of: "HH:mm:ss")) 取得失敗"
         case .apiError(let date, let error):
             return "\(date.text(of: "HH:mm:ss")) 送信失敗 \(error.message)"

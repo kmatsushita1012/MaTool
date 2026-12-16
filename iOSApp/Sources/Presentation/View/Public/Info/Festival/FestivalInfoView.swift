@@ -27,10 +27,12 @@ struct FestivalInfoView: View {
             onColorThemeSelected: { store.send(.colorThemeSelected($0)) },
             onCurrentLocationTapped: onCurrentLocationTapped
         )
-        .navigationDestination(item: $store.scope(
-            state: \.destination,
-            action: \.destination
-        )) { destinationStore in
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination,
+                action: \.destination
+            )
+        ) { destinationStore in
             switch destinationStore.case {
             case .district(let districtStore):
                 DistrictInfoView(
@@ -44,11 +46,13 @@ struct FestivalInfoView: View {
         }
         .alert($store.scope(state: \.alert, action: \.alert))
         .onAppear {
-            store.send(.colorThemeResolved(InfoImageColorScheme.resolve(
-                lightPath: store.festival.image.light,
-                darkPath: store.festival.image.dark,
-                systemColorScheme: systemColorScheme
-            )))
+            store.send(
+                .colorThemeResolved(
+                    InfoImageColorScheme.resolve(
+                        lightPath: store.festival.image.light,
+                        darkPath: store.festival.image.dark,
+                        systemColorScheme: systemColorScheme
+                    )))
         }
         .preferredColorScheme(
             InfoImageColorScheme.preferredColorScheme(
@@ -168,7 +172,7 @@ private struct FestivalInfoContentView: View {
             \.colorScheme,
             InfoImageColorScheme.effective(
                 systemColorScheme: colorScheme,
-            selectedColorScheme: colorTheme
+                selectedColorScheme: colorTheme
             )
         )
     }

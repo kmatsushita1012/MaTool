@@ -86,7 +86,9 @@ struct PublicMapAdUsecaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.adManager = spy
-        } operation: { PublicMapAdUsecase() }
+        } operation: {
+            PublicMapAdUsecase()
+        }
 
         await useCase.prepareSession()
 
@@ -99,7 +101,9 @@ struct PublicMapAdUsecaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.adManager = spy
-        } operation: { PublicMapAdUsecase() }
+        } operation: {
+            PublicMapAdUsecase()
+        }
 
         await useCase.handleDistrictSelectionResult(
             userRole: .guest, districtId: "empty", hasDisplayableContent: false
@@ -114,7 +118,9 @@ struct PublicMapAdUsecaseTests {
             $0.installTestSpies()
             $0.adManager = spy
             $0[UserDefaltsManagerKey.self] = DefaultUserDefaultsSpy()
-        } operation: { PublicMapAdUsecase() }
+        } operation: {
+            PublicMapAdUsecase()
+        }
 
         await useCase.prepareSession()
         for _ in 0..<6 {
@@ -122,10 +128,11 @@ struct PublicMapAdUsecaseTests {
                 userRole: .guest, districtId: "other", hasDisplayableContent: true
             )
         }
-        #expect(await spy.calls == [
-            "configure", "preload",
-            "preload", "preload", "preload", "preload", "preload", "present"
-        ])
+        #expect(
+            await spy.calls == [
+                "configure", "preload",
+                "preload", "preload", "preload", "preload", "preload", "present"
+            ])
     }
 
     @Test("セッション準備をし直すと全画面広告の表示回数がリセットされる")
@@ -134,7 +141,9 @@ struct PublicMapAdUsecaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0.adManager = spy
-        } operation: { PublicMapAdUsecase() }
+        } operation: {
+            PublicMapAdUsecase()
+        }
 
         for _ in 0..<5 {
             await useCase.handleDistrictSelectionResult(

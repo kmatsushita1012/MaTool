@@ -3,6 +3,14 @@ import Dependencies
 import Foundation
 import Shared
 
+enum LaunchPacksResolution: Sendable {
+    case available(festival: LaunchFestivalPack, district: LaunchDistrictPack)
+    case festivalOnly(LaunchFestivalPack)
+    case festivalFailed(AppError)
+    case districtFailed(festival: LaunchFestivalPack, error: AppError)
+    case editionMismatch(AppError)
+}
+
 protocol LaunchSceneUseCaseProtocol: Sendable {
     func callAsFunction(appState: Shared<AppState?>?) async -> (LaunchState, StatusCheckResult?)
 }

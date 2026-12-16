@@ -14,7 +14,8 @@ struct DistrictControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
         let response = try await subject.get(request, next: next)
         let actual = try DistrictPack.from(response.body)
 
@@ -35,7 +36,8 @@ struct DistrictControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/festivals/festival-1/districts", parameters: ["festivalId": "festival-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/festivals/festival-1/districts", parameters: ["festivalId": "festival-1"])
         let response = try await subject.query(request, next: next)
         let actual = try [District].from(response.body)
 
@@ -181,7 +183,8 @@ struct DistrictControllerTest {
     func get_異常_ユースケースエラー透過() async {
         let mock = DistrictUsecaseMock(getHandler: { _ in throw TestError.intentional })
         let subject = make(usecase: mock)
-        let request = Application.Request.make(method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
 
         await #expect(throws: TestError.intentional) {
             _ = try await subject.get(request, next: next)

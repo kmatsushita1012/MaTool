@@ -18,4 +18,3 @@ extension Application.Request {
         .init(method: method, path: path, headers: headers, parameters: parameters, body: body)
     }
 }
-

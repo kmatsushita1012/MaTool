@@ -17,9 +17,9 @@ struct SceneController: SceneControlelrProtocol {
     func launchFestival(_ request: Request, next: Handler) async throws -> Response {
         let user = request.user ?? .guest
         let pack: LaunchFestivalPack
-        if let festivalId = try? request.parameter("festivalId", as: String.self){
+        if let festivalId = try? request.parameter("festivalId", as: String.self) {
             pack = try await sceneUsecase.fetchLaunchFestivalPack(festivalId: festivalId, user: user)
-        } else if let districtId = try? request.parameter("districtId", as: String.self){
+        } else if let districtId = try? request.parameter("districtId", as: String.self) {
             pack = try await sceneUsecase.fetchLaunchFestivalPack(districtId: districtId, user: user)
         } else {
             throw Error.badRequest("不正なリクエストです。")
@@ -31,7 +31,8 @@ struct SceneController: SceneControlelrProtocol {
         let districtId = try request.parameter("districtId", as: String.self)
         let periodId = try? request.parameter("periodId", as: Period.ID.self)
         let user = request.user ?? .guest
-        let pack = try await sceneUsecase.fetchLaunchDistrictPack(districtId: districtId, user: user, periodId: periodId)
+        let pack = try await sceneUsecase.fetchLaunchDistrictPack(
+            districtId: districtId, user: user, periodId: periodId)
         return try .success(pack)
     }
 }

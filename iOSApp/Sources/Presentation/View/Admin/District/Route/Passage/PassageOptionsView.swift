@@ -9,42 +9,45 @@ import SwiftUI
 import Shared
 
 struct PassageOptionsView: View {
-    
+
     let districts: [District]
     let myDistrictId: District.ID
     let selected: (_ districtId: District.ID?, _ memo: String?) -> Void
     @State private var memo: String = ""
-    
-    init(districts: [District], myDistrictId: District.ID, selected: @escaping (_ districtId: District.ID?, _ memo: String?) -> Void) {
+
+    init(
+        districts: [District], myDistrictId: District.ID,
+        selected: @escaping (_ districtId: District.ID?, _ memo: String?) -> Void
+    ) {
         self.districts = districts
         self.myDistrictId = myDistrictId
         self.selected = selected
     }
-    
+
     @Environment(\.dismiss) var dismiss
-    
+
     private var normalizedMemo: String? {
         let value = memo.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }
-    
+
     private var isDoneEnabled: Bool {
         normalizedMemo != nil
     }
-    
+
     private var prioritizedDistricts: [District] {
         districts.prioritizingForPassage(myDistrictId: myDistrictId)
     }
-    
+
     var body: some View {
         List {
             Section {
                 TextField("自由入力（例: 〇〇神社）", text: $memo, axis: .vertical)
             }
-            
+
             Section("町一覧") {
                 ForEach(prioritizedDistricts) { district in
-                    Button(district.name){
+                    Button(district.name) {
                         selected(district.id, nil)
                         dismiss()
                     }
@@ -60,7 +63,7 @@ struct PassageOptionsView: View {
                 selected(nil, normalizedMemo)
                 dismiss()
             }
-            ToolbarItem(placement: .title){
+            ToolbarItem(placement: .title) {
                 Text("通過する町を選択")
             }
         }

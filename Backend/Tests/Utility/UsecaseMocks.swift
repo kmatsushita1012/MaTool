@@ -74,7 +74,9 @@ final class DistrictUsecaseMock: DistrictUsecaseProtocol, @unchecked Sendable {
 
     private(set) var postCallCount = 0
     private let postHandler: ((UserRole, String, String, String) throws -> DistrictPack)?
-    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws -> DistrictPack {
+    func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws
+        -> DistrictPack
+    {
         postCallCount += 1
         guard let postHandler else { throw TestError.unimplemented }
         return try postHandler(user, headquarterId, newDistrictName, email)
@@ -139,7 +141,9 @@ final class RouteUsecaseMock: RouteUsecaseProtocol, @unchecked Sendable {
     }
 
     private let historyHandler: ((String, String, UserRole) throws -> RouteHistoryResponse)?
-    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws -> RouteHistoryResponse {
+    func history(districtId: District.ID, before editionId: Edition.ID, user: UserRole) async throws
+        -> RouteHistoryResponse
+    {
         guard let historyHandler else { throw TestError.unimplemented }
         return try historyHandler(districtId, editionId, user)
     }
@@ -244,7 +248,9 @@ final class SceneUsecaseMock: SceneUsecaseProtocol, @unchecked Sendable {
 
     private(set) var fetchLaunchDistrictCallCount = 0
     private let fetchLaunchDistrictHandler: ((String, UserRole, Date, Period.ID?) throws -> LaunchDistrictPack)?
-    func fetchLaunchDistrictPack(districtId: String, user: UserRole, now: Date, periodId: Period.ID?) async throws -> LaunchDistrictPack {
+    func fetchLaunchDistrictPack(districtId: String, user: UserRole, now: Date, periodId: Period.ID?) async throws
+        -> LaunchDistrictPack
+    {
         fetchLaunchDistrictCallCount += 1
         guard let fetchLaunchDistrictHandler else { throw TestError.unimplemented }
         return try fetchLaunchDistrictHandler(districtId, user, now, periodId)

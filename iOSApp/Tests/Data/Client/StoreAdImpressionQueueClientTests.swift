@@ -70,14 +70,15 @@ struct StoreAdImpressionQueueClientTests {
         }
 
         let reports = await fetcher.reportedImpressions
-        #expect(reports.map(\.impressionId) == [
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            first.impressionId,
-            second.impressionId
-        ])
+        #expect(
+            reports.map(\.impressionId) == [
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                first.impressionId,
+                second.impressionId
+            ])
         #expect(reports[4].impressionToken == first.impressionToken)
         #expect(reports[5].impressionToken == second.impressionToken)
     }

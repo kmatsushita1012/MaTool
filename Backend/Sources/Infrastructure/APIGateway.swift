@@ -29,7 +29,7 @@ extension APIGateway {
         // start the loop
         try await runtime.run()
     }
-    
+
     static func handler(request: APIGatewayV2Request, context: LambdaContext) async throws -> APIGatewayV2Response {
         let res = await app.handle(
             .init(

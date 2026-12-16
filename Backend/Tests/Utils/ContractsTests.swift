@@ -8,13 +8,14 @@ struct ContractsTests {
         #expect(middleware.path == "/")
 
         let app = Application { middleware }
-        let response = await app.handle(.init(
-            method: .get,
-            path: "/festival/district",
-            headers: [:],
-            parameters: [:],
-            body: nil
-        ))
+        let response = await app.handle(
+            .init(
+                method: .get,
+                path: "/festival/district",
+                headers: [:],
+                parameters: [:],
+                body: nil
+            ))
 
         #expect(response.statusCode == 418)
         #expect(response.body == "middleware:Not Found")
@@ -23,20 +24,22 @@ struct ContractsTests {
     @Test("明示したミドルウェアパスは前方一致したリクエストにだけ適用される")
     func customMiddlewarePathIsScoped() async {
         let app = Application { ScopedResponseMarkerMiddleware(path: "/api") }
-        let inside = await app.handle(.init(
-            method: .post,
-            path: "/api/endpoint",
-            headers: [:],
-            parameters: [:],
-            body: nil
-        ))
-        let outside = await app.handle(.init(
-            method: .post,
-            path: "/other/endpoint",
-            headers: [:],
-            parameters: [:],
-            body: nil
-        ))
+        let inside = await app.handle(
+            .init(
+                method: .post,
+                path: "/api/endpoint",
+                headers: [:],
+                parameters: [:],
+                body: nil
+            ))
+        let outside = await app.handle(
+            .init(
+                method: .post,
+                path: "/other/endpoint",
+                headers: [:],
+                parameters: [:],
+                body: nil
+            ))
 
         #expect(inside.statusCode == 418)
         #expect(outside.statusCode == 404)

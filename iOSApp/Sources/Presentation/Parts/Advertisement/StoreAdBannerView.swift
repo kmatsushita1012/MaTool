@@ -9,7 +9,8 @@ struct StoreAdBannerView: View {
     var body: some View {
         Group {
             if let candidate = store.candidate,
-               let imageURL = URL(string: candidate.imagePath) {
+                let imageURL = URL(string: candidate.imagePath)
+            {
                 Color.clear
                     .aspectRatio(6.4, contentMode: .fit)
                     .frame(maxWidth: .infinity)
@@ -39,7 +40,7 @@ struct StoreAdBannerView: View {
                             .foregroundStyle(.secondary)
                         }
                     }
-                }
+            }
         }
         .padding(.horizontal)
     }

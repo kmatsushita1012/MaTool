@@ -36,7 +36,6 @@ struct ImageUploadDataFetcherTests {
         #expect(sent.contentType == "image/jpeg")
     }
 
-
     @Test("トークン取得が失敗しても通信処理はnilトークンで委譲する")
     func failedTokenLookupUsesNilHeader() async throws {
         let target = ImageUploadTarget(type: .festival, id: "festival", variant: .light)
@@ -80,7 +79,6 @@ struct ImageUploadDataFetcherTests {
         }
         #expect(await spy.calls().map(\.path) == ["/images/upload-url"])
     }
-
 
     @Test("依存コンテナに差し替えた署名URLFetcherが呼び出される")
     func injectedFetcherIsUsed() async throws {

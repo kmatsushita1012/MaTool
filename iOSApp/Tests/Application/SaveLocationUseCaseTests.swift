@@ -21,7 +21,9 @@ struct SaveLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { SaveLocationUseCase() }
+        } operation: {
+            SaveLocationUseCase()
+        }
 
         let response = try await useCase(before, appState: state)
 
@@ -42,7 +44,9 @@ struct SaveLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { SaveLocationUseCase() }
+        } operation: {
+            SaveLocationUseCase()
+        }
 
         #expect(try await useCase(foreign, appState: state) == foreign)
         #expect(state.wrappedValue == original)
@@ -60,7 +64,9 @@ struct SaveLocationUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[LocationDataFetcherKey.self] = spy
-        } operation: { SaveLocationUseCase() }
+        } operation: {
+            SaveLocationUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(existing, appState: state)

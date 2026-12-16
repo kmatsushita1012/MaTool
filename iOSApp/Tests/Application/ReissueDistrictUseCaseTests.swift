@@ -15,7 +15,9 @@ struct ReissueDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { ReissueDistrictUseCase() }
+        } operation: {
+            ReissueDistrictUseCase()
+        }
 
         let result = try await useCase(
             districtId: "district", email: "new@example.com", appState: state
@@ -37,7 +39,9 @@ struct ReissueDistrictUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[DistrictDataFetcherKey.self] = spy
-        } operation: { ReissueDistrictUseCase() }
+        } operation: {
+            ReissueDistrictUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(

@@ -9,14 +9,17 @@ struct DeleteRouteUseCaseTests {
     func removesSelectedRouteAfterSuccess() async throws {
         let first = AppStateFixture.route()
         let second = AppStateFixture.route(id: "remaining")
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [first, second], currentRouteId: first.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [first, second], currentRouteId: first.id
+            ))
         let spy = RouteDataFetcherSpy(pack: RoutePack(route: first, points: [], passages: []))
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { DeleteRouteUseCase() }
+        } operation: {
+            DeleteRouteUseCase()
+        }
 
         try await useCase(routeId: first.id, appState: state)
 
@@ -29,14 +32,17 @@ struct DeleteRouteUseCaseTests {
     func deletingOtherRouteRetainsSelection() async throws {
         let first = AppStateFixture.route()
         let second = AppStateFixture.route(id: "other")
-        let state = Shared<AppState?>(value: AppStateFixture.state(
-            routes: [first, second], currentRouteId: first.id
-        ))
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [first, second], currentRouteId: first.id
+            ))
         let spy = RouteDataFetcherSpy(pack: RoutePack(route: first, points: [], passages: []))
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { DeleteRouteUseCase() }
+        } operation: {
+            DeleteRouteUseCase()
+        }
 
         try await useCase(routeId: second.id, appState: state)
 
@@ -58,7 +64,9 @@ struct DeleteRouteUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { DeleteRouteUseCase() }
+        } operation: {
+            DeleteRouteUseCase()
+        }
 
         await #expect(throws: FetcherTestError.failed) {
             try await useCase(routeId: route.id, appState: state)
@@ -73,7 +81,9 @@ struct DeleteRouteUseCaseTests {
         let useCase = withDependencies {
             $0.installTestSpies()
             $0[RouteDataFetcherKey.self] = spy
-        } operation: { DeleteRouteUseCase() }
+        } operation: {
+            DeleteRouteUseCase()
+        }
         let state = Shared<AppState?>(value: nil)
 
         try await useCase(routeId: "route", appState: state)

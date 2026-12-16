@@ -11,7 +11,7 @@ import Shared
 
 struct HeadquarterDistrictListView: View {
     @SwiftUI.Bindable var store: StoreOf<HeadquarterDistrictListFeature>
-    
+
     var body: some View {
         Form {
             Section {
@@ -40,19 +40,19 @@ struct HeadquarterDistrictListView: View {
                 }
             }
             #if DEBUG
-            if !store.isReordering && store.searchText.isEmpty {
-                Section {
-                    loadingButton("提出資料出力", isLoading: store.isExportLoading) {
-                        store.send(.batchExportTapped)
+                if !store.isReordering && store.searchText.isEmpty {
+                    Section {
+                        loadingButton("提出資料出力", isLoading: store.isExportLoading) {
+                            store.send(.batchExportTapped)
+                        }
                     }
                 }
-            }
             #endif
         }
         .navigationTitle("町管理")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $store.searchText, prompt: "町名で検索", isEnabled: !store.isReordering)
-        .sheet(item: $store.folder){ folder in
+        .sheet(item: $store.folder) { folder in
             ShareSheet(items: folder.files)
         }
         .fullScreenCover(
@@ -90,7 +90,7 @@ struct HeadquarterDistrictListView: View {
                 ToolbarSpacer()
             }
             if !store.isReordering {
-                ToolbarItem(placement: .topBarTrailing){
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("追加") {
                         store.send(.createTapped)
                     }

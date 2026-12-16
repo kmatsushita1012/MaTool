@@ -24,12 +24,14 @@ struct LoginScreen: View {
             onSignInTapped: { store.send(.signInTapped) },
             onCreateAccountTapped: nil
         )
-        .fullScreenCover(item: $store.scope(state: \.destination?.confirmSignIn, action: \.destination.confirmSignIn)) { store in
+        .fullScreenCover(item: $store.scope(state: \.destination?.confirmSignIn, action: \.destination.confirmSignIn)) {
+            store in
             NavigationStack {
                 ConfirmSignInView(store: store)
             }
         }
-        .fullScreenCover(item: $store.scope(state: \.destination?.resetPassword, action: \.destination.resetPassword)) { store in
+        .fullScreenCover(item: $store.scope(state: \.destination?.resetPassword, action: \.destination.resetPassword)) {
+            store in
             NavigationStack {
                 ResetPasswordView(store: store)
             }
@@ -83,7 +85,7 @@ struct LoginContentView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .loadingIndicator(isLoading: isLoading)
-            
+
             Button("パスワードを忘れた場合") {
                 onResetPasswordTapped()
                 focusedField = nil
@@ -100,7 +102,7 @@ struct LoginContentView: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(isLoading)
             }
-            
+
             if let contactURL {
                 Link(
                     "ログインできない場合: お問い合わせフォーム",

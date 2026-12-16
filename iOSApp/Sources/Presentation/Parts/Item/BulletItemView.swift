@@ -9,7 +9,7 @@ import SwiftUI
 
 struct BulletItem: View {
     let text: String
-    
+
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "circle.circle")

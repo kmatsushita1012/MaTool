@@ -36,7 +36,8 @@ struct LoadDistrictStateUseCase: LoadDistrictStateUseCaseProtocol {
         periodId: Period.ID? = nil,
         appState: Shared<AppState?>
     ) async throws -> DistrictStateLoadResult {
-        let trackingDistrictId = appState.wrappedValue?.districtState?.districtId
+        let trackingDistrictId =
+            appState.wrappedValue?.districtState?.districtId
             ?? userDefaults.defaultDistrictId
         let context = beginDistrictStateLoad(in: appState)
 
@@ -65,7 +66,8 @@ struct LoadDistrictStateUseCase: LoadDistrictStateUseCaseProtocol {
         case .festivalOnly(let festivalPack):
             if !festivalPack.isLoginAllowed {
                 guard let sessionId = context.sessionId,
-                      let requestId = await sessionCoordinator.beginSession(ifCurrent: sessionId) else {
+                    let requestId = await sessionCoordinator.beginSession(ifCurrent: sessionId)
+                else {
                     return .stale
                 }
                 let application = applyConsistentLaunchResponses(
@@ -85,8 +87,9 @@ struct LoadDistrictStateUseCase: LoadDistrictStateUseCaseProtocol {
                 guard await sessionCoordinator.isCurrent(requestId) else { return .stale }
                 let installed = appState.withLock { value -> Bool in
                     guard let existing = value,
-                          existing.sessionId == context.sessionId,
-                          existing.districtLoadRequestId == context.requestId else { return false }
+                        existing.sessionId == context.sessionId,
+                        existing.districtLoadRequestId == context.requestId
+                    else { return false }
                     value = AppState(festivalPack: festivalPack, sessionId: requestId)
                     return true
                 }

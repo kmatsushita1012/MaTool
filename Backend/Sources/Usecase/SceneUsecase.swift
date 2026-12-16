@@ -11,27 +11,31 @@ enum SceneUsecaseKey: DependencyKey {
 protocol SceneUsecaseProtocol: Sendable {
     func fetchLaunchFestivalPack(festivalId: Festival.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack
     func fetchLaunchFestivalPack(districtId: District.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack
-    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date, periodId: Period.ID?) async throws -> LaunchDistrictPack
+    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date, periodId: Period.ID?) async throws
+        -> LaunchDistrictPack
 }
 
 extension SceneUsecaseProtocol {
     func fetchLaunchFestivalPack(festivalId: Festival.ID, user: UserRole) async throws -> LaunchFestivalPack {
         try await fetchLaunchFestivalPack(festivalId: festivalId, user: user, now: .now)
     }
-    
+
     func fetchLaunchFestivalPack(districtId: District.ID, user: UserRole) async throws -> LaunchFestivalPack {
         try await fetchLaunchFestivalPack(districtId: districtId, user: user, now: .now)
     }
-    
-    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date) async throws -> LaunchDistrictPack {
+
+    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date) async throws -> LaunchDistrictPack
+    {
         try await fetchLaunchDistrictPack(districtId: districtId, user: user, now: now, periodId: nil)
     }
-    
+
     func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole) async throws -> LaunchDistrictPack {
         try await fetchLaunchDistrictPack(districtId: districtId, user: user, now: .now, periodId: nil)
     }
-    
-    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, periodId: Period.ID?) async throws -> LaunchDistrictPack {
+
+    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, periodId: Period.ID?) async throws
+        -> LaunchDistrictPack
+    {
         try await fetchLaunchDistrictPack(districtId: districtId, user: user, now: .now, periodId: periodId)
     }
 }
@@ -50,9 +54,10 @@ struct SceneUsecase: SceneUsecaseProtocol {
     @Dependency(RouteRepositoryKey.self) var routeRepository
     @Dependency(PointRepositoryKey.self) var pointRepository
     @Dependency(PassageRepositoryKey.self) var passageRepository
-    
+
     // MARK: - LaunchFestival
-    func fetchLaunchFestivalPack(festivalId: Festival.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack {
+    func fetchLaunchFestivalPack(festivalId: Festival.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack
+    {
         switch user {
         case .guest, .advertiser:
             return try await fetchUserLaunchPack(festivalId: festivalId, now: now, isLoginAllowed: true)
@@ -91,8 +96,9 @@ struct SceneUsecase: SceneUsecaseProtocol {
             )
         }
     }
-    
-    func fetchLaunchFestivalPack(districtId: District.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack {
+
+    func fetchLaunchFestivalPack(districtId: District.ID, user: UserRole, now: Date) async throws -> LaunchFestivalPack
+    {
         guard let district = try await districtRepository.get(id: districtId) else {
             throw Error.notFound("District \(districtId) が見つかりません")
         }
@@ -206,17 +212,21 @@ struct SceneUsecase: SceneUsecaseProtocol {
     }
 
     // MARK: - LaunchDistrict
-    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date, periodId: Period.ID?) async throws -> LaunchDistrictPack {
+    func fetchLaunchDistrictPack(districtId: District.ID, user: UserRole, now: Date, periodId: Period.ID?) async throws
+        -> LaunchDistrictPack
+    {
         async let districtTask = getDistrict(districtId)
         async let performances = performanceRepository.query(by: districtId)
         let district = try await districtTask
         let districtUser = districtRoleOrGuest(user, district: district)
 
-        guard let edition = try await resolveActiveEdition(
-            festivalId: district.festivalId,
-            activeEditionRepository: activeEditionRepository,
-            editionRepository: editionRepository
-        ) else {
+        guard
+            let edition = try await resolveActiveEdition(
+                festivalId: district.festivalId,
+                activeEditionRepository: activeEditionRepository,
+                editionRepository: editionRepository
+            )
+        else {
             return LaunchDistrictPack(
                 editionId: nil,
                 performances: try await performances,
@@ -231,7 +241,9 @@ struct SceneUsecase: SceneUsecaseProtocol {
         async let routesTask = routeRepository.query(by: districtId, editionId: edition.id)
         let (routes, periods) = try await (routesTask, periodsTask)
 
-        let filteredRoutes = routes.filter { isVisible(visibility: $0.visibility, user: districtUser, district: district) }
+        let filteredRoutes = routes.filter {
+            isVisible(visibility: $0.visibility, user: districtUser, district: district)
+        }
 
         let routeWithPeriod: [(route: Route, period: Period)] = filteredRoutes.compactMap { route in
             if let period = periods.first(where: { $0.id == route.periodId }) {
@@ -241,14 +253,15 @@ struct SceneUsecase: SceneUsecaseProtocol {
         }
 
         // 優先度順にソート
-        
+
         let sorted = routeWithPeriod.sorted {
             $0.period.priority(now: now) < $1.period.priority(now: now)
         }
 
         let currentRoute: Route? = {
             if let periodId,
-               let requested = routeWithPeriod.first(where: { $0.route.periodId == periodId }) {
+                let requested = routeWithPeriod.first(where: { $0.route.periodId == periodId })
+            {
                 return requested.route
             }
             return sorted.first?.route
@@ -263,9 +276,11 @@ struct SceneUsecase: SceneUsecaseProtocol {
             points = []
             passages = []
         }
-        let sanitizedPoints = currentRoute.map {
-            removeTimeIfNeeded(routeVisibility: $0.visibility, district: district, points: points, user: districtUser)
-        } ?? points
+        let sanitizedPoints =
+            currentRoute.map {
+                removeTimeIfNeeded(
+                    routeVisibility: $0.visibility, district: district, points: points, user: districtUser)
+            } ?? points
 
         return .init(
             editionId: edition.id,
@@ -302,7 +317,9 @@ extension SceneUsecase {
         return district
     }
 
-    fileprivate func removeTimeIfNeeded(routeVisibility: Visibility, district: District, points: [Point], user: UserRole) -> [Point] {
+    fileprivate func removeTimeIfNeeded(
+        routeVisibility: Visibility, district: District, points: [Point], user: UserRole
+    ) -> [Point] {
         guard routeVisibility == .route else {
             return points
         }

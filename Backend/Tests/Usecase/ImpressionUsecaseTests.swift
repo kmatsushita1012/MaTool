@@ -21,9 +21,10 @@ struct ImpressionUsecaseTests {
             $0.installCurrentEdition()
             $0[ImpressionRepositoryKey.self] = repository
         } operation: {
-            try await ImpressionUsecase().report(.init(
-                impressionId: "impression-1", impressionToken: token
-            ))
+            try await ImpressionUsecase().report(
+                .init(
+                    impressionId: "impression-1", impressionToken: token
+                ))
         }
 
         let records = await repository.records
@@ -49,9 +50,10 @@ struct ImpressionUsecaseTests {
                 $0.installCurrentEdition()
                 $0[ImpressionRepositoryKey.self] = repository
             } operation: {
-                try await ImpressionUsecase().report(.init(
-                    impressionId: "different-id", impressionToken: token
-                ))
+                try await ImpressionUsecase().report(
+                    .init(
+                        impressionId: "different-id", impressionToken: token
+                    ))
             }
             Issue.record("署名された表示IDとの不一致が受け入れられた")
         } catch {
@@ -75,9 +77,10 @@ struct ImpressionUsecaseTests {
                 $0.installCurrentEdition()
                 $0[ImpressionRepositoryKey.self] = repository
             } operation: {
-                try await ImpressionUsecase().report(.init(
-                    impressionId: "impression-2", impressionToken: token
-                ))
+                try await ImpressionUsecase().report(
+                    .init(
+                        impressionId: "impression-2", impressionToken: token
+                    ))
             }
             Issue.record("存在しない店舗への表示実績が成功してしまった")
         } catch {
@@ -105,9 +108,10 @@ struct ImpressionUsecaseTests {
                 $0.installCurrentEdition()
                 $0[ImpressionRepositoryKey.self] = repository
             } operation: {
-                try await ImpressionUsecase().report(.init(
-                    impressionId: impressionID, impressionToken: token
-                ))
+                try await ImpressionUsecase().report(
+                    .init(
+                        impressionId: impressionID, impressionToken: token
+                    ))
             }
             #expect(await repository.records.isEmpty)
         }
@@ -126,9 +130,10 @@ struct ImpressionUsecaseTests {
             $0.installCurrentEdition()
             $0[ImpressionRepositoryKey.self] = repository
         } operation: {
-            try await ImpressionUsecase().report(.init(
-                impressionId: "impression-full", impressionToken: token
-            ))
+            try await ImpressionUsecase().report(
+                .init(
+                    impressionId: "impression-full", impressionToken: token
+                ))
         }
         let records = await repository.records
         #expect(records.count == 1)
@@ -172,9 +177,10 @@ struct ImpressionUsecaseTests {
                 $0.installCurrentEdition()
                 $0[ImpressionRepositoryKey.self] = repository
             } operation: {
-                try await ImpressionUsecase().report(.init(
-                    impressionId: "impression-4", impressionToken: "invalid"
-                ))
+                try await ImpressionUsecase().report(
+                    .init(
+                        impressionId: "impression-4", impressionToken: "invalid"
+                    ))
             }
             Issue.record("不正なtokenが受け入れられた")
         } catch {
@@ -192,7 +198,7 @@ struct ImpressionUsecaseTests {
             id: "store-1",
             festivalId: "festival-1",
             ownerId: "owner-1",
-            purchaseAccountToken: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            purchaseAccountToken: UUID.fixture("00000000-0000-0000-0000-000000000001"),
             name: "Cafe",
             businessHours: "",
             bannerImagePath: "https://cdn.example/banner.jpg",
@@ -208,14 +214,15 @@ struct ImpressionUsecaseTests {
         placement: StoreAdPlacement,
         editionId: Edition.ID = "edition-1"
     ) throws -> String {
-        try ImpressionToken(secret: secret).sign(.init(
-            impressionId: id,
-            storeId: store.id,
-            festivalId: store.festivalId,
-            editionId: editionId,
-            placement: placement,
-            expiresAt: Date().addingTimeInterval(300)
-        ))
+        try ImpressionToken(secret: secret).sign(
+            .init(
+                impressionId: id,
+                storeId: store.id,
+                festivalId: store.festivalId,
+                editionId: editionId,
+                placement: placement,
+                expiresAt: Date().addingTimeInterval(300)
+            ))
     }
 }
 

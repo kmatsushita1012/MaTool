@@ -12,7 +12,7 @@ struct DistrictRouter: Router {
     @Dependency(RouteControllerKey.self) var routeController
     @Dependency(LocationControllerKey.self) var locationController
     @Dependency(SceneControllerKey.self) var sceneController
-    
+
     func body(_ app: Application) {
         // MARK: - Scene
         app.get(path: "/v2/districts/:districtId/launch", sceneController.launchDistrict)

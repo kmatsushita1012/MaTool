@@ -6,7 +6,7 @@ struct UserDefaultsManagerTests {
     @Test("購入draftを保存し別インスタンスから復元できる")
     func persistsPurchaseDrafts() throws {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let draft = SponsorshipPurchaseDraft(
             festivalId: "festival", productId: .silverAnnual, name: "Sponsor",
@@ -21,9 +21,9 @@ struct UserDefaultsManagerTests {
     }
 
     @Test("UserDefaultsManagerは専用Suiteへ各選択項目と許可フラグを保存する")
-    func managerPersistsAllSelectionsInAnIsolatedSuite() {
+    func managerPersistsAllSelectionsInAnIsolatedSuite() throws {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let manager = UserDefaltsManager(defaults: defaults)
 
@@ -56,29 +56,30 @@ struct UserDefaultsManagerTests {
     func managerKeepsExistingStorageKeys() {
         #expect(UserDefaltsManager.Key.defaultFestivalId.rawValue == "region")
         #expect(UserDefaltsManager.Key.defaultDistrictId.rawValue == "district")
-        #expect(UserDefaltsManager.Key.hasRequestedAlwaysLocationPermission.rawValue ==
-                "hasRequestedAlwaysLocationPermission")
+        #expect(
+            UserDefaltsManager.Key.hasRequestedAlwaysLocationPermission.rawValue
+                == "hasRequestedAlwaysLocationPermission")
     }
 
-#if DEBUG
-    @Test("Debug API環境と任意のステージ名を保存・削除する")
-    func managerPersistsDebugAPISelection() {
-        let suiteName = "MaToolUnitTest-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let manager = UserDefaltsManager(defaults: defaults)
+    #if DEBUG
+        @Test("Debug API環境と任意のステージ名を保存・削除する")
+        func managerPersistsDebugAPISelection() throws {
+            let suiteName = "MaToolUnitTest-" + UUID().uuidString
+            let defaults = try makeUserDefaultsTestSuite(named: suiteName)
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            let manager = UserDefaltsManager(defaults: defaults)
 
-        #expect(manager.debugAPIEnvironment == nil)
-        #expect(manager.debugAPICustomStage == nil)
-        manager.saveDebugAPIEnvironment(.dev)
-        manager.saveDebugAPICustomStage("feature-stage")
-        #expect(manager.debugAPIEnvironment == .dev)
-        #expect(manager.debugAPICustomStage == "feature-stage")
+            #expect(manager.debugAPIEnvironment == nil)
+            #expect(manager.debugAPICustomStage == nil)
+            manager.saveDebugAPIEnvironment(.dev)
+            manager.saveDebugAPICustomStage("feature-stage")
+            #expect(manager.debugAPIEnvironment == .dev)
+            #expect(manager.debugAPICustomStage == "feature-stage")
 
-        manager.saveDebugAPIEnvironment(nil)
-        manager.saveDebugAPICustomStage(nil)
-        #expect(manager.debugAPIEnvironment == nil)
-        #expect(manager.debugAPICustomStage == nil)
-    }
-#endif
+            manager.saveDebugAPIEnvironment(nil)
+            manager.saveDebugAPICustomStage(nil)
+            #expect(manager.debugAPIEnvironment == nil)
+            #expect(manager.debugAPICustomStage == nil)
+        }
+    #endif
 }

@@ -10,17 +10,17 @@ import ComposableArchitecture
 
 struct MapCoordinatePickerScreen: View {
     @SwiftUI.Bindable var store: StoreOf<MapCoordinatePickerFeature>
-    
+
     var body: some View {
         ZStack {
             AdminDistrictMap(
                 coordinates: store.coordinate.map { [$0] },
                 isShownPolygon: false,
                 region: $store.region,
-                onMapLongPress: { coordinate in store.send(.mapTapped(coordinate))}
+                onMapLongPress: { coordinate in store.send(.mapTapped(coordinate)) }
             )
             .edgesIgnoringSafeArea(.all)
-            
+
             VStack {
                 HStack {
                     Spacer()

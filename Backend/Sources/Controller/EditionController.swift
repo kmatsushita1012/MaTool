@@ -47,7 +47,8 @@ struct EditionController: EditionControllerProtocol {
     func putActive(request: Request, next: Handler) async throws -> Response {
         let festivalId = try request.parameter("festivalId", as: Festival.ID.self)
         let form = try request.body(as: ActiveEditionUpdateForm.self)
-        let result = try await usecase.putActive(festivalId: festivalId, editionId: form.editionId, user: request.user ?? .guest)
+        let result = try await usecase.putActive(
+            festivalId: festivalId, editionId: form.editionId, user: request.user ?? .guest)
         return try .success(result)
     }
 }

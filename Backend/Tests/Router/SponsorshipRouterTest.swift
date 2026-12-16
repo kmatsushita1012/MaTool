@@ -33,7 +33,10 @@ struct SponsorshipRouterTest {
             #expect(response.statusCode == 404)
         }
 
-        #expect(await controller.recorded() == ["publicSponsorships", "availability", "advertiserSponsorships", "advertiserPurchases"])
+        #expect(
+            await controller.recorded() == [
+                "publicSponsorships", "availability", "advertiserSponsorships", "advertiserPurchases"
+            ])
     }
 }
 

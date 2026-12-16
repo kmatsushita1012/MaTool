@@ -13,7 +13,7 @@ import SwiftUI
 
 @Reducer
 struct DistrictInfoFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         let districtId: District.ID
@@ -28,14 +28,14 @@ struct DistrictInfoFeature {
         var colorTheme: ColorScheme?
         var region: MKCoordinateRegion?
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case colorThemeResolved(ColorScheme)
         case colorThemeSelected(ColorScheme)
     }
-    
+
     var body: some ReducerOf<DistrictInfoFeature> {
         BindingReducer()
         Reduce { state, action in
@@ -55,14 +55,14 @@ struct DistrictInfoFeature {
 }
 
 extension DistrictInfoFeature.State {
-    init(_ pack: DistrictPack, appState: Shared<AppState?>){
+    init(_ pack: DistrictPack, appState: Shared<AppState?>) {
         self.districtId = pack.district.id
         self._appState = appState
         self._district = pack.district
         self.performances = pack.performances
-        if let base = district.base, district.area.isEmpty{
+        if let base = district.base, district.area.isEmpty {
             region = makeRegion(origin: base, spanDelta: spanDelta)
-        }else{
+        } else {
             region = makeRegion(district.area)
         }
     }
