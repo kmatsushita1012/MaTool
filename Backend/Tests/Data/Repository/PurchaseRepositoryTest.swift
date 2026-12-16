@@ -35,7 +35,7 @@ struct PurchaseRepositoryTest {
 
         let results = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().series(originalTransactionId: "series-1")
         }
@@ -66,7 +66,7 @@ struct PurchaseRepositoryTest {
 
         let results = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().series(originalTransactionId: "series-with-gap")
         }
@@ -93,7 +93,7 @@ struct PurchaseRepositoryTest {
 
         let history = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().advertiserHistory(ownerId: "owner-1")
         }
@@ -120,7 +120,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil, sponsorship: sponsorship, replacingSponsorship: nil,
@@ -172,7 +172,7 @@ struct PurchaseRepositoryTest {
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 newRecord, replacing: oldRecord, sponsorship: sponsorship, replacingSponsorship: nil,
@@ -213,7 +213,7 @@ struct PurchaseRepositoryTest {
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil, sponsorship: updatedSponsorship,
@@ -265,7 +265,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 updatedRecord, replacing: oldRecord, expectedPurchaseSources: [],
@@ -323,7 +323,7 @@ struct PurchaseRepositoryTest {
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 updated, replacing: current, expectedPurchaseSources: [otherSource],
@@ -398,7 +398,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 updated, replacing: current, expectedPurchaseSources: [source],
@@ -431,7 +431,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 record, replacing: nil, sponsorship: sponsorship,
@@ -501,7 +501,7 @@ struct PurchaseRepositoryTest {
 
             return try await withDependencies {
                 $0.dataStoreFactory = { store }
-                $0.purchaseTransactionDataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipPurchase(
                     purchase, replacing: nil, sponsorship: sponsorship,
@@ -548,7 +548,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { store }
-                $0.purchaseTransactionDataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipPurchase(
                     purchase, replacing: nil, sponsorship: sponsorship,
@@ -587,7 +587,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipPurchase(
                 purchase, replacing: nil,
@@ -614,7 +614,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: Error.internalServerError("協賛資格の更新対象が一致しません。")) {
             try await withDependencies {
                 $0.dataStoreFactory = { store }
-                $0.purchaseTransactionDataStoreFactory = { store }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
             } operation: {
                 try await PurchaseRepository().saveSponsorshipNotification(
                     record, replacing: nil, expectedPurchaseSources: [],
@@ -640,7 +640,7 @@ struct PurchaseRepositoryTest {
 
         _ = try await withDependencies {
             $0.dataStoreFactory = { store }
-            $0.purchaseTransactionDataStoreFactory = { store }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { store }
         } operation: {
             try await PurchaseRepository().saveSponsorshipNotification(
                 record, replacing: nil, expectedPurchaseSources: [source],
@@ -672,7 +672,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -719,7 +719,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -748,7 +748,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().grant(
@@ -772,7 +772,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
-                $0.purchaseTransactionDataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
                 $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: credit)
             } operation: {
                 try await PurchaseRepository().grant(
@@ -808,7 +808,7 @@ struct PurchaseRepositoryTest {
 
         let committed = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = credits
         } operation: {
             try await PurchaseRepository().applyNotification(
@@ -845,7 +845,7 @@ struct PurchaseRepositoryTest {
 
         let fetched = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().get(transactionId: record.transactionId)
         }
@@ -878,7 +878,7 @@ struct PurchaseRepositoryTest {
 
         let entries = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().history(storeId: "store-1")
         }
@@ -895,7 +895,7 @@ struct PurchaseRepositoryTest {
 
         let inserted = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().createRefundMarker(marker)
         }
@@ -925,7 +925,7 @@ struct PurchaseRepositoryTest {
 
         let inserted = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().createRefundMarker(marker)
         }
@@ -943,7 +943,7 @@ struct PurchaseRepositoryTest {
 
         let updated = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().grant(
                 makeRecord(), replacing: prior, credit: credit,
@@ -977,7 +977,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: Error.internalServerError("購入記録に店舗IDがありません。")) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
-                $0.purchaseTransactionDataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             } operation: {
                 try await PurchaseRepository().grant(
                     record, replacing: nil,
@@ -1006,7 +1006,7 @@ struct PurchaseRepositoryTest {
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().applyNotification(
                 old, replacing: old, credit: nil, newBalance: nil
@@ -1031,7 +1031,7 @@ struct PurchaseRepositoryTest {
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: CreditAccount(storeId: "store-1", balance: 90))
         } operation: {
             try await PurchaseRepository().applyNotification(
@@ -1058,7 +1058,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
-                $0.purchaseTransactionDataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
                 $0[CreditRepositoryKey.self] = CreditRepositorySpy(account: credit)
             } operation: {
                 try await PurchaseRepository().applyNotification(
@@ -1077,7 +1077,7 @@ struct PurchaseRepositoryTest {
         await #expect(throws: TestError.intentional) {
             try await withDependencies {
                 $0.dataStoreFactory = { dataStore }
-                $0.purchaseTransactionDataStoreFactory = { dataStore }
+                $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
             } operation: {
                 try await PurchaseRepository().createRefundMarker(makeRecord())
             }
@@ -1093,7 +1093,7 @@ struct PurchaseRepositoryTest {
 
         let applied = try await withDependencies {
             $0.dataStoreFactory = { dataStore }
-            $0.purchaseTransactionDataStoreFactory = { dataStore }
+            $0.limitedMonetaryPurchaseTransactionDataStoreFactory = { dataStore }
         } operation: {
             try await PurchaseRepository().applyNotification(
                 updated, replacing: prior,
