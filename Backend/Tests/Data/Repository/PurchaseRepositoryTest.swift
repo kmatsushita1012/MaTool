@@ -783,7 +783,8 @@ struct PurchaseRepositoryTest {
     @Test("返金状態の更新と Credit 減算は一つの条件付き transaction で確定する")
     func refundNotificationUpdatesPurchaseAndCreditAtomically() async throws {
         var oldRecord = makeRecord()
-        oldRecord.lastRefundEventSignedDate = Date(timeIntervalSince1970: 1_700_000_050)
+        let priorRefundDate = Date(timeIntervalSince1970: 1_700_000_050)
+        oldRecord.lastRefundEventSignedDate = priorRefundDate
         let refundedAt = Date(timeIntervalSince1970: 1_700_000_100)
         let newRecord = PurchaseRecord(
             transactionId: oldRecord.transactionId,
@@ -827,7 +828,7 @@ struct PurchaseRepositoryTest {
         }
         #expect(
             hasEquals(
-                purchaseCondition, ["content", "lastRefundEventSignedDate"], oldRecord.lastRefundEventSignedDate!))
+                purchaseCondition, ["content", "lastRefundEventSignedDate"], priorRefundDate))
         #expect(hasEquals(balanceCondition, ["content", "balance"], credit.balance))
     }
     @Test("transactionIdから購入台帳を強整合読み取りする")
@@ -936,7 +937,8 @@ struct PurchaseRepositoryTest {
     func grantWithPriorRefundDateChecksPriorVersion() async throws {
         var prior = makeRecord()
         prior.creditGranted = false
-        prior.lastRefundEventSignedDate = Date(timeIntervalSince1970: 1_700_000_100)
+        let priorRefundDate = Date(timeIntervalSince1970: 1_700_000_100)
+        prior.lastRefundEventSignedDate = priorRefundDate
         let credit = CreditAccount(storeId: "store-1", balance: 0)
         let dataStore = DataStoreMock(writeAtomicallyHandler: { _ in })
 
@@ -956,7 +958,7 @@ struct PurchaseRepositoryTest {
             Issue.record("購入台帳の更新がPutではない")
             return
         }
-        #expect(hasEquals(condition, ["content", "lastRefundEventSignedDate"], prior.lastRefundEventSignedDate!))
+        #expect(hasEquals(condition, ["content", "lastRefundEventSignedDate"], priorRefundDate))
     }
 
     @Test("店舗IDのない購入台帳をCreditへ付与することを拒否する")
