@@ -1,6 +1,6 @@
 /// Purchase transactions use storage-neutral predicates and records so repositories
 /// do not construct database expressions or SDK values.
-enum PurchaseTransactionCondition: Sendable {
+struct PurchaseTransactionCondition: Sendable {
     enum Predicate: Sendable {
         case exists([String])
         case absent([String])
