@@ -9,9 +9,12 @@ struct DistrictDataFetcherTests {
     func fetchAllUsesFestivalScope() async throws {
         let district = AppStateFixture.district()
         let spy = try RecordingHTTPClientSpy(response: [district])
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "token" }
         let result = try await withDependencies {
             $0.installTestSpies()
             $0[HTTPClientKey.self] = spy
+            $0.authProvider = auth
         } operation: {
             try await DistrictDataFetcher().fetchAll(festivalID: "festival")
         }
@@ -19,6 +22,7 @@ struct DistrictDataFetcherTests {
         #expect(result == [district])
         #expect(await spy.calls().map(\.path) == ["/festivals/festival/districts"])
         #expect(await spy.calls().map(\.method) == ["GET"])
+        #expect(await spy.calls().map(\.accessToken) == ["token"])
     }
 
     @Test("地区の個別取得は地区IDのGETを使用する")
@@ -111,7 +115,7 @@ struct DistrictDataFetcherTests {
         #expect(sentPack.performances == [performance])
     }
 
-    @Test("地区基本情報だけの更新では/coreパスを使用する")
+    @Test("本部地区の基本情報更新はv2の/coreパスを使用する")
     func updateDistrictCore() async throws {
         let district = AppStateFixture.district()
         let spy = try RecordingHTTPClientSpy(response: district)
@@ -127,7 +131,7 @@ struct DistrictDataFetcherTests {
 
         #expect(result == district)
         let call = try #require(await spy.calls().first)
-        #expect(call.path == "/districts/district/core")
+        #expect(call.path == "/v2/districts/district/core")
         #expect(call.method == "PUT")
         #expect(call.accessToken == "token")
     }

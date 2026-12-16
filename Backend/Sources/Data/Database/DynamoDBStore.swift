@@ -10,7 +10,7 @@
 fileprivate typealias AttributeValue = DynamoDBClientTypes.AttributeValue
 
 // MARK: - DynamoDBStore
-struct DynamoDBStore: PurchaseTransactionDataStore {
+struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
     private static let defaultRegion = "ap-northeast-1"
     private static let sharedClient: DynamoDBClient = {
         do {

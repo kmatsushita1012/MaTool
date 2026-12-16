@@ -52,7 +52,7 @@ struct ConfirmSignInFeatureTests {
             $0.installTestSpies()
         }
 
-        await store.send(.received(.success(.headquarter("festival")))) {
+        await store.send(.received(.success(.signedIn(.headquarter("festival"))))) {
             $0.isLoading = false
         }
         await store.finish()
@@ -120,7 +120,7 @@ struct ConfirmSignInFeatureTests {
     @Test("有効なパスワードで確定するとUseCaseに一度だけ渡し、成功時は読み込みを解除する")
     @MainActor
     func submitValidPasswordCallsUseCase() async {
-        let spy = ConfirmSignInUseCaseSpy(result: .success(.guest))
+        let spy = ConfirmSignInUseCaseSpy(result: .success(.signedIn(.guest)))
         var state = ConfirmSignInFeature.State()
         state.password1 = "ValidPass123"
         state.password2 = "ValidPass123"
@@ -134,7 +134,7 @@ struct ConfirmSignInFeatureTests {
         await store.send(.submitTapped) {
             $0.isLoading = true
         }
-        await store.receive(.received(.success(.guest))) {
+        await store.receive(.received(.success(.signedIn(.guest)))) {
             $0.isLoading = false
         }
         #expect(await spy.passwords == ["ValidPass123"])
@@ -180,7 +180,7 @@ struct ConfirmSignInFeatureTests {
     @Test("閉じるボタンは認証を実行せず、dismissアクションを発行する")
     @MainActor
     func dismissDoesNotConfirmPassword() async {
-        let spy = ConfirmSignInUseCaseSpy(result: .success(.guest))
+        let spy = ConfirmSignInUseCaseSpy(result: .success(.signedIn(.guest)))
         let store = TestStore(initialState: ConfirmSignInFeature.State()) {
             ConfirmSignInFeature()
         } withDependencies: {

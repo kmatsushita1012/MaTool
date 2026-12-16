@@ -1,7 +1,7 @@
 @testable import Backend
 import Foundation
 
-final class DataStoreMock: PurchaseTransactionDataStore, @unchecked Sendable {
+final class DataStoreMock: LimitedMonetaryPurchaseTransactionDataStore, @unchecked Sendable {
     init(
         putHandler: ((any Encodable) async throws -> Void)? = nil,
         getHandler: (([String: Codable], Any.Type) async throws -> Data?)? = nil,

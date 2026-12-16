@@ -37,12 +37,12 @@ protocol PurchaseRepositoryProtocol: Sendable {
 }
 
 struct PurchaseRepository: PurchaseRepositoryProtocol {
-    private let store: any PurchaseTransactionDataStore
+    private let store: any LimitedMonetaryPurchaseTransactionDataStore
     private let encoder = DynamoDBEncoder()
     @Dependency(CreditRepositoryKey.self) private var credits
 
     init() {
-        @Dependency(\.purchaseTransactionDataStoreFactory) var storeFactory
+        @Dependency(\.limitedMonetaryPurchaseTransactionDataStoreFactory) var storeFactory
         store = storeFactory()
     }
 

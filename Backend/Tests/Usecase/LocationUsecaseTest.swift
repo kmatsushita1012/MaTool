@@ -51,10 +51,12 @@ struct LocationUsecaseTest {
 
     @Test
     func query_正常_地区権限は自地区の現在地を返す() async throws {
+        let district = District.mock(id: "district-1", festivalId: "festival-1")
         let location = FloatLocation.mock(id: "loc-1", districtId: "district-1")
         let repository = LocationRepositoryMock(getHandler: { _, _ in location })
         let subject = make(
             locationRepository: repository,
+            districtRepository: .init(getHandler: { _ in district }),
             periodRepository: .init(queryByEditionHandler: { _ in [] })
         )
 
@@ -62,6 +64,26 @@ struct LocationUsecaseTest {
 
         #expect(result == [location])
         #expect(repository.getCallCount == 1)
+    }
+
+    @Test
+    func query_正常_非参加地区は公開時間外の本人位置を返さない() async throws {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let location = FloatLocation.mock(id: "loc-1", districtId: district.id)
+        let repository = LocationRepositoryMock(getHandler: { _, _ in location })
+        let districtRepository = DistrictRepositoryMock(getHandler: { _ in district })
+        let subject = make(
+            locationRepository: repository,
+            districtRepository: districtRepository,
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
+        )
+
+        let result = try await subject.query(by: district.festivalId, user: .district(district.id), now: now)
+
+        #expect(result.isEmpty)
+        #expect(repository.getCallCount == 1)
+        #expect(districtRepository.getCallCount == 1)
     }
 
     @Test
@@ -204,7 +226,7 @@ struct LocationUsecaseTest {
         #expect(districtRepository.getCallCount == 0)
     }
 
-    @Test("地区情報が削除済みなら位置削除を許可しない")
+    @Test("地区情報が削除済みなら位置削除は401で拒否する")
     func delete_異常_地区未登録() async {
         let locationRepository = LocationRepositoryMock()
         let subject = make(
@@ -212,7 +234,7 @@ struct LocationUsecaseTest {
             districtRepository: .init(getHandler: { _ in nil })
         )
 
-        await #expect(throws: Error.notFound("地区が見つかりません")) {
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
             try await subject.delete(
                 districtId: "district-1",
                 user: .district("district-1")

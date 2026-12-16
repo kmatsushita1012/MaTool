@@ -1,3 +1,4 @@
+import Dependencies
 import Foundation
 import Testing
 @testable import iOSApp
@@ -154,15 +155,56 @@ struct HTTPClientTests {
         }
     }
 
-    private func makeClient() -> (HTTPClient, URLCache) {
+    @Test("Bearer付き401だけを認証期限切れイベントとして通知する")
+    func onlyAuthenticatedUnauthorizedRequestsPublishExpiration() async throws {
+        let eventClient = AuthenticationExpiredEventClientSpy()
+        let (client, _) = makeClient(authenticationExpiredEventClient: eventClient)
+
+        await #expect(throws: AppError.self) {
+            let _: Payload = try await client.get(path: "/unauthorized", accessToken: "expired-token")
+        }
+        #expect(
+            await eventClient.publishedFingerprints == [AuthenticationExpiredEvent.fingerprint(for: "expired-token")])
+
+        await #expect(throws: AppError.self) {
+            let _: Payload = try await client.get(path: "/unauthorized")
+        }
+        await #expect(throws: AppError.self) {
+            let _: Payload = try await client.get(path: "/forbidden", accessToken: "valid-token")
+        }
+        #expect(
+            await eventClient.publishedFingerprints == [AuthenticationExpiredEvent.fingerprint(for: "expired-token")])
+    }
+
+    @Test("レスポンス本文のないBearer付き401も認証期限切れイベントを通知する")
+    func noResponseUnauthorizedPublishesExpiration() async {
+        let eventClient = AuthenticationExpiredEventClientSpy()
+        let (client, _) = makeClient(authenticationExpiredEventClient: eventClient)
+
+        await #expect(throws: AppError.self) {
+            try await client.delete(path: "/unauthorized", accessToken: "expired-token")
+        }
+
+        #expect(
+            await eventClient.publishedFingerprints == [AuthenticationExpiredEvent.fingerprint(for: "expired-token")])
+    }
+
+    private func makeClient(
+        authenticationExpiredEventClient: (any AuthenticationExpiredEventClientProtocol)? = nil
+    ) -> (HTTPClient, URLCache) {
         CacheTestURLProtocol.reset()
         let cache = URLCache(memoryCapacity: 1024 * 1024, diskCapacity: 0)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = cache
         configuration.protocolClasses = [CacheTestURLProtocol.self]
-        return (
-            HTTPClient(base: "https://cache-regression.test", session: URLSession(configuration: configuration)), cache
-        )
+        let client = withDependencies {
+            if let authenticationExpiredEventClient {
+                $0[AuthenticationExpiredEventClientKey.self] = authenticationExpiredEventClient
+            }
+        } operation: {
+            HTTPClient(base: "https://cache-regression.test", session: URLSession(configuration: configuration))
+        }
+        return (client, cache)
     }
 }
 
@@ -218,6 +260,13 @@ private final class CacheTestURLProtocol: URLProtocol {
             let value = request.value(forHTTPHeaderField: "Authorization") == nil ? "guest" : "signed-in"
             data = Data("{\"value\":\"\(value)\"}".utf8)
         }
+        let statusCode: Int
+        switch request.url?.path {
+        case "/server-error": statusCode = 503
+        case "/unauthorized": statusCode = 401
+        case "/forbidden": statusCode = 403
+        default: statusCode = 200
+        }
         guard let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             return
@@ -225,7 +274,7 @@ private final class CacheTestURLProtocol: URLProtocol {
         guard
             let response = HTTPURLResponse(
                 url: url,
-                statusCode: url.path == "/server-error" ? 503 : 200,
+                statusCode: statusCode,
                 httpVersion: "HTTP/1.1",
                 headerFields: ["Cache-Control": "public, max-age=3600"]
             )

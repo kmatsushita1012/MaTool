@@ -26,7 +26,7 @@ extension DependencyValues {
 protocol DistrictRepositoryProtocol: Sendable {
     func get(id: String) async throws -> District?
     func query(by festivalId: String) async throws -> [District]
-    func put(id: String, item: District) async throws -> District
+    func update(item: District) async throws -> District
     func post(item: District) async throws -> District
 }
 
@@ -52,9 +52,8 @@ struct DistrictRepository: DistrictRepositoryProtocol {
         return records.map(\.content)
     }
 
-    func put(id: String, item: District) async throws -> District {
-        let record = DRecord(item)
-        try await store.put(record)
+    func update(item: District) async throws -> District {
+        try await store.put(DRecord(item))
         return item
     }
 

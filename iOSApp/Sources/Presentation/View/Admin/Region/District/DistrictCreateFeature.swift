@@ -30,7 +30,7 @@ struct DistrictCreateFeature {
         case binding(BindingAction<State>)
         case createTapped
         case cancelTapped
-        case createReceived(VoidAppResult)
+        case createReceived(AppResult<DistrictPack>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
@@ -53,7 +53,7 @@ struct DistrictCreateFeature {
                 return .dismiss
             case .createReceived(.success):
                 state.isLoading = false
-                return .none
+                return .dismiss
             case .createReceived(.failure(let error)):
                 state.isLoading = false
                 state.alert = AlertFeature.error(error.message)
@@ -69,13 +69,12 @@ struct DistrictCreateFeature {
     private func createEffect(_ state: State) -> Effect<Action> {
         .task(Action.createReceived) {
             [name = state.name, email = state.email, festivalId = state.festivalId, appState = state.$appState] in
-            _ = try await createDistrictUseCase(
+            try await createDistrictUseCase(
                 name: name,
                 email: email,
                 festivalId: festivalId,
                 appState: appState
             )
-            await dismiss()
         }
     }
 }

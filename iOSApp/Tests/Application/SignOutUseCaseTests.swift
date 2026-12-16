@@ -93,6 +93,104 @@ struct SignOutUseCaseTests {
                 ]))
     }
 
+    @Test("一致する現行トークンの401は地区共有を停止して祭典ゲストへ戻す")
+    func forcedSignOutClearsDistrictForCurrentExpiredToken() async {
+        let fixture = SignOutFixture()
+        let appState = Shared<AppState?>(value: fixture.oldAppState)
+        let defaults = DefaultUserDefaultsSpy(
+            festivalId: fixture.oldAppState.festivalState.festival.id,
+            districtId: fixture.oldAppState.districtState?.districtId
+        )
+        let sessionCoordinator = SceneSessionCoordinatorSpy(isCurrent: true)
+        let signout = SignInSignOutSpy()
+        let location = LocationUsecaseSpy()
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "expired-token" }
+        auth.signOut = { await signout.record() }
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[UserDefaltsManagerKey.self] = defaults
+            $0[SceneSessionCoordinatorKey.self] = sessionCoordinator
+            $0.locationUsecase = location
+        } operation: {
+            SignOutUseCase()
+        }
+
+        let result = await useCase.forceSignOut(
+            appState: appState,
+            expectedSessionId: fixture.oldAppState.sessionId,
+            accessTokenFingerprint: AuthenticationExpiredEvent.fingerprint(for: "expired-token")
+        )
+
+        #expect(result == .completed(.festival(.guest)))
+        #expect(appState.wrappedValue?.districtState == nil)
+        #expect(appState.wrappedValue?.routeState == nil)
+        #expect(appState.wrappedValue?.sessionId != fixture.oldAppState.sessionId)
+        #expect(defaults.defaultFestivalId == fixture.oldAppState.festivalState.festival.id)
+        #expect(defaults.defaultDistrictId == nil)
+        #expect(await signout.count() == 1)
+        #expect(await location.stoppedIDs == [fixture.oldAppState.districtState?.districtId])
+    }
+
+    @Test("古いトークンの401イベントは現行セッションをログアウトしない")
+    func forcedSignOutIgnoresExpiredTokenFromOlderSession() async {
+        let fixture = SignOutFixture()
+        let originalState = fixture.oldAppState
+        let appState = Shared<AppState?>(value: originalState)
+        let signout = SignInSignOutSpy()
+        let location = LocationUsecaseSpy()
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "current-token" }
+        auth.signOut = { await signout.record() }
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: true)
+            $0.locationUsecase = location
+        } operation: {
+            SignOutUseCase()
+        }
+
+        let result = await useCase.forceSignOut(
+            appState: appState,
+            expectedSessionId: originalState.sessionId,
+            accessTokenFingerprint: AuthenticationExpiredEvent.fingerprint(for: "expired-token")
+        )
+
+        #expect(result == .ignored)
+        #expect(appState.wrappedValue == originalState)
+        #expect(await signout.count() == 0)
+        #expect(await location.stoppedIDs.isEmpty)
+    }
+
+    @Test("Coordinatorで失効したセッションの401はログアウトしない")
+    func forcedSignOutIgnoresSupersededSession() async {
+        let fixture = SignOutFixture()
+        let appState = Shared<AppState?>(value: fixture.oldAppState)
+        let signout = SignInSignOutSpy()
+        var auth = AuthProviderSpy().client
+        auth.getTokens = { "expired-token" }
+        auth.signOut = { await signout.record() }
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.authProvider = auth
+            $0[SceneSessionCoordinatorKey.self] = SceneSessionCoordinatorSpy(isCurrent: false)
+        } operation: {
+            SignOutUseCase()
+        }
+
+        let result = await useCase.forceSignOut(
+            appState: appState,
+            expectedSessionId: fixture.oldAppState.sessionId,
+            accessTokenFingerprint: AuthenticationExpiredEvent.fingerprint(for: "expired-token")
+        )
+
+        #expect(result == .ignored)
+        #expect(appState.wrappedValue == fixture.oldAppState)
+        #expect(await signout.count() == 0)
+    }
+
     @Test("認証ログアウト失敗時はAppStateを変更せずBEを呼ばない")
     func preservesAppStateWhenAuthenticationRemovalFails() async throws {
         let fixture = SignOutFixture()

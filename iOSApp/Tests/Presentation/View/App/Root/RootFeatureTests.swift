@@ -29,6 +29,45 @@ struct RootFeatureTests {
         await store.finish()
     }
 
+    @Test("管理者セッションの401は共通サインアウトへ進み管理画面を閉じる")
+    @MainActor
+    func authenticationExpirationClosesAdminDestination() async {
+        let fixture = RootFeatureFixture()
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.headquarter(fixture.festival.id)
+        let sessionId = fixture.appState.sessionId
+        let signOut = SignOutUseCaseSpy(forcedResult: .completed(.festival(.guest)))
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
+        initial.destination = .adminFestival(.init(fixture.festival, appState: appState))
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[SignOutUseCaseKey.self] = signOut
+        }
+        store.exhaustivity = .off
+        let event = AuthenticationExpiredEvent(accessToken: "expired-token")
+
+        await store.send(.authenticationExpiredReceived(event))
+        await store.receive(.authenticationSignOutReceived(.completed(.festival(.guest)))) {
+            $0.isAuthenticationExpiredSignOutLoading = false
+            $0.$launchState.withLock { $0 = .festival(.guest) }
+            $0.map = $0.makeMapState(userRole: .guest)
+            $0.destination = nil
+            $0.sheet = nil
+        }
+
+        let requests = await signOut.forcedSignOutRequests
+        #expect(requests.count == 1)
+        #expect(requests.first?.0 == sessionId)
+        #expect(requests.first?.1 == event.accessTokenFingerprint)
+        #expect(store.state.launchState == .festival(.guest))
+        #expect(store.state.destination == nil)
+        await store.finish()
+    }
+
     @Test("クレジット商品取得失敗はカタログのエラー状態へ保存する")
     @MainActor
     func productLoadFailureIsKeptInCatalog() async {
@@ -1796,6 +1835,10 @@ private actor RootDistrictFetchFailureSpy: FetchDistrictUseCaseProtocol {
     init(error: AppError) { self.error = error }
 
     func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
+        throw error
+    }
+
+    func fetchAll(festivalId: Festival.ID) async throws -> [District] {
         throw error
     }
 }

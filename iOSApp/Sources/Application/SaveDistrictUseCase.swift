@@ -1,3 +1,4 @@
+import Foundation
 import ComposableArchitecture
 import Dependencies
 import Shared
@@ -18,7 +19,20 @@ struct SaveDistrictUseCase: SaveDistrictUseCaseProtocol {
                 updated.sessionId == sessionId,
                 updated.festivalState.festival.id == response.festivalId
             else { return }
-            updated.festivalState.replaceDistrict(response)
+            if response.isActive {
+                updated.festivalState.upsertDistrict(response)
+            } else {
+                updated.festivalState.districts.removeAll { $0.id == response.id }
+                updated.festivalState.removeFloatLocation(for: response.id)
+                if updated.districtState?.districtId == response.id {
+                    updated.districtLoadRequestId = UUID()
+                    updated.districtState = nil
+                }
+                if updated.routeState?.route.districtId == response.id {
+                    updated.routeLoadRequestId = UUID()
+                    updated.routeState = nil
+                }
+            }
             current = updated
         }
         return response

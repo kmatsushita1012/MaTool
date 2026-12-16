@@ -90,8 +90,20 @@ struct PDFRendererTests {
         #expect(title == "東町")
     }
 
-    @Test @MainActor func 行動表は地区が見つからない場合にメモへフォールバックする() {
+    @Test @MainActor func 行動表は参加町一覧にない通過町とメモを除外する() {
         let passage = RoutePassage(routeId: "route-1", districtId: "missing-district", memo: "駅前を経由")
+
+        let title = ActionTableSnapshotter.passageTitle(
+            passage,
+            routeDistrictId: "district-1",
+            districts: []
+        )
+
+        #expect(title == nil)
+    }
+
+    @Test @MainActor func 行動表は町IDのない自由入力メモを維持する() {
+        let passage = RoutePassage(routeId: "route-1", districtId: nil, memo: " 駅前を経由 ")
 
         let title = ActionTableSnapshotter.passageTitle(
             passage,
@@ -102,8 +114,8 @@ struct PDFRendererTests {
         #expect(title == "駅前を経由")
     }
 
-    @Test @MainActor func 行動表は地区とメモが空なら未設定を表示する() {
-        let passage = RoutePassage(routeId: "route-1", districtId: "missing-district", memo: " \n ")
+    @Test @MainActor func 行動表は町IDのない空メモを未設定と表示する() {
+        let passage = RoutePassage(routeId: "route-1", districtId: nil, memo: " \n ")
 
         let title = ActionTableSnapshotter.passageTitle(
             passage,
@@ -112,6 +124,50 @@ struct PDFRendererTests {
         )
 
         #expect(title == "(未設定)")
+    }
+
+    @Test @MainActor func 行動表は自町のIDでも参加町一覧にない場合は除外する() {
+        let passage = RoutePassage(routeId: "route-1", districtId: "inactive-district", memo: "自町")
+
+        let title = ActionTableSnapshotter.passageTitle(
+            passage,
+            routeDistrictId: "inactive-district",
+            districts: []
+        )
+
+        #expect(title == nil)
+    }
+
+    @Test @MainActor func 行動表の描画では参加町一覧にない通過町を行から除外する() {
+        let district = District(id: "district-1", name: "中央町", festivalId: "festival-1")
+        let period = Period(
+            id: "period-1",
+            editionId: "edition-1",
+            title: "夜",
+            date: SimpleDate(year: 2027, month: 10, day: 8),
+            start: SimpleTime(hour: 18, minute: 0),
+            end: SimpleTime(hour: 22, minute: 0)
+        )
+        let route = Route(id: "route-1", districtId: district.id, periodId: period.id)
+        let pack = RoutePack(
+            route: route,
+            points: [],
+            passages: [
+                RoutePassage(routeId: route.id, districtId: "missing-district", memo: "除外対象"),
+                RoutePassage(routeId: route.id, districtId: nil, memo: "自由入力")
+            ]
+        )
+        let snapshotter = ActionTableSnapshotter(
+            district: district,
+            slots: [RouteSlot(period: period, route: route)],
+            routePacks: [pack],
+            districts: [district]
+        )
+
+        let pages = snapshotter.takeAll()
+
+        #expect(pages.count == 1)
+        #expect(pages[0].size == CGSize(width: 595, height: 842))
     }
 
     @Test func ルート地図キャプションは赤丸矩形を避ける() {

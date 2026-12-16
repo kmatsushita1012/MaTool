@@ -7,6 +7,8 @@ private let rootFeatureLogger = Logger(subsystem: Bundle.main.bundleIdentifier ?
 
 enum SceneSessionCancellationID {
     case active
+    case authenticationExpiredEvents
+    case authenticationExpiredSignOut
 }
 
 @Reducer
@@ -48,6 +50,7 @@ struct RootFeature {
         var isDestinationLoading = false
         var isIntroductionLoading = false
         var isEmergencySignOutLoading = false
+        var isAuthenticationExpiredSignOutLoading = false
 
         var scene: Scene {
             switch launchState {
@@ -124,6 +127,8 @@ struct RootFeature {
         case introductionPrepared(AppResult<IntroSheetPreparation>)
         case alert(PresentationAction<AlertFeature.Action>)
         case emergencySignOutReceived(AppResult<LaunchState>)
+        case authenticationExpiredReceived(AuthenticationExpiredEvent)
+        case authenticationSignOutReceived(ForcedSignOutResult)
     }
 
     @Dependency(LaunchSceneUseCaseKey.self) private var launchSceneUseCase
@@ -131,6 +136,7 @@ struct RootFeature {
     @Dependency(FetchDistrictUseCaseKey.self) private var fetchDistrictUseCase
     @Dependency(GetSceneSelectionUseCaseKey.self) private var getSceneSelectionUseCase
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
+    @Dependency(\.authenticationExpiredEventClient) private var authenticationExpiredEventClient
     @Dependency(\.imageCacheClient) private var imageCacheClient
     @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
     @Dependency(\.sponsorshipUsecase) private var sponsorshipUsecase
@@ -151,6 +157,13 @@ struct RootFeature {
                     await send(.launchFinished(launchState, status))
                 }
                 .cancellable(id: SceneSessionCancellationID.active, cancelInFlight: true)
+                let authenticationExpiredEffect = Effect<Action>.run {
+                    [authenticationExpiredEventClient] send in
+                    for await event in await authenticationExpiredEventClient.events() {
+                        await send(.authenticationExpiredReceived(event))
+                    }
+                }
+                .cancellable(id: SceneSessionCancellationID.authenticationExpiredEvents, cancelInFlight: true)
                 let productEffect: Effect<Action>
                 if state.storeCreditCatalog.hasAttemptedLoad {
                     productEffect = .none
@@ -175,7 +188,7 @@ struct RootFeature {
                         try await sponsorshipUsecase.loadProducts()
                     }
                 }
-                return .merge(launchEffect, productEffect, sponsorshipProductEffect)
+                return .merge(launchEffect, authenticationExpiredEffect, productEffect, sponsorshipProductEffect)
 
             case .storeCreditProductsReceived(.success(let products)):
                 state.$storeCreditCatalog.withLock {
@@ -205,6 +218,37 @@ struct RootFeature {
                     $0.errorMessage = error.message
                     $0.isLoading = false
                 }
+                return .none
+
+            case .map(.sessionNotAllowed):
+                finishSignOut(state: &state, launchState: .festival(.guest))
+                return .none
+
+            case .authenticationExpiredReceived(let event):
+                guard !state.isAuthenticationExpiredSignOutLoading,
+                    let sessionId = state.appState?.sessionId,
+                    let userRole = currentUserRole(state.launchState),
+                    userRole != .guest
+                else { return .none }
+                state.isAuthenticationExpiredSignOutLoading = true
+                let appState = state.$appState
+                return .run { send in
+                    let result = await signOutUseCase.forceSignOut(
+                        appState: appState,
+                        expectedSessionId: sessionId,
+                        accessTokenFingerprint: event.accessTokenFingerprint
+                    )
+                    await send(.authenticationSignOutReceived(result))
+                }
+                .cancellable(id: SceneSessionCancellationID.authenticationExpiredSignOut, cancelInFlight: true)
+
+            case .authenticationSignOutReceived(.completed(let launchState)):
+                state.isAuthenticationExpiredSignOutLoading = false
+                finishSignOut(state: &state, launchState: launchState)
+                return .none
+
+            case .authenticationSignOutReceived(.ignored):
+                state.isAuthenticationExpiredSignOutLoading = false
                 return .none
 
             case .launchFinished(let launchState, let status):
@@ -421,9 +465,23 @@ struct RootFeature {
                         return .none
                     }
                     return .none
-                case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))),
+                case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))):
+                    rootFeatureLogger.info("login success action reached RootFeature")
+                    guard activateAdminSession(state: &state, userRole: userRole) else {
+                        rootFeatureLogger.error("admin destination activation failed")
+                        return .none
+                    }
+                    rootFeatureLogger.info("admin destination activated")
+                    return .none
+                case .districtSelectReceived(.success(.notAllowed)),
+                    .destination(.presented(.login(.received(.success(.notAllowed))))),
                     .destination(
-                        .presented(.login(.destination(.presented(.confirmSignIn(.received(.success(let userRole)))))))):
+                        .presented(.login(.destination(.presented(.confirmSignIn(.received(.success(.notAllowed)))))))):
+                    finishSignOut(state: &state, launchState: .festival(.guest))
+                    return .none
+                case .destination(
+                    .presented(
+                        .login(.destination(.presented(.confirmSignIn(.received(.success(.signedIn(let userRole))))))))):
                     rootFeatureLogger.info("login success action reached RootFeature")
                     guard activateAdminSession(state: &state, userRole: userRole) else {
                         rootFeatureLogger.error("admin destination activation failed")

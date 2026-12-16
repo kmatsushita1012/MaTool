@@ -156,7 +156,15 @@ struct RouteEditFeatureTests {
                 )
             ],
             passages: [
-                RoutePassage(id: "source-passage", routeId: sourceRoute.id, districtId: district.id, order: 0)
+                RoutePassage(id: "source-passage", routeId: sourceRoute.id, districtId: district.id, order: 0),
+                RoutePassage(
+                    id: "inactive-passage", routeId: sourceRoute.id,
+                    districtId: "inactive-district", memo: "非参加町", order: 1
+                ),
+                RoutePassage(
+                    id: "memo-passage", routeId: sourceRoute.id,
+                    districtId: nil, memo: "自由入力", order: 2
+                )
             ]
         )
         let editedRoute = Route(id: "edited-route", districtId: district.id, periodId: currentPeriod.id)
@@ -212,8 +220,60 @@ struct RouteEditFeatureTests {
         #expect(store.state.points.map(\.index) == [0, 1])
         #expect(store.state.passages.map(\.id) != sourcePack.passages.map(\.id))
         #expect(store.state.passages.allSatisfy { $0.routeId == copiedRoute.id })
+        #expect(store.state.passages.map(\.districtId) == [district.id, nil])
+        #expect(store.state.passages.map(\.memo) == [nil, "自由入力"])
         await store.finish()
     }
+
+    @Test("編集開始時は参加町で解決できない通過町を除外し、自由入力を保持して保存する")
+    @MainActor
+    func editingFiltersUnavailablePassagesAndPreservesFreeMemo() async throws {
+        let route = AppStateFixture.route()
+        let district = AppStateFixture.district()
+        let points = [
+            Point(
+                id: "start", routeId: route.id,
+                coordinate: Coordinate(latitude: 35, longitude: 139),
+                time: SimpleTime(hour: 9, minute: 0), anchor: .start, index: 0
+            ),
+            Point(
+                id: "end", routeId: route.id,
+                coordinate: Coordinate(latitude: 35.1, longitude: 139.1),
+                time: SimpleTime(hour: 10, minute: 0), anchor: .end, index: 1
+            )
+        ]
+        let passages = [
+            RoutePassage(id: "active", routeId: route.id, districtId: district.id, order: 0),
+            RoutePassage(
+                id: "inactive", routeId: route.id,
+                districtId: "inactive-district", memo: "非参加町", order: 1
+            ),
+            RoutePassage(id: "memo", routeId: route.id, memo: "自由入力", order: 2)
+        ]
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                routes: [route], points: points, passages: passages, currentRouteId: route.id
+            ))
+        let initial = try RouteEditFeature.State(mode: .update, route: route, appState: appState)
+
+        #expect(initial.passages.map(\.id) == ["active", "memo"])
+        #expect(appState.wrappedValue?.routeState?.passages.map(\.id) == ["active", "inactive", "memo"])
+
+        let spy = RouteEditSuccessfulSaveSpy()
+        let store = TestStore(initialState: initial) {
+            RouteEditFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[UpdateRouteUseCaseKey.self] = spy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.saveTapped)
+        await store.receive(.saveReceived(.success))
+        #expect(await spy.passageIDs == [["active", "memo"]])
+        await store.finish()
+    }
+
     @Test("新規・更新・プレビューの各モードで保存/削除可否とボタン名を区別する")
     func modeControlsEditingAndTitles() throws {
         var state = try makeState(mode: .create)
@@ -1228,6 +1288,7 @@ struct RouteEditFeatureTests {
 private actor RouteEditSuccessfulSaveSpy: CreateRouteUseCaseProtocol, UpdateRouteUseCaseProtocol {
     private(set) var kinds: [String] = []
     private(set) var pointIDs: [[String]] = []
+    private(set) var passageIDs: [[String]] = []
 
     func callAsFunction(
         districtId: District.ID, route: Route, points: [Point],
@@ -1235,6 +1296,7 @@ private actor RouteEditSuccessfulSaveSpy: CreateRouteUseCaseProtocol, UpdateRout
     ) async throws -> RoutePack {
         kinds.append("create")
         pointIDs.append(points.map(\.id))
+        passageIDs.append(passages.map(\.id))
         return RoutePack(route: route, points: points, passages: passages)
     }
 
@@ -1244,6 +1306,7 @@ private actor RouteEditSuccessfulSaveSpy: CreateRouteUseCaseProtocol, UpdateRout
     ) async throws -> RoutePack {
         kinds.append("update")
         pointIDs.append(points.map(\.id))
+        passageIDs.append(passages.map(\.id))
         return RoutePack(route: route, points: points, passages: passages)
     }
 }

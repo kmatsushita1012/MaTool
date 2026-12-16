@@ -88,13 +88,13 @@ class SwiftArchitectureLintTests(unittest.TestCase):
     def test_purchase_repository_may_keep_existing_transaction_operations(self):
         self.write(
             "Backend/Sources/Data/Database/PurchaseTransactionDataStore.swift",
-            "enum PurchaseTransactionOperation {}\nprotocol PurchaseTransactionDataStore {}",
+            "enum PurchaseTransactionOperation {}\nprotocol LimitedMonetaryPurchaseTransactionDataStore {}",
         )
         self.write(
             "Backend/Sources/Data/Repository/PurchaseRepository.swift",
             """
             struct PurchaseRepository {
-                let store: any PurchaseTransactionDataStore
+                let store: any LimitedMonetaryPurchaseTransactionDataStore
                 func savePurchase() async throws {
                     let operation: PurchaseTransactionOperation = .init()
                     try await store.transactWrite([operation])
@@ -107,13 +107,13 @@ class SwiftArchitectureLintTests(unittest.TestCase):
     def test_transaction_exception_does_not_apply_to_other_repositories(self):
         self.write(
             "Backend/Sources/Data/Database/PurchaseTransactionDataStore.swift",
-            "enum PurchaseTransactionOperation {}\nprotocol PurchaseTransactionDataStore {}",
+            "enum PurchaseTransactionOperation {}\nprotocol LimitedMonetaryPurchaseTransactionDataStore {}",
         )
         self.write(
             "Backend/Sources/Data/Repository/StoreRepository.swift",
             """
             struct StoreRepository {
-                let store: any PurchaseTransactionDataStore
+                let store: any LimitedMonetaryPurchaseTransactionDataStore
                 func create() async throws { try await store.transactWrite([]) }
             }
             """,

@@ -104,7 +104,7 @@ struct SettingsFeature {
         case signOutTapped
         case signOutReceived(AppResult<LaunchState>)
         case festivalSelectReceived(AppResult<FestivalSelectionResult>)
-        case districtSelectReceived(AppResult<Route.ID?>)
+        case districtSelectReceived(AppResult<DistrictSelectionResult>)
         case participationChangeReceived(ParticipationChangeCompletion)
         case delegate(Delegate)
         case destination(PresentationAction<Destination.Action>)
@@ -192,10 +192,25 @@ struct SettingsFeature {
                 state.isParticipationLoading = false
                 guard case .changed(let userRole) = result else { return .none }
                 return .send(.delegate(.sceneSelectionChanged(userRole, nil)))
-            case .districtSelectReceived(.success(let routeId)):
+            case .districtSelectReceived(.success(.selected(let routeId))):
                 state.isParticipationLoading = false
                 state.confirmedDistrict = state.selectedDistrict
                 return .send(.delegate(.sceneSelectionChanged(state.userRole, routeId)))
+            case .districtSelectReceived(.success(.unavailable)):
+                state.isParticipationLoading = false
+                state.selectedDistrict = nil
+                state.confirmedDistrict = nil
+                return .send(.delegate(.sceneSelectionChanged(state.userRole, nil)))
+            case .districtSelectReceived(.success(.notAllowed)):
+                state.isParticipationLoading = false
+                state.userRole = .guest
+                state.selectedDistrict = nil
+                state.confirmedDistrict = nil
+                return .none
+            case .districtSelectReceived(.success(.stale)):
+                state.isParticipationLoading = false
+                state.selectedDistrict = state.confirmedDistrict
+                return .none
             case .participationChangeReceived(let completion):
                 state.isParticipationLoading = false
                 state.pendingParticipationChange = nil

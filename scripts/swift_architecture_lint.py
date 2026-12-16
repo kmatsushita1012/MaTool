@@ -345,8 +345,8 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
         "DynamoDBDecoder",
         "DynamoDBEncoder",
         "PurchaseTransactionOperation",
-        "PurchaseTransactionDataStore",
-        "PurchaseTransactionDataStoreFactory",
+        "LimitedMonetaryPurchaseTransactionDataStore",
+        "LimitedMonetaryPurchaseTransactionDataStoreFactory",
         "TransactWriteItemsInput",
         "TransactWriteItem",
         "UpdateItemInput",
@@ -465,7 +465,11 @@ def collect_diagnostics(root: Path) -> list[Diagnostic]:
                 continue
             name = token.value
             if (
-                name in {"PurchaseTransactionDataStore", "PurchaseTransactionDataStoreFactory", "PurchaseTransactionOperation"}
+                name in {
+                    "LimitedMonetaryPurchaseTransactionDataStore",
+                    "LimitedMonetaryPurchaseTransactionDataStoreFactory",
+                    "PurchaseTransactionOperation",
+                }
                 and path.startswith("Backend/Sources/")
                 and not in_database
                 and not purchase_transaction_exception

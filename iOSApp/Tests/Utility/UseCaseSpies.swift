@@ -7,9 +7,14 @@ import Testing
 
 actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
     let pack: DistrictPack?
+    let districts: [District]?
     private(set) var requestedIDs: [District.ID] = []
+    private(set) var requestedFestivalIDs: [Festival.ID] = []
 
-    init(pack: DistrictPack? = nil) { self.pack = pack }
+    init(pack: DistrictPack? = nil, districts: [District]? = nil) {
+        self.pack = pack
+        self.districts = districts
+    }
 
     func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
         requestedIDs.append(districtId)
@@ -18,6 +23,15 @@ actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
             throw SpyInvocationError.unexpected("FetchDistrictUseCase \(districtId)")
         }
         return pack
+    }
+
+    func fetchAll(festivalId: Festival.ID) async throws -> [District] {
+        requestedFestivalIDs.append(festivalId)
+        guard let districts else {
+            Issue.record("Unexpected FetchDistrictUseCaseSpy fetchAll call: \(festivalId)")
+            throw SpyInvocationError.unexpected("FetchDistrictUseCase.fetchAll \(festivalId)")
+        }
+        return districts
     }
 }
 
@@ -104,6 +118,7 @@ actor StoreAdBannerUsecaseSpy: StoreAdBannerUsecaseProtocol {
 actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
     private let response: LaunchDistrictPack
     private var periodId: Period.ID?
+    private var districtIDs: [District.ID] = []
 
     init(response: LaunchDistrictPack) { self.response = response }
 
@@ -111,12 +126,14 @@ actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         self.periodId = periodId
-        return response
+        districtIDs.append(districtId)
+        return .loaded(response)
     }
 
     func receivedPeriodId() -> Period.ID? { periodId }
+    func receivedDistrictIDs() -> [District.ID] { districtIDs }
 }
 
 struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
@@ -176,10 +193,16 @@ actor LaunchSceneUseCaseSpy: LaunchSceneUseCaseProtocol {
 
 actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
     private let result: Result<LaunchState, AppError>?
+    private let forcedResult: ForcedSignOutResult
     private(set) var calls = 0
+    private(set) var forcedSignOutRequests: [(UUID, String)] = []
 
-    init(result: Result<LaunchState, AppError>? = nil) {
+    init(
+        result: Result<LaunchState, AppError>? = nil,
+        forcedResult: ForcedSignOutResult = .ignored
+    ) {
         self.result = result
+        self.forcedResult = forcedResult
     }
 
     func callAsFunction(appState: Shared<AppState?>) async throws -> LaunchState {
@@ -187,6 +210,15 @@ actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
         if let result { return try result.get() }
         Issue.record("Unexpected SignOutUseCaseSpy call")
         throw SpyInvocationError.unexpected("SignOutUseCase")
+    }
+
+    func forceSignOut(
+        appState: Shared<AppState?>,
+        expectedSessionId: UUID,
+        accessTokenFingerprint: String
+    ) async -> ForcedSignOutResult {
+        forcedSignOutRequests.append((expectedSessionId, accessTokenFingerprint))
+        return forcedResult
     }
 }
 
@@ -218,7 +250,7 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         requestedDistrictIDs.append(districtId)
         Issue.record("Unexpected LoadDistrictStateUseCaseSpy call: \(districtId)")
         throw SpyInvocationError.unexpected("LoadDistrictStateUseCase \(districtId)")
@@ -227,13 +259,13 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
 
 actor ConfirmSignInUseCaseSpy: ConfirmSignInUseCaseProtocol {
     private(set) var passwords: [String] = []
-    private let result: Result<UserRole, AppError>
+    private let result: Result<ConfirmSignInState, AppError>
 
-    init(result: Result<UserRole, AppError>) {
+    init(result: Result<ConfirmSignInState, AppError>) {
         self.result = result
     }
 
-    func callAsFunction(password: String, appState: Shared<AppState?>?) async throws -> UserRole {
+    func callAsFunction(password: String, appState: Shared<AppState?>?) async throws -> ConfirmSignInState {
         passwords.append(password)
         return try result.get()
     }
@@ -301,7 +333,7 @@ actor SelectDistrictUseCaseSpy: SelectDistrictUseCaseProtocol {
 
     func callAsFunction(
         districtId: District.ID?, appState: Shared<AppState?>?
-    ) async throws -> Route.ID? {
+    ) async throws -> DistrictSelectionResult {
         districtIDs.append(districtId)
         throw error
     }

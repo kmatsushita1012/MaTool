@@ -68,10 +68,11 @@ public struct LaunchFestivalPack: Pack {
     public let locations: [FloatLocation]
     public let checkpoints: [Checkpoint]  // Adminのみ
     public let hazardSections: [HazardSection]  // Adminのみ
+    public let isLoginAllowed: Bool
 
     public init(
         festival: Festival, edition: Edition?, districts: [District], periods: [Period], locations: [FloatLocation],
-        checkpoints: [Checkpoint], hazardSections: [HazardSection]
+        checkpoints: [Checkpoint], hazardSections: [HazardSection], isLoginAllowed: Bool = true
     ) {
         self.festival = festival
         self.edition = edition
@@ -80,6 +81,7 @@ public struct LaunchFestivalPack: Pack {
         self.locations = locations
         self.checkpoints = checkpoints
         self.hazardSections = hazardSections
+        self.isLoginAllowed = isLoginAllowed
     }
 }
 

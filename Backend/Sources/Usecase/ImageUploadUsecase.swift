@@ -25,22 +25,40 @@ struct ImageUploadUsecase: ImageUploadUsecaseProtocol {
                 throw Error.badRequest("画像の対象と種類が一致しません。")
             }
         }
+        let effectiveUser: UserRole
+        var districtOwnedByUser: District?
+        if case let .district(userDistrictId) = user {
+            let userDistrict = try await districts.get(id: userDistrictId)
+            effectiveUser = districtRoleOrGuest(user, district: userDistrict)
+            if target.type == .district, target.id == userDistrictId {
+                districtOwnedByUser = userDistrict
+            }
+        } else {
+            effectiveUser = user
+        }
         let key: ImageObjectKey
         switch target.type {
         case .festival:
-            try requireRole(user, matches: .headquarter(target.id))
+            try requireRole(effectiveUser, matches: .headquarter(target.id))
             guard try await festivals.get(id: target.id) != nil else { throw Error.notFound() }
             key = try ImageObjectKey(target: target)
         case .district:
             guard target.variant == .light || target.variant == .dark, !target.id.isEmpty else {
                 throw Error.badRequest("画像の対象と種類が一致しません。")
             }
-            try requireRole(user, matches: .district(target.id))
-            guard let district = try await districts.get(id: target.id) else { throw Error.notFound() }
+            try requireRole(effectiveUser, matches: .district(target.id))
+            let district: District?
+            if let districtOwnedByUser {
+                district = districtOwnedByUser
+            } else {
+                district = try await districts.get(id: target.id)
+            }
+            guard let district else { throw Error.notFound() }
+            guard district.isActive else { throw Error.unauthorized("アクセス権限がありません") }
             key = try ImageObjectKey(target: target, festivalId: district.festivalId)
         case .store:
-            guard case let .advertiser(ownerId) = user else {
-                if user == .guest { throw Error.unauthorized("広告主としてログインしてください。") }
+            guard case let .advertiser(ownerId) = effectiveUser else {
+                if effectiveUser == .guest { throw Error.unauthorized("広告主としてログインしてください。") }
                 throw Error.forbidden("広告主としてログインしてください。")
             }
             guard let store = try await stores.getOwned(id: target.id, ownerId: ownerId) else {

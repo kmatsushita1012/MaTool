@@ -33,7 +33,7 @@ struct ConfirmSignInFeature {
         case binding(BindingAction<State>)
         case submitTapped
         case dismissTapped
-        case received(AppResult<UserRole>)
+        case received(AppResult<ConfirmSignInState>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
@@ -62,7 +62,10 @@ struct ConfirmSignInFeature {
                 .cancellable(id: ConfirmSignInCancellationID.submit, cancelInFlight: true)
             case .dismissTapped:
                 return .dismiss
-            case .received(.success(let userRole)):
+            case .received(.success(.signedIn)):
+                state.isLoading = false
+                return .none
+            case .received(.success(.notAllowed)):
                 state.isLoading = false
                 return .none
             case .received(.failure(let error)):

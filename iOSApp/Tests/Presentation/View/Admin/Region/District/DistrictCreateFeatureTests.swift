@@ -53,7 +53,8 @@ struct DistrictCreateFeatureTests {
             $0.installTestSpies()
         }
 
-        await store.send(.createReceived(.success)) {
+        let pack = DistrictPack(district: AppStateFixture.district(), performances: [])
+        await store.send(.createReceived(.success(pack))) {
             $0.isLoading = false
         }
         await store.finish()
@@ -166,7 +167,12 @@ struct DistrictCreateFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.createTapped)
-        await store.receive(.createReceived(.success))
+        await store.receive(
+            .createReceived(
+                .success(
+                    DistrictPack(
+                        district: district, performances: []
+                    ))))
         #expect(
             await spy.calls == [
                 CreateDistrictUseCaseSpy.Call(

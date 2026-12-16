@@ -12,6 +12,7 @@ extension DependencyValues {
         self[MapLocationProviderKey.self] = MapLocationProviderSpy()
         self[BroadcastLocationProviderKey.self] = BroadcastLocationProviderSpy()
         self[HTTPClientKey.self] = HTTPClientSpy()
+        self[AuthenticationExpiredEventClientKey.self] = AuthenticationExpiredEventClientSpy()
         self[FetchDistrictUseCaseKey.self] = FetchDistrictUseCaseSpy()
         self[FetchFestivalListUseCaseKey.self] = FetchFestivalListUseCaseSpy(festivals: [])
         self[GetSceneSelectionUseCaseKey.self] = GetSceneSelectionUseCaseSpy(
@@ -73,6 +74,18 @@ extension ConstantValues {
 
 enum SpyInvocationError: Error {
     case unexpected(String)
+}
+
+actor AuthenticationExpiredEventClientSpy: AuthenticationExpiredEventClientProtocol {
+    private(set) var publishedFingerprints: [String] = []
+
+    func events() async -> AsyncStream<AuthenticationExpiredEvent> {
+        AsyncStream { $0.finish() }
+    }
+
+    func publish(accessToken: String) async {
+        publishedFingerprints.append(AuthenticationExpiredEvent.fingerprint(for: accessToken))
+    }
 }
 
 actor MapLocationProviderSpy: MapLocationProviderProtocol {
@@ -405,18 +418,23 @@ final class AdManagerSpy: AdManagerProtocol, @unchecked Sendable {
 }
 
 actor SceneSessionCoordinatorSpy: SceneSessionCoordinatorProtocol {
-    private var sessionId = UUID()
+    private var sessionId: UUID
     private(set) var sessionStarts = 0
     private let currentSessionOverride: Bool?
 
-    init(isCurrent: Bool? = nil) {
+    init(isCurrent: Bool? = nil, sessionId: UUID = UUID()) {
         currentSessionOverride = isCurrent
+        self.sessionId = sessionId
     }
 
     func beginSession() -> UUID {
         sessionStarts += 1
         sessionId = UUID()
         return sessionId
+    }
+    func beginSession(ifCurrent id: UUID) -> UUID? {
+        guard currentSessionOverride ?? (sessionId == id) else { return nil }
+        return beginSession()
     }
     func isCurrent(_ id: UUID) -> Bool { currentSessionOverride ?? (sessionId == id) }
 }

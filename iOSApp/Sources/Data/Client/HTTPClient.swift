@@ -8,6 +8,53 @@
 import Foundation
 import Dependencies
 import Shared
+import CryptoKit
+
+struct AuthenticationExpiredEvent: Equatable, Sendable {
+    let accessTokenFingerprint: String
+
+    init(accessToken: String) {
+        accessTokenFingerprint = Self.fingerprint(for: accessToken)
+    }
+
+    static func fingerprint(for accessToken: String) -> String {
+        Data(SHA256.hash(data: Data(accessToken.utf8))).base64EncodedString()
+    }
+}
+
+protocol AuthenticationExpiredEventClientProtocol: Sendable {
+    func events() async -> AsyncStream<AuthenticationExpiredEvent>
+    func publish(accessToken: String) async
+}
+
+actor AuthenticationExpiredEventClient: AuthenticationExpiredEventClientProtocol {
+    private var continuations: [UUID: AsyncStream<AuthenticationExpiredEvent>.Continuation] = [:]
+
+    func events() async -> AsyncStream<AuthenticationExpiredEvent> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<AuthenticationExpiredEvent>.makeStream(
+            bufferingPolicy: .bufferingNewest(16)
+        )
+        continuations[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeContinuation(id: id) }
+        }
+        return stream
+    }
+
+    func publish(accessToken: String) async {
+        let event = AuthenticationExpiredEvent(accessToken: accessToken)
+        continuations.values.forEach { $0.yield(event) }
+    }
+
+    private func removeContinuation(id: UUID) {
+        continuations[id] = nil
+    }
+}
+
+enum AuthenticationExpiredEventClientKey: DependencyKey {
+    static let liveValue: any AuthenticationExpiredEventClientProtocol = AuthenticationExpiredEventClient()
+}
 
 //MARK: - Dependencies
 enum HTTPClientKey: DependencyKey {
@@ -28,6 +75,11 @@ enum HTTPClientKey: DependencyKey {
 }
 
 extension DependencyValues {
+    var authenticationExpiredEventClient: any AuthenticationExpiredEventClientProtocol {
+        get { self[AuthenticationExpiredEventClientKey.self] }
+        set { self[AuthenticationExpiredEventClientKey.self] = newValue }
+    }
+
     var httpClient: any HTTPClientProtocol {
         get { self[HTTPClientKey.self] }
         set { self[HTTPClientKey.self] = newValue }
@@ -100,6 +152,7 @@ actor HTTPClient: HTTPClientProtocol {
     private let session: URLSession
     private let jsonEncoder: JSONEncoder
     private let jsonDecoder: JSONDecoder
+    @Dependency(AuthenticationExpiredEventClientKey.self) private var authenticationExpiredEventClient
 
     private struct EmptyBody: Encodable {}
     private struct EmptyResponse: Decodable {}
@@ -149,6 +202,9 @@ actor HTTPClient: HTTPClientProtocol {
         }
 
         if let http, !(200...299).contains(http.statusCode) {
+            if http.statusCode == 401, let accessToken {
+                await authenticationExpiredEventClient.publish(accessToken: accessToken)
+            }
             throw makeHTTPError(statusCode: http.statusCode, data: data)
         }
 
@@ -235,6 +291,9 @@ actor HTTPClient: HTTPClientProtocol {
             throw AppError(statusCode: nil, message: "実行中にエラーが発生しました。インターネット接続を確認してください。")
         }
         guard let http, (200...299).contains(http.statusCode) else {
+            if http?.statusCode == 401, let accessToken {
+                await authenticationExpiredEventClient.publish(accessToken: accessToken)
+            }
             throw makeHTTPError(
                 statusCode: http?.statusCode,
                 data: data

@@ -14,8 +14,8 @@ enum DataStoreFactoryKey: DependencyKey {
     }
 }
 
-enum PurchaseTransactionDataStoreFactoryKey: DependencyKey {
-    static let liveValue: PurchaseTransactionDataStoreFactory = {
+enum LimitedMonetaryPurchaseTransactionDataStoreFactoryKey: DependencyKey {
+    static let liveValue: LimitedMonetaryPurchaseTransactionDataStoreFactory = {
         DynamoDBStore.make(tableName: DatabaseConfiguration.tableName)
     }
 }
@@ -26,14 +26,15 @@ extension DependencyValues {
         set { self[DataStoreFactoryKey.self] = newValue }
     }
 
-    var purchaseTransactionDataStoreFactory: PurchaseTransactionDataStoreFactory {
-        get { self[PurchaseTransactionDataStoreFactoryKey.self] }
-        set { self[PurchaseTransactionDataStoreFactoryKey.self] = newValue }
+    var limitedMonetaryPurchaseTransactionDataStoreFactory: LimitedMonetaryPurchaseTransactionDataStoreFactory {
+        get { self[LimitedMonetaryPurchaseTransactionDataStoreFactoryKey.self] }
+        set { self[LimitedMonetaryPurchaseTransactionDataStoreFactoryKey.self] = newValue }
     }
 }
 
 typealias DataStoreFactory = @Sendable () -> any DataStore
-typealias PurchaseTransactionDataStoreFactory = @Sendable () -> any PurchaseTransactionDataStore
+typealias LimitedMonetaryPurchaseTransactionDataStoreFactory =
+    @Sendable () -> any LimitedMonetaryPurchaseTransactionDataStore
 
 // MARK: - DataStore
 protocol DataStore: Sendable {

@@ -15,7 +15,7 @@ enum DistrictUsecaseKey: DependencyKey {
 
 // MARK: - DistrictUsecaseProtocol
 protocol DistrictUsecaseProtocol: Sendable {
-    func query(by regionId: String) async throws -> [District]
+    func query(by festivalId: String, user: UserRole) async throws -> [District]
     func get(_ id: String) async throws -> DistrictPack
     func post(user: UserRole, headquarterId: String, newDistrictName: String, email: String) async throws
         -> DistrictPack
@@ -33,8 +33,11 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
     @Dependency(PerformanceRepositoryKey.self) var peformanceRepository
     @Dependency(AuthManagerFactoryKey.self) var managerFactory
 
-    func query(by regionId: String) async throws -> [District] {
-        let items = try await repository.query(by: regionId)
+    func query(by festivalId: String, user: UserRole) async throws -> [District] {
+        let items = try await repository.query(by: festivalId)
+        guard case let .headquarter(userFestivalId) = user, userFestivalId == festivalId else {
+            return items.filter(\.isActive)
+        }
         return items
     }
 
@@ -113,8 +116,8 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
             throw Error.badRequest("余興データに別の町の余興が含まれています。")
         }
         // 現在のDistrictを取得して、変更可能なプロパティのみ反映
-        guard let current = try await repository.get(id: id) else {
-            throw Error.notFound("指定された地区が見つかりません")
+        guard let current = try await repository.get(id: id), current.isActive else {
+            throw Error.unauthorized("アクセス権限がありません")
         }
         var mergedDistrict = mergeForDistrictRole(current: current, incoming: item.district)
         mergedDistrict.image = try await ImagePathFinalizer().finalize(
@@ -124,7 +127,7 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
             id: id,
             festivalId: current.festivalId
         )
-        let district = try await repository.put(id: id, item: mergedDistrict)
+        let district = try await repository.update(item: mergedDistrict)
         if current.visibility != district.visibility {
             try await applyVisibilityToLatestYearRoutes(
                 districtId: id,
@@ -142,22 +145,25 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
 
     // HQ権限
     func put(id: String, district: District, user: UserRole) async throws -> District {
-        guard case let .headquarter(hqId) = user, district.festivalId == hqId, id == district.id else {
+        guard case let .headquarter(hqId) = user, id == district.id else {
             throw Error.unauthorized("アクセス権限がありません")
         }
         // 現在のDistrictを取得して、HQが変更可能なプロパティのみ反映
         guard let current = try await repository.get(id: id) else {
             throw Error.notFound("指定された地区が見つかりません")
         }
+        guard current.festivalId == hqId else {
+            throw Error.unauthorized("アクセス権限がありません")
+        }
         let merged = mergeForHQRole(current: current, incoming: district)
-        let result = try await repository.put(id: id, item: merged)
+        let result = try await repository.update(item: merged)
 
         return result
     }
 }
 
 extension DistrictUsecase {
-    // District権限: order, group, isEditable は変更不可。それ以外の可変プロパティのみ反映
+    // District権限: order, group, isEditable, isActive は変更不可。それ以外の可変プロパティのみ反映
     private func mergeForDistrictRole(current: District, incoming: District) -> District {
         var result = current
         // 許可フィールドを反映
@@ -172,13 +178,14 @@ extension DistrictUsecase {
         return result
     }
 
-    // HQ権限: order, group, isEditable のみ変更可能。他は current を維持
+    // HQ権限: order, group, isEditable, isActive のみ変更可能。他は current を維持
     private func mergeForHQRole(current: District, incoming: District) -> District {
         var result = current
         // HQ権限は order / group / isEditable のみ変更可能。他は current を維持
         result.order = incoming.order
         result.group = incoming.group
         result.isEditable = incoming.isEditable
+        result.isActive = incoming.isActive
         return result
     }
 

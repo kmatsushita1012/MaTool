@@ -24,9 +24,9 @@ enum PurchaseTransactionOperation: Sendable {
     )
 }
 
-/// 購入処理のうち、金銭取引の原子性を保つ必要がある箇所に限って使います。
-/// 購入処理以外でこの protocol を利用してはいけません。通常の保存・検索は `DataStore` を使います。
-protocol PurchaseTransactionDataStore: DataStore {
+/// 金銭に関わる購入 transaction の原子性を維持する場合だけに限定した例外用 protocol です。
+/// 使用禁止: 金銭取引の購入処理以外から依存してはいけません。通常の保存・検索には `DataStore` を使ってください。
+protocol LimitedMonetaryPurchaseTransactionDataStore: DataStore {
     func updateItem(
         keys: [String: DynamoDBAttribute],
         updateExpression: String,

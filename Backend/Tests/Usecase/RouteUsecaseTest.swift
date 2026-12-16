@@ -50,6 +50,22 @@ struct RouteUsecaseTest {
         }
     }
 
+    @Test("非参加地区の履歴取得はGuest同様403で拒否する")
+    func history_非参加地区はGuest相当() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let editions = EditionRepositorySpy()
+        let subject = make(
+            districtRepository: .init(getHandler: { _ in district }),
+            editionRepository: editions
+        )
+
+        await #expect(throws: Error.forbidden("対象地区の権限が必要です。")) {
+            _ = try await subject.history(districtId: district.id, before: "edition-1", user: .district(district.id))
+        }
+        #expect(editions.getCallCount == 0)
+    }
+
     @Test
     func get_正常() async throws {
         let district = District.mock(id: "district-1", festivalId: "festival-1")
@@ -105,6 +121,21 @@ struct RouteUsecaseTest {
 
         await #expect(throws: Error.forbidden("アクセス権限がありせん。このルートは非公開です。")) {
             _ = try await subject.get(id: route.id, user: .guest)
+        }
+    }
+
+    @Test("非参加地区の町管理者も非公開ルートにはGuestと同じ403になる")
+    func get_非参加地区は非公開ルートを参照できない() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let route = Route.mock(id: "route-1", districtId: district.id, periodId: "period-1", visibility: .admin)
+        let subject = make(
+            routeRepository: .init(getHandler: { _ in route }),
+            districtRepository: .init(getHandler: { _ in district })
+        )
+
+        await #expect(throws: Error.forbidden("アクセス権限がありせん。このルートは非公開です。")) {
+            _ = try await subject.get(id: route.id, user: .district(district.id))
         }
     }
 
@@ -286,6 +317,39 @@ struct RouteUsecaseTest {
         #expect(routeRepository.postCallCount == 1)
         #expect(pointRepository.postCallCount == 2)
         #expect(passageRepository.postCallCount == 1)
+    }
+
+    @Test("非参加地区のRoute更新は全操作で401となり副作用を起こさない")
+    func updates_非参加地区は401で拒否() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let route = Route.mock(id: "route-1", districtId: district.id)
+        let routeRepository = RouteRepositoryMock(getHandler: { _ in route })
+        let pointRepository = PointRepositoryMock()
+        let passageRepository = PassageRepositoryMock()
+        let subject = make(
+            routeRepository: routeRepository,
+            districtRepository: .init(getHandler: { _ in district }),
+            pointRepository: pointRepository,
+            passageRepository: passageRepository
+        )
+        let pack = RoutePack.mock(route: route, points: [], passages: [])
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            _ = try await subject.post(districtId: district.id, pack: pack, user: .district(district.id))
+        }
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            _ = try await subject.put(id: route.id, pack: pack, user: .district(district.id))
+        }
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            try await subject.delete(id: route.id, user: .district(district.id))
+        }
+
+        #expect(routeRepository.postCallCount == 0)
+        #expect(routeRepository.putCallCount == 0)
+        #expect(routeRepository.deleteCallCount == 0)
+        #expect(pointRepository.postCallCount == 0)
+        #expect(passageRepository.postCallCount == 0)
     }
 
     @Test

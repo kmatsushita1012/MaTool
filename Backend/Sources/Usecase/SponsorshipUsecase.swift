@@ -25,6 +25,7 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     @Dependency(ActiveEditionRepositoryKey.self) private var activeEditions
     @Dependency(EditionRepositoryKey.self) private var editions
     @Dependency(PurchaseRepositoryKey.self) private var purchases
+    @Dependency(DistrictRepositoryKey.self) private var districts
 
     func publicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         guard let edition = try await activeEdition(festivalId: festivalId) else {
@@ -48,8 +49,14 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     }
 
     func advertiserSponsorships(user: UserRole) async throws -> [AdvertiserSponsorship] {
+        let effectiveUser: UserRole
+        if case let .district(districtId) = user {
+            effectiveUser = districtRoleOrGuest(user, district: try await districts.get(id: districtId))
+        } else {
+            effectiveUser = user
+        }
         let ownerId: String
-        switch user {
+        switch effectiveUser {
         case let .advertiser(id) where !id.isEmpty: ownerId = id
         case .guest: throw Error.unauthorized("広告主としてログインしてください。")
         default: throw Error.forbidden("広告主としてログインしてください。")
@@ -71,8 +78,14 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     }
 
     func advertiserPurchases(user: UserRole) async throws -> [PurchaseHistoryItem] {
+        let effectiveUser: UserRole
+        if case let .district(districtId) = user {
+            effectiveUser = districtRoleOrGuest(user, district: try await districts.get(id: districtId))
+        } else {
+            effectiveUser = user
+        }
         let ownerId: String
-        switch user {
+        switch effectiveUser {
         case let .advertiser(id) where !id.isEmpty: ownerId = id
         case .guest: throw Error.unauthorized("広告主としてログインしてください。")
         default: throw Error.forbidden("広告主としてログインしてください。")

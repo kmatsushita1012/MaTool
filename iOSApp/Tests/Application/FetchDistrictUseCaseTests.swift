@@ -24,6 +24,25 @@ struct FetchDistrictUseCaseTests {
         #expect(await spy.recordedCalls() == ["fetch:district"])
     }
 
+    @Test("祭典の全町取得をDataFetcherへ委譲する")
+    func delegatesFetchAllByFestivalId() async throws {
+        let active = AppStateFixture.district(id: "active")
+        let spy = DistrictDataFetcherSpy(
+            response: DistrictPack(district: active, performances: [])
+        )
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0[DistrictDataFetcherKey.self] = spy
+        } operation: {
+            FetchDistrictUseCase()
+        }
+
+        let districts = try await useCase.fetchAll(festivalId: "festival")
+
+        #expect(districts == [active])
+        #expect(await spy.recordedCalls() == ["fetchAll:festival"])
+    }
+
     @Test("取得失敗を空のPackへ変換せず伝える")
     func propagatesFailure() async {
         let spy = DistrictDataFetcherSpy(

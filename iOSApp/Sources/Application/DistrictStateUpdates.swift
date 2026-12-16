@@ -7,6 +7,13 @@ struct DistrictStateLoadContext: Sendable {
     let sessionId: UUID?
 }
 
+enum ConsistentLaunchResponseApplication: Equatable, Sendable {
+    case applied
+    case districtUnavailable
+    case loginNotAllowed
+    case stale
+}
+
 func beginDistrictStateLoad(in appState: Shared<AppState?>) -> DistrictStateLoadContext {
     let requestId = UUID()
     let sessionId = appState.withLock { current -> UUID? in
@@ -50,20 +57,38 @@ func applyDistrictStateResponse(
     }
 }
 
-@discardableResult
 func applyConsistentLaunchResponses(
     festivalPack: LaunchFestivalPack,
-    districtPack: LaunchDistrictPack,
+    districtPack: LaunchDistrictPack?,
     districtId: District.ID,
     context: DistrictStateLoadContext,
     to appState: Shared<AppState?>
-) -> Bool {
+) -> ConsistentLaunchResponseApplication {
     appState.withLock { current in
         guard let existing = current,
             existing.sessionId == context.sessionId,
-            existing.districtLoadRequestId == context.requestId,
-            festivalPack.districts.contains(where: { $0.id == districtId })
-        else { return false }
+            existing.districtLoadRequestId == context.requestId
+        else { return .stale }
+
+        guard festivalPack.isLoginAllowed else {
+            current = festivalOnlyAppState(
+                festivalPack: festivalPack,
+                sessionId: existing.sessionId,
+                districtLoadRequestId: context.requestId
+            )
+            return .loginNotAllowed
+        }
+        guard festivalPack.districts.contains(where: { $0.id == districtId }),
+            let districtPack
+        else {
+            current = festivalOnlyAppState(
+                festivalPack: festivalPack,
+                sessionId: existing.sessionId,
+                districtLoadRequestId: context.requestId
+            )
+            return .districtUnavailable
+        }
+
         var updated = AppState(
             festivalPack: festivalPack,
             districtPack: districtPack,
@@ -72,8 +97,18 @@ func applyConsistentLaunchResponses(
         )
         updated.districtLoadRequestId = context.requestId
         current = updated
-        return true
+        return .applied
     }
+}
+
+private func festivalOnlyAppState(
+    festivalPack: LaunchFestivalPack,
+    sessionId: UUID,
+    districtLoadRequestId: UUID
+) -> AppState {
+    var appState = AppState(festivalPack: festivalPack, sessionId: sessionId)
+    appState.districtLoadRequestId = districtLoadRequestId
+    return appState
 }
 
 func clearDistrictState(in appState: Shared<AppState?>) {

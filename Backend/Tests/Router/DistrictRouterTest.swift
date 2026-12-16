@@ -6,7 +6,7 @@ import Testing
 
 struct DistrictRouterTest {
     @Test
-    func routesDistrictCoreToUpdateDistrictController_正常() async {
+    func routesDistrictCoreV2ToUpdateDistrictController_正常() async {
         var lastCalledDistrictId: String?
         let app = make(
             districtController: .init(
@@ -15,11 +15,21 @@ struct DistrictRouterTest {
                     return try .success()
                 }
             ))
-        let request = Application.Request.make(method: .put, path: "/districts/district-9/core")
+        let request = Application.Request.make(method: .put, path: "/v2/districts/district-9/core")
         let response = await app.handle(request)
 
         #expect(response.statusCode == 200)
         #expect(lastCalledDistrictId == "district-9")
+    }
+
+    @Test
+    func districtCoreOldPathReturns410() async {
+        let controller = DistrictControllerMock(updateDistrictHandler: { _, _ in try .success() })
+        let app = make(districtController: controller)
+        let response = await app.handle(.make(method: .put, path: "/districts/district-9/core"))
+
+        #expect(response.statusCode == 410)
+        #expect(controller.updateDistrictCallCount == 0)
     }
 
     @Test
@@ -219,7 +229,7 @@ struct DistrictPackScopeHTTPTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { id in id == ownerDistrictID ? persistedDistrict : nil },
-            putHandler: { _, item in
+            updateHandler: { item in
                 persistedDistrict = item
                 return item
             }
@@ -261,7 +271,7 @@ struct DistrictPackScopeHTTPTest {
         #expect(response.statusCode == 400)
         #expect(error.localizedDescription == "余興データに別の町の余興が含まれています。")
         #expect(districtRepository.getCallCount == 0)
-        #expect(districtRepository.putCallCount == 0)
+        #expect(districtRepository.updateCallCount == 0)
         #expect(performanceRepository.queryCallCount == 0)
         #expect(performanceRepository.postCallCount == 0)
         #expect(performanceRepository.putCallCount == 0)
@@ -286,7 +296,7 @@ struct DistrictPackScopeHTTPTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { id in id == districtID ? persistedDistrict : nil },
-            putHandler: { _, item in
+            updateHandler: { item in
                 persistedDistrict = item
                 return item
             }
@@ -323,7 +333,7 @@ struct DistrictPackScopeHTTPTest {
         #expect(pack.performances == [updatedPerformance])
         #expect(persistedDistrict.name == "updated district")
         #expect(persistedPerformances[originalPerformance.id] == updatedPerformance)
-        #expect(districtRepository.putCallCount == 1)
+        #expect(districtRepository.updateCallCount == 1)
         #expect(performanceRepository.queryCallCount == 1)
         #expect(performanceRepository.putCallCount == 1)
     }

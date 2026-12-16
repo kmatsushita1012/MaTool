@@ -85,14 +85,14 @@ struct PublicMapFeatureTests {
     @MainActor
     func changingDistrictRetainsSelectedPeriod() async {
         let fixture = PeriodSelectionFixture()
-        let loadUseCase = DistrictLoadSpy(
-            response: LaunchDistrictPack(
-                performances: [],
-                routes: [fixture.nextRoute],
-                points: [],
-                passages: [],
-                currentRouteId: fixture.nextRoute.id
-            ))
+        let districtPack = LaunchDistrictPack(
+            performances: [],
+            routes: [fixture.nextRoute],
+            points: [],
+            passages: [],
+            currentRouteId: fixture.nextRoute.id
+        )
+        let loadUseCase = DistrictLoadSpy(response: districtPack)
         let initialState = PublicMapFeature.State(
             festival: fixture.festival,
             district: fixture.currentDistrict,
@@ -116,7 +116,7 @@ struct PublicMapFeatureTests {
                 .success(
                     PublicMapFeature.DistrictLaunchResult(
                         districtId: fixture.nextDistrict.id,
-                        routeId: fixture.nextRoute.id
+                        outcome: .loaded(districtPack)
                     )
                 )))
 
@@ -425,14 +425,14 @@ struct PublicMapFeatureTests {
     @MainActor
     func routeOnAppearLoadsNewDistrictWithCurrentPeriod() async {
         let fixture = PeriodSelectionFixture()
-        let load = DistrictLoadSpy(
-            response: LaunchDistrictPack(
-                performances: [],
-                routes: [fixture.nextRoute],
-                points: [],
-                passages: [],
-                currentRouteId: fixture.nextRoute.id
-            ))
+        let districtPack = LaunchDistrictPack(
+            performances: [],
+            routes: [fixture.nextRoute],
+            points: [],
+            passages: [],
+            currentRouteId: fixture.nextRoute.id
+        )
+        let load = DistrictLoadSpy(response: districtPack)
         let initial = PublicMapFeature.State(
             festival: fixture.festival,
             district: fixture.nextDistrict,
@@ -453,7 +453,7 @@ struct PublicMapFeatureTests {
         await store.receive(
             .districtLaunchReceived(
                 .success(
-                    .init(districtId: fixture.nextDistrict.id, routeId: fixture.nextRoute.id)
+                    .init(districtId: fixture.nextDistrict.id, outcome: .loaded(districtPack))
                 )))
         #expect(await load.receivedPeriodId() == nil)
         await store.finish()

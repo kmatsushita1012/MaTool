@@ -14,6 +14,63 @@ struct HeadquarterDistrictListFeatureTests {
         return (AppStateFixture.festival(), state, a, b)
     }
 
+    @Test("画面開始時に認証付き全町取得を一度だけ依頼してFeature内に保持する")
+    @MainActor
+    func onAppearFetchesAllDistrictsOnce() async {
+        let (festival, appState, a, _) = fixtures()
+        var inactive = AppStateFixture.district(id: "inactive", name: "Inactive")
+        inactive.isActive = false
+        let response = [a, inactive]
+        let spy = FetchDistrictUseCaseSpy(districts: response)
+        let shared = Shared<AppState?>(value: appState)
+        let store = TestStore(
+            initialState: HeadquarterDistrictListFeature.State(
+                festival, appState: shared
+            )
+        ) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[FetchDistrictUseCaseKey.self] = spy
+        }
+
+        await store.send(.onAppear) { $0.isDistrictsLoading = true }
+        await store.receive(.districtsReceived(.success(response))) {
+            $0.isDistrictsLoading = false
+            $0.hasLoadedDistricts = true
+            $0.districts = response
+        }
+        #expect(await spy.requestedFestivalIDs == [festival.id])
+        #expect(store.state.districts == response)
+        #expect(shared.wrappedValue?.festivalState.districts == appState.festivalState.districts)
+
+        await store.send(.onAppear)
+        #expect(await spy.requestedFestivalIDs == [festival.id])
+        await store.finish()
+    }
+
+    @Test("町一覧取得失敗はローディングを解除してエラーを表示する")
+    @MainActor
+    func districtListFailureShowsError() async {
+        let (festival, appState, _, _) = fixtures()
+        var initial = HeadquarterDistrictListFeature.State(
+            festival, appState: Shared(value: Optional(appState))
+        )
+        initial.isDistrictsLoading = true
+        let store = TestStore(initialState: initial) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        let error = AppError.be(.network("offline"))
+
+        await store.send(.districtsReceived(.failure(error))) {
+            $0.isDistrictsLoading = false
+            $0.alert = AlertFeature.error(error.message)
+        }
+        await store.finish()
+    }
+
     @Test("町の新規作成画面と警告を閉じても並べ替え途中の下書きを保持する")
     @MainActor
     func childDismissalsPreserveDistrictReorderingDraft() async {
@@ -84,9 +141,10 @@ struct HeadquarterDistrictListFeatureTests {
     @MainActor
     func entersAndExitsUnchangedReorderMode() async {
         let (festival, appState, a, b) = fixtures()
-        let initial = HeadquarterDistrictListFeature.State(
+        var initial = HeadquarterDistrictListFeature.State(
             festival, appState: Shared(value: Optional(appState))
         )
+        initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
@@ -182,13 +240,14 @@ struct HeadquarterDistrictListFeatureTests {
         initial.draftDistricts = [b, a]
         initial.isReordering = true
         initial.isReorderingSaving = true
+        initial.hasLoadedDistricts = true
         let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
             $0.installTestSpies()
         }
 
-        await store.send(.reorderReceived(.success)) {
+        await store.send(.reorderReceived(.success([]))) {
             $0.isReorderingSaving = false
             $0.isReordering = false
             $0.draftDistricts = nil
@@ -335,6 +394,7 @@ struct HeadquarterDistrictListFeatureTests {
         var state = HeadquarterDistrictListFeature.State(
             festival, appState: Shared<AppState?>(value: appState)
         )
+        state.hasLoadedDistricts = true
         state.isReordering = true
         state.draftDistricts = [movedB, movedA]
         let spy = ListSaveDistrictSpy()
@@ -348,10 +408,11 @@ struct HeadquarterDistrictListFeatureTests {
         await store.send(.reorderTapped) {
             $0.isReorderingSaving = true
         }
-        await store.receive(.reorderReceived(.success)) {
+        await store.receive(.reorderReceived(.success([movedB, movedA]))) {
             $0.isReorderingSaving = false
             $0.isReordering = false
             $0.draftDistricts = nil
+            $0.districts = [movedB, movedA]
         }
         #expect(await spy.ids == ["b", "a"])
         #expect(!store.state.isLoading)
@@ -420,6 +481,111 @@ struct HeadquarterDistrictListFeatureTests {
         await store.finish()
     }
 
+    @Test("非参加町を選択しても運行データを取得せず基本設定を開く")
+    @MainActor
+    func selectingInactiveDistrictSkipsOperationalLoad() async {
+        let (festival, _, _, _) = fixtures()
+        let appState = AppStateFixture.state(districts: [], selectedDistrictId: nil)
+        var inactive = AppStateFixture.district(id: "inactive")
+        inactive.isActive = false
+        var initial = HeadquarterDistrictListFeature.State(
+            festival, appState: Shared(value: Optional(appState))
+        )
+        initial.districts = [inactive]
+        initial.hasLoadedDistricts = true
+        let spy = DistrictLoadSpy(
+            response: LaunchDistrictPack(
+                performances: [], routes: [], points: [], passages: [], currentRouteId: nil
+            ))
+        let store = TestStore(initialState: initial) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[LoadDistrictStateUseCaseKey.self] = spy
+        }
+
+        await store.send(.selected(inactive)) {
+            $0.destination = .detail(.init(inactive, appState: Shared(value: Optional(appState))))
+        }
+        #expect(!store.state.isLoading)
+        #expect(await spy.receivedDistrictIDs().isEmpty)
+        await store.finish()
+    }
+
+    @Test("作成・保存・再発行の結果で管理用全町一覧を更新する")
+    @MainActor
+    func childResultsUpdateManagementDistricts() async {
+        let (festival, appState, a, _) = fixtures()
+        let created = AppStateFixture.district(id: "created", name: "Created")
+        let createdPack = DistrictPack(district: created, performances: [])
+        var createInitial = HeadquarterDistrictListFeature.State(
+            festival, appState: Shared(value: Optional(appState))
+        )
+        createInitial.hasLoadedDistricts = true
+        createInitial.destination = .create(.init(festivalId: festival.id))
+        let createStore = TestStore(initialState: createInitial) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        createStore.exhaustivity = .off
+
+        await createStore.send(.destination(.presented(.create(.createReceived(.success(createdPack))))))
+        #expect(createStore.state.districts.contains(created))
+        await createStore.finish()
+
+        let detailAppState = AppStateFixture.state(districts: [a], selectedDistrictId: a.id)
+        let detailState = HeadquarterDistrictDetailFeature.State(
+            a, appState: Shared(value: Optional(detailAppState))
+        )
+        var updateInitial = HeadquarterDistrictListFeature.State(
+            festival, appState: Shared(value: Optional(detailAppState))
+        )
+        updateInitial.destination = .detail(detailState)
+        let updateStore = TestStore(initialState: updateInitial) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        updateStore.exhaustivity = .off
+        await updateStore.send(.destination(.presented(.detail(.updateReceived(.success(a))))))
+        #expect(updateStore.state.districts.contains(a))
+        await updateStore.finish()
+
+        var reissued = AppStateFixture.district(id: "inactive")
+        reissued.isActive = false
+        let reissuePack = DistrictPack(district: reissued, performances: [])
+        var reissueDetailState = HeadquarterDistrictDetailFeature.State(
+            reissued,
+            appState: Shared(
+                value: Optional(
+                    AppStateFixture.state(
+                        districts: [], selectedDistrictId: nil
+                    )))
+        )
+        reissueDetailState.destination = .reissue(.init(districtId: reissued.id))
+        var reissueInitial = HeadquarterDistrictListFeature.State(
+            festival, appState: Shared(value: Optional(appState))
+        )
+        reissueInitial.destination = .detail(reissueDetailState)
+        let reissueStore = TestStore(initialState: reissueInitial) {
+            HeadquarterDistrictListFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        reissueStore.exhaustivity = .off
+        await reissueStore.send(
+            .destination(
+                .presented(
+                    .detail(
+                        .destination(
+                            .presented(
+                                .reissue(.reissueReceived(.success(reissuePack)))
+                            ))))))
+        #expect(reissueStore.state.districts.contains(reissued))
+        await reissueStore.finish()
+    }
+
     @Test("地区の読込失敗は選択したIDを記録しローディングを止めて理由を表示する")
     @MainActor
     func selectingDistrictPropagatesLoadFailure() async {
@@ -451,11 +617,14 @@ struct HeadquarterDistrictListFeatureTests {
     @MainActor
     func noDistrictsExportDoesNotInvokeNetworkOrRenderer() async {
         let empty = AppStateFixture.state(districts: [], selectedDistrictId: nil)
-        let store = TestStore(
-            initialState: HeadquarterDistrictListFeature.State(
-                AppStateFixture.festival(), appState: Shared(value: Optional(empty))
-            )
-        ) {
+        var initial = HeadquarterDistrictListFeature.State(
+            AppStateFixture.festival(), appState: Shared(value: Optional(empty))
+        )
+        var inactive = AppStateFixture.district(id: "inactive")
+        inactive.isActive = false
+        initial.districts = [inactive]
+        initial.hasLoadedDistricts = true
+        let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -474,11 +643,14 @@ struct HeadquarterDistrictListFeatureTests {
     @MainActor
     func noDistrictsTableExportCompletes() async {
         let empty = AppStateFixture.state(districts: [], selectedDistrictId: nil)
-        let store = TestStore(
-            initialState: HeadquarterDistrictListFeature.State(
-                AppStateFixture.festival(), appState: Shared(value: Optional(empty))
-            )
-        ) {
+        var initial = HeadquarterDistrictListFeature.State(
+            AppStateFixture.festival(), appState: Shared(value: Optional(empty))
+        )
+        var inactive = AppStateFixture.district(id: "inactive")
+        inactive.isActive = false
+        initial.districts = [inactive]
+        initial.hasLoadedDistricts = true
+        let store = TestStore(initialState: initial) {
             HeadquarterDistrictListFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -516,7 +688,7 @@ private actor FailingListDistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
     func callAsFunction(
         districtId: District.ID, periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         districtIDs.append(districtId)
         throw error
     }

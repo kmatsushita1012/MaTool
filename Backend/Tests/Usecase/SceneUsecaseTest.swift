@@ -9,7 +9,10 @@ struct SceneUsecaseTest {
     func fetchLaunchFestivalPack_正常_有効Edition未設定なら基本情報のみ返す() async throws {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let festival = Festival.mock(id: "festival-1")
-        let districts = [District.mock(id: "district-1", festivalId: festival.id)]
+        let activeDistrict = District.mock(id: "district-1", festivalId: festival.id)
+        var inactiveDistrict = District.mock(id: "district-2", festivalId: festival.id)
+        inactiveDistrict.isActive = false
+        let districts = [activeDistrict, inactiveDistrict]
 
         let festivalRepository = FestivalRepositoryMock(getHandler: { _ in festival })
         let districtRepository = DistrictRepositoryMock(queryHandler: { _ in districts })
@@ -24,7 +27,8 @@ struct SceneUsecaseTest {
         #expect(result.festival == festival)
         #expect(result.edition == nil)
         #expect(result.periods.isEmpty)
-        #expect(result.districts == districts)
+        #expect(result.districts == [activeDistrict])
+        #expect(result.isLoginAllowed)
         #expect(result.locations.isEmpty)
         #expect(result.checkpoints.isEmpty)
         #expect(result.hazardSections.isEmpty)
@@ -36,7 +40,10 @@ struct SceneUsecaseTest {
     func fetchLaunchFestivalPack_正常_本部権限は全情報取得() async throws {
         let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
         let festival = Festival.mock(id: "festival-1")
-        let districts = [District.mock(id: "district-1", festivalId: festival.id)]
+        let activeDistrict = District.mock(id: "district-1", festivalId: festival.id)
+        var inactiveDistrict = District.mock(id: "district-2", festivalId: festival.id)
+        inactiveDistrict.isActive = false
+        let districts = [activeDistrict, inactiveDistrict]
         let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
         let period = Period.mock(
             id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 9, minute: 0),
@@ -68,6 +75,8 @@ struct SceneUsecaseTest {
         #expect(result.locations == [location])
         #expect(result.checkpoints == [checkpoint])
         #expect(result.hazardSections == [hazard])
+        #expect(result.districts == [activeDistrict])
+        #expect(result.isLoginAllowed)
         #expect(festivalRepository.getCallCount == 1)
         #expect(districtRepository.queryCallCount == 1)
     }
@@ -157,7 +166,11 @@ struct SceneUsecaseTest {
     @Test
     func fetchLaunchFestivalPack_正常_所属外の地区権限は公開情報へフォールバック() async throws {
         let festival = Festival.mock(id: "festival-target")
-        let districtRepository = DistrictRepositoryMock(queryHandler: { _ in [] })
+        let otherDistrict = District.mock(id: "district-other", festivalId: "festival-other")
+        let districtRepository = DistrictRepositoryMock(
+            getHandler: { _ in otherDistrict },
+            queryHandler: { _ in [] }
+        )
         let checkpointRepository = CheckpointRepositoryMock(queryHandler: { _ in
             [.mock(id: "private-checkpoint", festivalId: festival.id)]
         })
@@ -182,7 +195,8 @@ struct SceneUsecaseTest {
         #expect(result.districts.isEmpty)
         #expect(result.checkpoints.isEmpty)
         #expect(result.hazardSections.isEmpty)
-        #expect(districtRepository.getCallCount == 0)
+        #expect(result.isLoginAllowed)
+        #expect(districtRepository.getCallCount == 1)
         #expect(districtRepository.queryCallCount == 1)
         #expect(checkpointRepository.queryCallCount == 0)
         #expect(hazardRepository.queryCallCount == 0)
@@ -229,10 +243,66 @@ struct SceneUsecaseTest {
 
         #expect(result.festival == festival)
         #expect(result.districts == [district])
+        #expect(result.isLoginAllowed)
         #expect(result.checkpoints.isEmpty)
         #expect(result.hazardSections.isEmpty)
         #expect(districtRepository.getCallCount == 0)
         #expect(districtRepository.queryCallCount == 1)
+    }
+
+    @Test
+    func fetchLaunchFestivalPack_正常_非参加地区管理者は公開Packとログイン不可を返す() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        var userDistrict = District.mock(id: "district-user", festivalId: festival.id)
+        userDistrict.isActive = false
+        let activeDistrict = District.mock(id: "district-active", festivalId: festival.id)
+        let districtRepository = DistrictRepositoryMock(queryHandler: { _ in [userDistrict, activeDistrict] })
+        let checkpointRepository = CheckpointRepositoryMock(queryHandler: { _ in
+            Issue.record("non-participating district should receive the public pack")
+            return []
+        })
+        let subject = make(
+            festivalRepository: .init(getHandler: { _ in festival }),
+            districtRepository: districtRepository,
+            checkpointRepository: checkpointRepository
+        )
+
+        let result = try await subject.fetchLaunchFestivalPack(
+            festivalId: festival.id,
+            user: .district(userDistrict.id),
+            now: makeDate(year: 2026, month: 2, day: 22, hour: 12)
+        )
+
+        #expect(result.districts == [activeDistrict])
+        #expect(!result.isLoginAllowed)
+        #expect(result.checkpoints.isEmpty)
+        #expect(districtRepository.getCallCount == 0)
+        #expect(districtRepository.queryCallCount == 1)
+        #expect(checkpointRepository.queryCallCount == 0)
+    }
+
+    @Test
+    func fetchLaunchFestivalPack_正常_所属地区が見つからない町管理者はログイン不可() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let districtRepository = DistrictRepositoryMock(
+            getHandler: { _ in nil },
+            queryHandler: { _ in [] }
+        )
+        let subject = make(
+            festivalRepository: .init(getHandler: { _ in festival }),
+            districtRepository: districtRepository
+        )
+
+        let result = try await subject.fetchLaunchFestivalPack(
+            festivalId: festival.id,
+            user: .district("district-missing"),
+            now: makeDate(year: 2026, month: 2, day: 22, hour: 12)
+        )
+
+        #expect(result.districts.isEmpty)
+        #expect(!result.isLoginAllowed)
+        #expect(districtRepository.queryCallCount == 1)
+        #expect(districtRepository.getCallCount == 1)
     }
 
     @Test
@@ -491,6 +561,43 @@ struct SceneUsecaseTest {
         #expect(routeRepository.queryByEditionCallCount == 1)
         #expect(pointRepository.queryCallCount == 0)
         #expect(passageRepository.queryCallCount == 0)
+    }
+
+    @Test("非参加町の町管理者はGuest相当のルート取得範囲になる")
+    func fetchLaunchDistrictPack_非参加町はGuest相当() async throws {
+        let now = makeDate(year: 2026, month: 2, day: 22, hour: 12)
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let edition = Edition(id: "edition-2026", festivalId: district.festivalId, year: 2026)
+        let period = Period.mock(
+            id: "period-1", editionId: edition.id, date: .from(now), start: .init(hour: 11, minute: 0),
+            end: .init(hour: 13, minute: 0))
+        let adminRoute = Route.mock(id: "admin-route", districtId: district.id, periodId: period.id, visibility: .admin)
+        let publicRoute = Route.mock(
+            id: "public-route", districtId: district.id, periodId: period.id, visibility: .route)
+        let point = Point.mock(id: "point-1", routeId: publicRoute.id, time: .init(hour: 12, minute: 34))
+        let subject = make(
+            districtRepository: .init(getHandler: { _ in district }),
+            activeEditionRepository: .init(getHandler: { _ in
+                ActiveEdition(festivalId: district.festivalId, editionId: edition.id)
+            }),
+            editionRepository: .init(getHandler: { _ in edition }),
+            periodRepository: .init(queryByEditionHandler: { _ in [period] }),
+            performanceRepository: .init(queryHandler: { _ in [] }),
+            routeRepository: .init(queryByEditionHandler: { _, _ in [adminRoute, publicRoute] }),
+            pointRepository: .init(queryHandler: { _ in [point] }),
+            passageRepository: .init(queryHandler: { _ in [] })
+        )
+
+        let result = try await subject.fetchLaunchDistrictPack(
+            districtId: district.id,
+            user: .district(district.id),
+            now: now
+        )
+
+        #expect(result.routes == [publicRoute])
+        #expect(result.currentRouteId == publicRoute.id)
+        #expect(result.points.first?.time == nil)
     }
 
     @Test

@@ -8,13 +8,29 @@ import Testing
 struct DistrictUsecaseTest {
     @Test
     func query_正常() async throws {
-        let districts = [District.mock(id: "district-1", festivalId: "festival-1")]
+        var inactiveDistrict = District.mock(id: "district-2", festivalId: "festival-1")
+        inactiveDistrict.isActive = false
+        let districts = [District.mock(id: "district-1", festivalId: "festival-1"), inactiveDistrict]
         let repository = DistrictRepositoryMock(queryHandler: { _ in districts })
         let subject = make(
             districtRepository: repository
         )
 
-        let result = try await subject.query(by: "festival-1")
+        let result = try await subject.query(by: "festival-1", user: .guest)
+
+        #expect(result == [districts[0]])
+        #expect(repository.queryCallCount == 1)
+    }
+
+    @Test
+    func query_正常_対象祭の本部は非参加地区を含む全件を返す() async throws {
+        var inactiveDistrict = District.mock(id: "district-2", festivalId: "festival-1")
+        inactiveDistrict.isActive = false
+        let districts = [District.mock(id: "district-1", festivalId: "festival-1"), inactiveDistrict]
+        let repository = DistrictRepositoryMock(queryHandler: { _ in districts })
+        let subject = make(districtRepository: repository)
+
+        let result = try await subject.query(by: "festival-1", user: .headquarter("festival-1"))
 
         #expect(result == districts)
         #expect(repository.queryCallCount == 1)
@@ -52,7 +68,7 @@ struct DistrictUsecaseTest {
                 }
             }
 
-            #expect(await repository.putItems.isEmpty)
+            #expect(await repository.updateItems.isEmpty)
             #expect(await repository.storedDistrict(id: current.id)?.image == oldImage)
             #expect(await imageStorage.publishCalls.isEmpty)
         }
@@ -94,7 +110,7 @@ struct DistrictUsecaseTest {
 
         #expect(await imageStorage.validationKeys == [temporaryKey])
         #expect(await imageStorage.publishCalls.isEmpty)
-        #expect(await repository.putItems.isEmpty)
+        #expect(await repository.updateItems.isEmpty)
         #expect(await repository.storedDistrict(id: current.id)?.image == oldImage)
     }
 
@@ -132,7 +148,7 @@ struct DistrictUsecaseTest {
                 }
             }
 
-            #expect(await repository.putItems.isEmpty)
+            #expect(await repository.updateItems.isEmpty)
             #expect(await repository.storedDistrict(id: current.id)?.image == oldImage)
             #expect(await imageStorage.validationKeys.isEmpty)
             #expect(await imageStorage.publishCalls.isEmpty)
@@ -222,6 +238,7 @@ struct DistrictUsecaseTest {
         #expect(manager.createCallCount == 1)
         #expect(lastCalledFestivalId == festival.id)
         #expect(posted?.id == expectedDistrictId)
+        #expect(posted?.isActive == true)
         #expect(result.district.id == expectedDistrictId)
         #expect(result.performances.isEmpty)
     }
@@ -370,8 +387,8 @@ struct DistrictUsecaseTest {
                 lastCalledGetId = id
                 return current
             },
-            putHandler: { id, item in
-                lastCalledPutId = id
+            updateHandler: { item in
+                lastCalledPutId = item.id
                 merged = item
                 return item
             }
@@ -420,12 +437,13 @@ struct DistrictUsecaseTest {
         #expect(merged?.order == 9)
         #expect(merged?.group == "A")
         #expect(merged?.isEditable == false)
+        #expect(merged?.isActive == current.isActive)
         #expect(result.district.order == 9)
         #expect(result.district.name == "new")
         #expect(lastCalledGetId == current.id)
         #expect(lastCalledPutId == current.id)
         #expect(districtRepository.getCallCount == 1)
-        #expect(districtRepository.putCallCount == 1)
+        #expect(districtRepository.updateCallCount == 1)
         #expect(periodRepository.queryByYearCallCount == 2)
         #expect(routeRepository.queryByYearCallCount == 1)
         #expect(routeRepository.putCallCount == 2)
@@ -442,7 +460,7 @@ struct DistrictUsecaseTest {
 
         let districtRepository = DistrictRepositoryMock(
             getHandler: { _ in current },
-            putHandler: { _, _ in incoming }
+            updateHandler: { _ in incoming }
         )
         let routeRepository = RouteRepositoryMock(
             queryByYearHandler: { _, _ in
@@ -476,10 +494,11 @@ struct DistrictUsecaseTest {
     @Test
     func put_正常_本部権限は管理項目のみ反映() async throws {
         let current = District.mock(id: "district-1", festivalId: "festival-1", name: "old", visibility: .all)
-        var incoming = District.mock(id: current.id, festivalId: current.festivalId, name: "new", visibility: .admin)
+        var incoming = District.mock(id: current.id, festivalId: "festival-other", name: "new", visibility: .admin)
         incoming.order = 5
         incoming.group = "B"
         incoming.isEditable = false
+        incoming.isActive = false
         var merged: District?
         var lastCalledGetId: String?
         var lastCalledPutId: String?
@@ -488,8 +507,8 @@ struct DistrictUsecaseTest {
                 lastCalledGetId = id
                 return current
             },
-            putHandler: { id, item in
-                lastCalledPutId = id
+            updateHandler: { item in
+                lastCalledPutId = item.id
                 merged = item
                 return item
             }
@@ -507,12 +526,49 @@ struct DistrictUsecaseTest {
         #expect(merged?.order == 5)
         #expect(merged?.group == "B")
         #expect(merged?.isEditable == false)
+        #expect(merged?.isActive == false)
+        #expect(merged?.festivalId == current.festivalId)
         #expect(result.order == 5)
         #expect(result.id == current.id)
         #expect(lastCalledGetId == current.id)
         #expect(lastCalledPutId == current.id)
         #expect(districtRepository.getCallCount == 1)
-        #expect(districtRepository.putCallCount == 1)
+        #expect(districtRepository.updateCallCount == 1)
+    }
+
+    @Test
+    func put_異常_保存済み祭典が異なる本部はpayloadの祭典IDで権限を得られない() async {
+        let current = District.mock(id: "district-1", festivalId: "festival-owner")
+        let incoming = District.mock(id: current.id, festivalId: "festival-attacker")
+        let repository = DistrictRepositoryMock(getHandler: { _ in current })
+        let subject = make(districtRepository: repository)
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            _ = try await subject.put(
+                id: current.id,
+                district: incoming,
+                user: .headquarter("festival-attacker")
+            )
+        }
+
+        #expect(repository.getCallCount == 1)
+        #expect(repository.updateCallCount == 0)
+    }
+
+    @Test("非参加町管理者の更新は副作用より前に401で拒否する")
+    func put_非参加地区は401で拒否() async {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let repository = DistrictRepositoryMock(getHandler: { _ in district }, updateHandler: { $0 })
+        let subject = make(districtRepository: repository)
+        let pack = DistrictPack(district: district, performances: [])
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            _ = try await subject.put(id: district.id, item: pack, user: .district(district.id))
+        }
+
+        #expect(repository.getCallCount == 1)
+        #expect(repository.updateCallCount == 0)
     }
 
     @Test
@@ -523,7 +579,7 @@ struct DistrictUsecaseTest {
         )
 
         await #expect(throws: TestError.intentional) {
-            _ = try await subject.query(by: "festival-1")
+            _ = try await subject.query(by: "festival-1", user: .guest)
         }
     }
 }
