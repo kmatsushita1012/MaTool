@@ -25,8 +25,9 @@ extension AppState {
 
     func routeState(for routeId: Route.ID?) -> RouteState? {
         guard let routeId,
-              let routeState,
-              routeState.route.id == routeId else { return nil }
+            let routeState,
+            routeState.route.id == routeId
+        else { return nil }
         return routeState
     }
 
@@ -41,8 +42,9 @@ extension AppState {
 
     func performance(id: Performance.ID?, districtId: District.ID) -> Performance? {
         guard let id,
-              let districtState,
-              districtState.districtId == districtId else { return nil }
+            let districtState,
+            districtState.districtId == districtId
+        else { return nil }
         return districtState.performances.first { $0.id == id }
     }
 
@@ -59,7 +61,8 @@ extension AppState {
 
     func floatEntry(for districtId: District.ID) -> FloatEntry? {
         guard let location = floatLocation(for: districtId),
-              let district = district(id: districtId) else { return nil }
+            let district = district(id: districtId)
+        else { return nil }
         return FloatEntry(floatLocation: location, district: district)
     }
 
@@ -77,7 +80,8 @@ extension AppState {
         }
 
         guard let districtId,
-              let selectedDistrict = sortedDistricts.first(where: { $0.id == districtId }) else {
+            let selectedDistrict = sortedDistricts.first(where: { $0.id == districtId })
+        else {
             return sortedDistricts.map(\.id)
         }
 
@@ -90,7 +94,8 @@ extension AppState {
 
     func routeEntries(for districtId: District.ID) -> [RouteEntry] {
         guard let districtState,
-              districtState.districtId == districtId else { return [] }
+            districtState.districtId == districtId
+        else { return [] }
         return districtState.routes.compactMap { route in
             guard let period = period(id: route.periodId) else { return nil }
             return RouteEntry(period: period, route: route)
@@ -99,18 +104,20 @@ extension AppState {
 
     func routeEntry(id: Route.ID?, districtId: District.ID) -> RouteEntry? {
         guard let id,
-              let districtState,
-              districtState.districtId == districtId,
-              let route = districtState.routes.first(where: { $0.id == id }),
-              let period = period(id: route.periodId) else { return nil }
+            let districtState,
+            districtState.districtId == districtId,
+            let route = districtState.routes.first(where: { $0.id == id }),
+            let period = period(id: route.periodId)
+        else { return nil }
         return RouteEntry(period: period, route: route)
     }
 
     func pointEntries(for routeId: Route.ID, districtId: District.ID) -> [PointEntry] {
         guard let districtState,
-              districtState.districtId == districtId,
-              let routeState,
-              routeState.route.id == routeId else { return [] }
+            districtState.districtId == districtId,
+            let routeState,
+            routeState.route.id == routeId
+        else { return [] }
         return pointEntries(for: routeState.points, districtId: districtId).sorted {
             $0.point < $1.point
         }
@@ -169,7 +176,6 @@ extension FestivalState {
 
     mutating func upsertPeriod(_ period: Period) {
         periods.removeAll { $0.id == period.id }
-        guard period.date.year == year else { return }
         periods.append(period)
         periods.sort()
     }
@@ -195,7 +201,8 @@ extension FestivalState {
         var latestByDistrict: [District.ID: FloatLocation] = [:]
         for location in locations {
             if let existing = latestByDistrict[location.districtId],
-               existing.timestamp >= location.timestamp {
+                existing.timestamp >= location.timestamp
+            {
                 continue
             }
             latestByDistrict[location.districtId] = location

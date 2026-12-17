@@ -23,10 +23,11 @@ func applyRoutePackResponse(
 ) {
     appState.withLock { current in
         guard let sessionId = context.sessionId,
-              var updated = current,
-              updated.sessionId == sessionId,
-              updated.districtState?.requestId == context.districtRequestId,
-              updated.districtState?.districtId == response.route.districtId else { return }
+            var updated = current,
+            updated.sessionId == sessionId,
+            updated.districtState?.requestId == context.districtRequestId,
+            updated.districtState?.districtId == response.route.districtId
+        else { return }
         updated.routeLoadRequestId = UUID()
         guard updated.period(id: response.route.periodId) != nil else {
             updated.districtState?.removeRoute(id: response.route.id)

@@ -13,7 +13,6 @@ struct TitleView: View {
     var isDismissEnabled: Bool = true
     var font: Font = .largeTitle
     let onDismiss: () -> Void
-    
 
     // UIImageから縦横比を計算（UIImageが取れなければデフォルト比率）
     private var aspectRatio: CGFloat {

@@ -26,7 +26,7 @@ extension DependencyValues {
 protocol DistrictRepositoryProtocol: Sendable {
     func get(id: String) async throws -> District?
     func query(by festivalId: String) async throws -> [District]
-    func put(id: String, item: District) async throws -> District
+    func update(item: District) async throws -> District
     func post(item: District) async throws -> District
 }
 
@@ -36,12 +36,13 @@ struct DistrictRepository: DistrictRepositoryProtocol {
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
-        self.store = storeFactory("matool")
+        self.store = storeFactory()
     }
 
     func get(id: String) async throws -> District? {
         let keys = DRecord.makeKeys(id)
-        let records = try await store.query(indexName: keys.indexName, queryConditions: [keys.pk, keys.sk], as: DRecord.self)
+        let records = try await store.query(
+            indexName: keys.indexName, queryConditions: [keys.pk, keys.sk], as: DRecord.self)
         return records.first?.content
     }
 
@@ -51,13 +52,12 @@ struct DistrictRepository: DistrictRepositoryProtocol {
         return records.map(\.content)
     }
 
-    func put(id: String, item: District) async throws -> District  {
-        let record = DRecord(item)
-        try await store.put(record)
+    func update(item: District) async throws -> District {
+        try await store.put(DRecord(item))
         return item
     }
 
-    func post(item: District) async throws -> District  {
+    func post(item: District) async throws -> District {
         let record = DRecord(item)
         try await store.put(record)
         return item
@@ -67,21 +67,21 @@ struct DistrictRepository: DistrictRepositoryProtocol {
 extension Record where Content == District {
     init(_ item: District) {
         let keys = Self.makeKeys(item.id, festivalId: item.festivalId)
-        self.init(pk: keys.pk,sk: keys.sk, type: Self.type, content: item)
+        self.init(pk: keys.pk, sk: keys.sk, type: Self.type, content: item)
     }
-    
-    static func makeKeys(_ id: String, festivalId: String) -> (pk: String, sk: String){
-        (pk: "\(pkPrefix)\(festivalId)", sk:"\(skPrefix)\(id)")
+
+    static func makeKeys(_ id: String, festivalId: String) -> (pk: String, sk: String) {
+        (pk: "\(pkPrefix)\(festivalId)", sk: "\(skPrefix)\(id)")
     }
-    
-    static func makeKeys(festivalId: String) -> (pk: QueryCondition, sk: QueryCondition){
+
+    static func makeKeys(festivalId: String) -> (pk: QueryCondition, sk: QueryCondition) {
         (pk: .equals("pk", "\(pkPrefix)\(festivalId)"), sk: .beginsWith("sk", "\(skPrefix)"))
     }
-    
+
     static func makeKeys(_ id: String) -> (indexName: String, pk: QueryCondition, sk: QueryCondition) {
         (indexName: "index-TYPE", pk: .equals("type", "\(type)"), sk: .equals("sk", "\(skPrefix)\(id)"))
     }
-    
+
     static let pkPrefix = "FESTIVAL#"
     static let skPrefix = "DISTRICT#"
     static let type = String(describing: District.self).uppercased()

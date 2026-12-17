@@ -37,7 +37,7 @@ struct PublicRouteFeature {
             let district: District
             let location: FloatLocation
         }
-        
+
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
@@ -67,6 +67,7 @@ struct PublicRouteFeature {
         @Shared var mapRegion: MKCoordinateRegion
         @Shared var toast: MapToast?
         var replay: Replay
+        var adBanner: StoreAdBannerFeature.State? = nil
 
         // Navigation
         var detail: Detail?
@@ -88,6 +89,7 @@ struct PublicRouteFeature {
         case replayTapped
         case replayEnded
         case didSeek(Double)
+        case adBanner(StoreAdBannerFeature.Action)
     }
 
     @Dependency(\.mapLocationProvider) var mapLocationProvider
@@ -110,6 +112,12 @@ struct PublicRouteFeature {
                 if let routeId = state.selectedRouteId {
                     state.isRouteLoading = true
                     effects.append(loadRouteEffect(routeId: routeId, appState: state.$appState))
+                }
+                if let adBanner = state.adBanner,
+                    !adBanner.isLoading,
+                    !adBanner.hasLoaded
+                {
+                    effects.append(.send(.adBanner(.load)))
                 }
                 return .merge(effects)
             case .binding:
@@ -141,7 +149,7 @@ struct PublicRouteFeature {
                 return .none
             case .floatFocusTapped:
                 if let coordinate = state.float?.floatLocation.coordinate {
-                    state.$mapRegion.withLock{ $0 = makeRegion(origin: coordinate, spanDelta: spanDelta) }
+                    state.$mapRegion.withLock { $0 = makeRegion(origin: coordinate, spanDelta: spanDelta) }
                     return .none
                 }
                 state.$toast.withLock { $0 = state.locationUnavailableToast }
@@ -182,7 +190,12 @@ struct PublicRouteFeature {
             case .replayEnded:
                 state.replay = .stop
                 return .none
+            case .adBanner:
+                return .none
             }
+        }
+        .ifLet(\.adBanner, action: \.adBanner) {
+            StoreAdBannerFeature()
         }
     }
 
@@ -205,7 +218,7 @@ extension PublicRouteFeature.State {
     var hasDisplayableContent: Bool {
         !routes.isEmpty || float != nil
     }
-    
+
     init(
         districtId: District.ID,
         district: District,
@@ -221,12 +234,16 @@ extension PublicRouteFeature.State {
         self._mapRegion = mapRegion
         self._toast = toast
         self.replay = .initial(routeId)
+        if let festivalId = appState.wrappedValue?.festivalState.festival.id {
+            self.adBanner = StoreAdBannerFeature.State(festivalId: festivalId)
+        }
         let current = appState.wrappedValue
         let district = current?.district(id: districtId)
         let points = current?.routeState(for: routeId)?.points ?? []
         let location = current?.floatLocation(for: districtId)
-        if let mapRegion = makeRegion(points: points, location: location, origin: district?.base, spanDelta: spanDelta) {
-            self.$mapRegion.withLock{ $0 = mapRegion }
+        if let mapRegion = makeRegion(points: points, location: location, origin: district?.base, spanDelta: spanDelta)
+        {
+            self.$mapRegion.withLock { $0 = mapRegion }
         }
     }
 

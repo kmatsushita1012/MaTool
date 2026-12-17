@@ -7,10 +7,8 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 import Shared
 
-@available(iOS 17.0, *)
 struct DistrictEditScreen: View {
     @SwiftUI.Bindable var store: StoreOf<DistrictEditFeature>
 
@@ -19,6 +17,10 @@ struct DistrictEditScreen: View {
             name: Binding(
                 get: { store.district.name },
                 set: { store.send(.binding(.set(\.district.name, $0))) }
+            ),
+            subname: Binding(
+                get: { store.district.subname ?? "" },
+                set: { store.send(.binding(.set(\.district.subname, $0.isEmpty ? nil : $0))) }
             ),
             description: Binding(
                 get: { store.district.description ?? "" },
@@ -41,34 +43,30 @@ struct DistrictEditScreen: View {
         )
         .sheet(isPresented: $store.isImageEditPresented) {
             NavigationStack {
-                ImageEditContentView(
-                    store: store.scope(state: \.imageEdit, action: \.imageEdit),
-                    onClose: { store.send(.imageEditDismissTapped) }
-                )
+                ImageEditScreen(store: store.scope(state: \.imageEdit, action: \.imageEdit))
             }
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(store.imageEdit.isUploading)
         }
-        .dismissible(backButton: false, edgeSwipe: false)
         .navigationDestination(item: $store.scope(state: \.destination?.base, action: \.destination.base)) { store in
-            DistrictBaseEditView(store: store)
+            MapCoordinatePickerScreen(store: store)
         }
         .navigationDestination(item: $store.scope(state: \.destination?.area, action: \.destination.area)) { store in
             DistrictAreaEditView(store: store)
         }
-        .navigationDestination(item: $store.scope(state: \.destination?.performance, action: \.destination.performance)) { store in
+        .navigationDestination(item: $store.scope(state: \.destination?.performance, action: \.destination.performance))
+        { store in
             PerformanceEditView(store: store)
         }
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias DistrictEditView = DistrictEditScreen
 
-@available(iOS 17.0, *)
 struct DistrictEditContentView<VisibilityValue: Hashable & CaseIterable>: View {
     @Binding var name: String
+    @Binding var subname: String
     @Binding var description: String
     @Binding var visibility: VisibilityValue
     let visibilityLabel: (VisibilityValue) -> String
@@ -90,27 +88,22 @@ struct DistrictEditContentView<VisibilityValue: Hashable & CaseIterable>: View {
             ) {
                 TextField("町名を入力", text: $name)
             }
+            Section(header: Text("副称")) {
+                TextField("", text: $subname)
+            }
             Section(header: Text("紹介文")) {
                 TextEditor(text: $description)
                     .frame(height: 120)
             }
-            Section(header: Text("紹介画像")) {
-                Button("画像を変更", systemImage: "photo", action: onImageEditTapped)
+            Section {
+                Button("写真を選択", systemImage: "photo", action: onImageEditTapped)
                     .disabled(isSaving)
-            }
-            Section(header: Text("会所")) {
-                Button(action: onBaseTapped) {
-                    Label("地図で選択", systemImage: "map")
-                        .font(.body)
-                }
-                .disabled(isSaving)
-            }
-            Section(header: Text("町域")) {
-                Button(action: onAreaTapped) {
-                    Label("地図で選択", systemImage: "map")
-                        .font(.body)
-                }
-                .disabled(isSaving)
+
+                Button("会所を選択", systemImage: "mappin", action: onBaseTapped)
+                    .disabled(isSaving)
+
+                Button("町域を選択", systemImage: "mappin.and.ellipse", action: onAreaTapped)
+                    .disabled(isSaving)
             }
             Section(header: Text("ルート"), footer: Text("最新年の全てのルートの公開範囲が変更されます")) {
                 Picker("デフォルトの公開範囲", selection: $visibility) {
@@ -148,6 +141,7 @@ struct DistrictEditContentView<VisibilityValue: Hashable & CaseIterable>: View {
 
     DistrictEditContentView(
         name: .constant(""),
+        subname: .constant(""),
         description: .constant(""),
         visibility: .constant(visibility),
         visibilityLabel: { $0.label },

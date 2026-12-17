@@ -7,25 +7,23 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 import Shared
 
-@available(iOS 17.0, *)
 struct PointEditView: View {
-    
+
     @Dependency(\.values.isLiquidGlassEnabled) var isLiquidGlassEnabled: Bool
     @SwiftUI.Bindable var store: StoreOf<PointEditFeature>
-    
+
     var body: some View {
         Form {
             Section {
                 Picker("地点の種類", selection: $store.pointType) {
-                    ForEach(store.validTypes, id: \.self){ type in
+                    ForEach(store.validTypes, id: \.self) { type in
                         Text(type.text).tag(type)
                     }
                 }
                 .pickerStyle(.menu)
-                
+
                 switch store.pointType {
                 case .checkpoint:
                     checkpoint
@@ -37,21 +35,21 @@ struct PointEditView: View {
                     EmptyView()
                 }
             }
-            
+
             Section {
                 Toggle("ここから色を変更", isOn: $store.point.isBoundary)
             } footer: {
                 Text("経路が重なって見にくい場合は、この地点から表示色を変更できます。")
             }
-            
+
             Section {
-                Button("この地点を移動", systemImage: "arrow.up.right"){
+                Button("この地点を移動", systemImage: "arrow.up.right") {
                     store.send(.moveTapped)
                 }
-                Button("この地点の前に新しい地点を挿入", systemImage: "arrow.turn.left.up"){
+                Button("この地点の前に新しい地点を挿入", systemImage: "arrow.turn.left.up") {
                     store.send(.insertBeforeTapped)
                 }
-                Button("この地点の後に新しい地点を挿入", systemImage: "arrow.turn.right.up"){
+                Button("この地点の後に新しい地点を挿入", systemImage: "arrow.turn.right.up") {
                     store.send(.insertAfterTapped)
                 }
             } footer: {
@@ -79,66 +77,49 @@ struct PointEditView: View {
             }
         }
     }
-    
+
     @ViewBuilder
     var checkpoint: some View {
-        if #available(iOS 18.0, *) {
-            Picker("交差点の種類", selection: $store.point.checkpointId) {
-                checkpointPickerContent
-            } currentValueLabel: {
-                Text(store.selectedCheckpoint?.name ?? "未選択")
-            }
-            .pickerStyle(.menu)
-        } else {
-            Picker("交差点の種類", selection: $store.point.checkpointId) {
-               checkpointPickerContent
-            }
-            .pickerStyle(.menu)
+        Picker("交差点の種類", selection: $store.point.checkpointId) {
+            checkpointPickerContent
+        } currentValueLabel: {
+            Text(store.selectedCheckpoint?.name ?? "未選択")
         }
+        .pickerStyle(.menu)
         timePicker
     }
-    
+
     @ViewBuilder
     var checkpointPickerContent: some View {
-        ForEach(store.checkpoints){ checkpoint in
+        ForEach(store.checkpoints) { checkpoint in
             Text(checkpoint.name).tag(Optional(checkpoint.id))
         }
     }
-    
+
     @ViewBuilder
     var performance: some View {
-        if #available(iOS 18.0, *) {
-            Picker("余興の種類", selection: $store.point.performanceId) {
-                performancePickerContent
-            } currentValueLabel: {
-                Text(store.selectedPerformance?.name ?? "未選択")
-            }
-            .pickerStyle(.menu)
-        } else {
-            Picker(
-                "余興の種類",
-                selection: $store.point.performanceId
-            ) {
-                performancePickerContent
-            }
-            .pickerStyle(.menu)
+        Picker("余興の種類", selection: $store.point.performanceId) {
+            performancePickerContent
+        } currentValueLabel: {
+            Text(store.selectedPerformance?.name ?? "未選択")
         }
+        .pickerStyle(.menu)
         optionalTimePicker
     }
-    
+
     @ViewBuilder
     var performancePickerContent: some View {
-        ForEach(store.performances){ performance in
+        ForEach(store.performances) { performance in
             Text(performance.name).tag(Optional(performance.id))
         }
     }
-    
+
     @ViewBuilder
     var timePicker: some View {
         TimePicker("時刻を選択", selection: $store.point.time.unwrapped)
-        .datePickerStyle(.compact)
+            .datePickerStyle(.compact)
     }
-    
+
     @ViewBuilder
     var optionalTimePicker: some View {
         Toggle("時刻を設定", isOn: $store.point.time.toggle)

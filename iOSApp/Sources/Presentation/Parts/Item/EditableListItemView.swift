@@ -8,17 +8,17 @@ import SwiftUI
 
 struct EditableListItemView: View {
     let text: String
-    let onEdit: ()->Void
-    let onDelete: ()->Void
-    
-    init (text: String, onEdit: @escaping ()->Void, onDelete: @escaping ()->Void){
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    init(text: String, onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) {
         self.text = text
         self.onEdit = onEdit
         self.onDelete = onDelete
     }
-    
+
     var body: some View {
-        HStack{
+        HStack {
             Text(text)
             Spacer()
             Button(role: .destructive) {
@@ -28,7 +28,7 @@ struct EditableListItemView: View {
             }
             .tint(.red)
             .buttonStyle(BorderlessButtonStyle())
-            .padding(.horizontal,4)
+            .padding(.horizontal, 4)
             Button {
                 onEdit()
             } label: {
@@ -36,7 +36,7 @@ struct EditableListItemView: View {
             }
             .tint(.blue)
             .buttonStyle(BorderlessButtonStyle())
-            .padding(.horizontal,4)
+            .padding(.horizontal, 4)
         }
     }
 }

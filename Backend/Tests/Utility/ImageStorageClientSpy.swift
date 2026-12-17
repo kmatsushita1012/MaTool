@@ -23,9 +23,11 @@ actor ImageStorageClientSpy: ImageStorageClientProtocol {
     func validateTemporaryImage(key: String) async throws {
         validationKeys.append(key)
         events.append("validate:\(key)")
-        if validationFailures.contains(key) || temporaryImageData[key].map({
-            !UploadedJPEGValidator.isValid(contentType: "image/jpeg", contentLength: $0.count, data: $0)
-        }) == true {
+        if validationFailures.contains(key)
+            || temporaryImageData[key].map({
+                !UploadedJPEGValidator.isValid(contentType: "image/jpeg", contentLength: $0.count, data: $0)
+            }) == true
+        {
             throw Error.badRequest("テスト用の一時画像検証エラー")
         }
     }

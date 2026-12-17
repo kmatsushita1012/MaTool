@@ -7,66 +7,68 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct HeadquarterDistrictDetailView: View {
     @SwiftUI.Bindable var store: StoreOf<HeadquarterDistrictDetailFeature>
-    
+
     var body: some View {
         List {
             Section {
                 LabeledContent("順序") {
-                    TextField("（1始まりの整数）" ,value: $store.displayedOrder, format: .number)
+                    TextField("（1始まりの整数）", value: $store.displayedOrder, format: .number)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                 }
                 LabeledContent("ブロック") {
-                    TextField("（任意）" , text: $store.district.group.nonOptional)
+                    TextField("（任意）", text: $store.district.group.nonOptional)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
                 }
                 Toggle("ルート更新を停止", isOn: $store.district.isEditable.inverted)
+                Toggle("祭に参加", isOn: $store.district.isActive)
 
             } footer: {
                 Text("編集する際は右上の「編集」ボタンを押してください。")
             }
             .disabled(!store.isEditable)
-            Section(header: Text("ルート")) {
-                ForEach(store.routes) { pair in
-                    let statusText: String? = {
-                        guard let route = pair.route,
-                              store.routeDrafts[route.id] != nil else { return nil }
-                        return "修正済"
-                    }()
-                    RouteSlotView(
-                        pair,
-                        statusText: statusText
-                    ) {
-                        store.send(.routeSelected(pair))
+            if store.canManageOperations {
+                Section(header: Text("ルート")) {
+                    ForEach(store.routes) { pair in
+                        let statusText: String? = {
+                            guard let route = pair.route,
+                                store.routeDrafts[route.id] != nil
+                            else { return nil }
+                            return "修正済"
+                        }()
+                        RouteSlotView(
+                            pair,
+                            statusText: statusText
+                        ) {
+                            store.send(.routeSelected(pair))
+                        }
+                        .disabled(store.isLoading)
                     }
+                    Button("修正をリセット") {
+                        store.send(.resetDraftsTapped)
+                    }
+                    .disabled(store.routeDrafts.isEmpty)
                     .disabled(store.isLoading)
                 }
-                Button("修正をリセット") {
-                    store.send(.resetDraftsTapped)
-                }
-                .disabled(store.routeDrafts.isEmpty)
-                .disabled(store.isLoading)
-            }
-            Section {
-                loadingButton(
-                    "提出資料出力",
-                    showsProgress: store.isSubmissionExportLoading,
-                    isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
-                ) {
-                    store.send(.batchExportTapped)
-                }
-                loadingButton(
-                    "行動表出力",
-                    showsProgress: store.isTableExportLoading,
-                    isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
-                ) {
-                    store.send(.tableExportTapped)
+                Section {
+                    loadingButton(
+                        "提出資料出力",
+                        showsProgress: store.isSubmissionExportLoading,
+                        isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
+                    ) {
+                        store.send(.batchExportTapped)
+                    }
+                    loadingButton(
+                        "行動表出力",
+                        showsProgress: store.isTableExportLoading,
+                        isDisabled: store.isSubmissionExportLoading || store.isTableExportLoading
+                    ) {
+                        store.send(.tableExportTapped)
+                    }
                 }
             }
             Section {
@@ -83,6 +85,9 @@ struct HeadquarterDistrictDetailView: View {
         .navigationTitle(store.district.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarCancelButton {
+                store.send(.closeTapped)
+            }
             if store.isEditable {
                 ToolbarSaveButton(
                     isDisabled: store.isLoading && !store.isSaving,
@@ -92,31 +97,34 @@ struct HeadquarterDistrictDetailView: View {
                 }
             } else {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("編集"){
+                    Button("編集") {
                         store.send(.editTapped)
                     }
                 }
             }
-            
+
         }
-        .sheet(item: $store.url){ url in
+        .sheet(item: $store.url) { url in
             ShareSheet(item: url)
         }
-        .navigationDestination(
+        .fullScreenCover(
             item: $store.scope(state: \.destination?.route, action: \.destination.route)
         ) { store in
-            RouteEditView(store: store)
+            NavigationStack {
+                RouteEditView(store: store)
+            }
         }
-        .navigationDestination(
+        .fullScreenCover(
             item: $store.scope(state: \.destination?.reissue, action: \.destination.reissue)
         ) { store in
-            DistrictReissueView(store: store)
+            NavigationStack {
+                DistrictReissueView(store: store)
+            }
         }
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 private extension HeadquarterDistrictDetailView {
     @ViewBuilder
     func loadingButton(

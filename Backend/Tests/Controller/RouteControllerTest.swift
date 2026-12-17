@@ -4,6 +4,33 @@ import Testing
 @testable import Backend
 
 struct RouteControllerTest {
+    @Test("履歴取得は地区・Edition・認証情報をUsecaseに渡す")
+    func history_正常() async throws {
+        let expected = RouteHistoryResponse(editions: [])
+        var arguments: [String] = []
+        let mock = RouteUsecaseMock(historyHandler: { districtId, editionId, user in
+            arguments = [districtId, editionId]
+            #expect(user == .district("district-1"))
+            return expected
+        })
+        var request = Application.Request.make(
+            method: .get, path: "/v1/districts/district-1/route-history",
+            parameters: ["districtId": "district-1", "editionId": "edition-1"])
+        request.user = .district("district-1")
+        let response = try await make(usecase: mock).history(request, next: next)
+        #expect(try RouteHistoryResponse.from(response.body) == expected)
+        #expect(arguments == ["district-1", "edition-1"])
+    }
+
+    @Test("履歴取得はEdition指定がなければ拒否する")
+    func history_Edition未指定() async {
+        let request = Application.Request.make(
+            method: .get, path: "/v1/districts/district-1/route-history", parameters: ["districtId": "district-1"])
+        await #expect(throws: Error.badRequest("Editionの指定が必要です。")) {
+            _ = try await make().history(request, next: next)
+        }
+    }
+
     @Test
     func get_正常() async throws {
         let pack = RoutePack.mock(route: .mock(id: "route-1", districtId: "district-1"))
@@ -16,7 +43,8 @@ struct RouteControllerTest {
         })
         let subject = make(usecase: mock)
 
-        var request = Application.Request.make(method: .get, path: "/routes/route-1", parameters: ["routeId": "route-1"])
+        var request = Application.Request.make(
+            method: .get, path: "/routes/route-1", parameters: ["routeId": "route-1"])
         request.user = .district("district-1")
 
         let response = try await subject.get(request, next: next)
@@ -47,7 +75,7 @@ struct RouteControllerTest {
 
         var request = Application.Request.make(
             method: .get,
-            path: "/districts/district-1/routes/latest",
+            path: "/v2/districts/district-1/routes",
             parameters: ["districtId": "district-1", "year": "latest"]
         )
         request.user = .district("district-1")
@@ -79,7 +107,7 @@ struct RouteControllerTest {
 
         let request = Application.Request.make(
             method: .get,
-            path: "/districts/district-1/routes/2026",
+            path: "/v2/districts/district-1/routes",
             parameters: ["districtId": "district-1", "year": "2026"]
         )
         _ = try await subject.query(request, next: next)
@@ -150,7 +178,8 @@ struct RouteControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .delete, path: "/routes/route-1", parameters: ["routeId": "route-1"])
+        let request = Application.Request.make(
+            method: .delete, path: "/routes/route-1", parameters: ["routeId": "route-1"])
         let response = try await subject.delete(request, next: next)
 
         #expect(response.statusCode == 200)
@@ -162,7 +191,8 @@ struct RouteControllerTest {
     func get_異常_ユースケースエラー透過() async {
         let mock = RouteUsecaseMock(getHandler: { _, _ in throw TestError.intentional })
         let subject = make(usecase: mock)
-        let request = Application.Request.make(method: .get, path: "/routes/route-1", parameters: ["routeId": "route-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/routes/route-1", parameters: ["routeId": "route-1"])
 
         await #expect(throws: TestError.intentional) {
             _ = try await subject.get(request, next: next)

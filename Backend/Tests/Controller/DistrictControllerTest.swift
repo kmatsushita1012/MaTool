@@ -14,7 +14,8 @@ struct DistrictControllerTest {
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
         let response = try await subject.get(request, next: next)
         let actual = try DistrictPack.from(response.body)
 
@@ -27,19 +28,23 @@ struct DistrictControllerTest {
     func query_正常() async throws {
         let expected = [District.mock(id: "district-1", festivalId: "festival-1")]
         var lastCalledFestivalId: String?
-        let mock = DistrictUsecaseMock(queryHandler: { festivalId in
+        var lastCalledUser: UserRole?
+        let mock = DistrictUsecaseMock(queryHandler: { festivalId, user in
             lastCalledFestivalId = festivalId
+            lastCalledUser = user
             return expected
         })
         let subject = make(usecase: mock)
 
-        let request = Application.Request.make(method: .get, path: "/festivals/festival-1/districts", parameters: ["festivalId": "festival-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/festivals/festival-1/districts", parameters: ["festivalId": "festival-1"])
         let response = try await subject.query(request, next: next)
         let actual = try [District].from(response.body)
 
         #expect(response.statusCode == 200)
         #expect(actual == expected)
         #expect(lastCalledFestivalId == "festival-1")
+        #expect(lastCalledUser == .guest)
     }
 
     @Test
@@ -178,7 +183,8 @@ struct DistrictControllerTest {
     func get_異常_ユースケースエラー透過() async {
         let mock = DistrictUsecaseMock(getHandler: { _ in throw TestError.intentional })
         let subject = make(usecase: mock)
-        let request = Application.Request.make(method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
+        let request = Application.Request.make(
+            method: .get, path: "/districts/district-1", parameters: ["districtId": "district-1"])
 
         await #expect(throws: TestError.intentional) {
             _ = try await subject.get(request, next: next)

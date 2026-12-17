@@ -9,16 +9,16 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .library(name: "Shared", targets: ["Shared"]),
+        .library(name: "Shared", targets: ["Shared"])
     ],
     dependencies: [
-        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0"),
+        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0")
     ],
     targets: [
         .target(
             name: "Shared",
             dependencies: [
-                .product(name: "CasePaths", package: "swift-case-paths"),
+                .product(name: "CasePaths", package: "swift-case-paths")
             ],
             path: "Sources"
         ),
@@ -26,6 +26,6 @@ let package = Package(
             name: "SharedTests",
             dependencies: ["Shared"],
             path: "Tests"
-        ),
+        )
     ]
 )

@@ -8,13 +8,13 @@ import Dependencies
 import Foundation
 
 extension DependencyValues {
-  var values: ConstantValues {
-    get { self[ConstantValues.self] }
-    set { self[ConstantValues.self] = newValue }
-  }
+    var values: ConstantValues {
+        get { self[ConstantValues.self] }
+        set { self[ConstantValues.self] = newValue }
+    }
 }
 
-struct ConstantValues:Sendable {
+struct ConstantValues: Sendable {
     let apiBaseUrl: String
     let appStatusUrl: String
     let defaultFestivalKey: String
@@ -27,6 +27,41 @@ struct ConstantValues:Sendable {
     let admobAppId: String?
     let publicMapInterstitialAdUnitId: String?
     let publicMapBannerAdUnitId: String?
+    let storeCreditProductId500: String?
+    let storeCreditProductId1000: String?
+
+    init(
+        apiBaseUrl: String,
+        appStatusUrl: String,
+        defaultFestivalKey: String,
+        defaultDistrictKey: String,
+        loginIdKey: String,
+        hasLaunchedBeforeKey: String,
+        userGuideUrl: String,
+        contactURL: String,
+        isLiquidGlassEnabled: Bool,
+        admobAppId: String?,
+        publicMapInterstitialAdUnitId: String?,
+        publicMapBannerAdUnitId: String?,
+        storeCreditProductId500: String?,
+        storeCreditProductId1000: String?
+    ) {
+        self.apiBaseUrl = apiBaseUrl
+        self.appStatusUrl = appStatusUrl
+        self.defaultFestivalKey = defaultFestivalKey
+        self.defaultDistrictKey = defaultDistrictKey
+        self.loginIdKey = loginIdKey
+        self.hasLaunchedBeforeKey = hasLaunchedBeforeKey
+        self.userGuideUrl = userGuideUrl
+        self.contactURL = contactURL
+        self.isLiquidGlassEnabled = isLiquidGlassEnabled
+        self.admobAppId = admobAppId
+        self.publicMapInterstitialAdUnitId = publicMapInterstitialAdUnitId
+        self.publicMapBannerAdUnitId = publicMapBannerAdUnitId
+        self.storeCreditProductId500 = storeCreditProductId500
+        self.storeCreditProductId1000 = storeCreditProductId1000
+    }
+
 }
 
 extension ConstantValues: DependencyKey {
@@ -36,6 +71,25 @@ extension ConstantValues: DependencyKey {
     private static let admobAppIdKey = "MATOOL_ADMOB_APP_ID"
     private static let publicMapInterstitialAdUnitIdKey = "MATOOL_PUBLIC_MAP_INTERSTITIAL_AD_UNIT_ID"
     private static let publicMapBannerAdUnitIdKey = "MATOOL_PUBLIC_MAP_BANNER_AD_UNIT_ID"
+    private static let storeCreditProductId500Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_500"
+    private static let storeCreditProductId1000Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_1000"
+
+    static let testValue = Self(
+        apiBaseUrl: "",
+        appStatusUrl: "",
+        defaultFestivalKey: "region",
+        defaultDistrictKey: "district",
+        loginIdKey: "login",
+        hasLaunchedBeforeKey: "hasLaunchedBefore",
+        userGuideUrl: "",
+        contactURL: "",
+        isLiquidGlassEnabled: false,
+        admobAppId: nil,
+        publicMapInterstitialAdUnitId: nil,
+        publicMapBannerAdUnitId: nil,
+        storeCreditProductId500: "credit-500",
+        storeCreditProductId1000: "credit-1000"
+    )
 
     private static func value(fromXCConfig key: String) -> String {
         let configName: String = {
@@ -78,7 +132,8 @@ extension ConstantValues: DependencyKey {
         }()
 
         guard let url = Bundle.main.url(forResource: configName, withExtension: "xcconfig"),
-              let content = try? String(contentsOf: url, encoding: .utf8) else {
+            let content = try? String(contentsOf: url, encoding: .utf8)
+        else {
             return nil
         }
 
@@ -86,7 +141,8 @@ extension ConstantValues: DependencyKey {
         let lines = content.components(separatedBy: .newlines)
         guard
             let line = lines.first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(prefix) }),
-            let rawValue = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(in: .whitespacesAndNewlines),
+            let rawValue = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(
+                in: .whitespacesAndNewlines),
             !rawValue.isEmpty
         else {
             return nil
@@ -105,7 +161,8 @@ extension ConstantValues: DependencyKey {
         userGuideUrl: value(fromXCConfig: userGuideUrlKey),
         contactURL: value(fromXCConfig: contactUrlKey),
         isLiquidGlassEnabled: {
-            let uiDesignRequiresCompatibility = Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool ?? false
+            let uiDesignRequiresCompatibility =
+                Bundle.main.object(forInfoDictionaryKey: "UIDesignRequiresCompatibility") as? Bool ?? false
             if #available(iOS 26.0, *), !uiDesignRequiresCompatibility {
                 return true
             } else {
@@ -114,6 +171,8 @@ extension ConstantValues: DependencyKey {
         }(),
         admobAppId: optionalValue(fromXCConfig: admobAppIdKey),
         publicMapInterstitialAdUnitId: optionalValue(fromXCConfig: publicMapInterstitialAdUnitIdKey),
-        publicMapBannerAdUnitId: optionalValue(fromXCConfig: publicMapBannerAdUnitIdKey)
+        publicMapBannerAdUnitId: optionalValue(fromXCConfig: publicMapBannerAdUnitIdKey),
+        storeCreditProductId500: optionalValue(fromXCConfig: storeCreditProductId500Key),
+        storeCreditProductId1000: optionalValue(fromXCConfig: storeCreditProductId1000Key),
     )
 }

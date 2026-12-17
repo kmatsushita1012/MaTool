@@ -7,6 +7,8 @@ private let rootFeatureLogger = Logger(subsystem: Bundle.main.bundleIdentifier ?
 
 enum SceneSessionCancellationID {
     case active
+    case authenticationExpiredEvents
+    case authenticationExpiredSignOut
 }
 
 @Reducer
@@ -16,6 +18,7 @@ struct RootFeature {
         case settings(SettingsFeature)
         case adminDistrict(DistrictDashboardFeature)
         case adminFestival(FestivalDashboardFeature)
+        case advertiserDashboard(AdvertiserDashboardFeature)
     }
 
     @Reducer
@@ -35,6 +38,8 @@ struct RootFeature {
 
         @Shared fileprivate var appState: AppState?
         @Shared var launchState: LaunchState
+        @Shared var storeCreditCatalog: StoreCreditProductCatalog
+        @Shared var sponsorshipProductCatalog: SponsorshipProductCatalog
         var status: StatusCheckResult?
         var didLaunch = false
         var map: PublicMapFeature.State?
@@ -45,6 +50,7 @@ struct RootFeature {
         var isDestinationLoading = false
         var isIntroductionLoading = false
         var isEmergencySignOutLoading = false
+        var isAuthenticationExpiredSignOutLoading = false
 
         var scene: Scene {
             switch launchState {
@@ -59,15 +65,6 @@ struct RootFeature {
             }
         }
 
-        var isAdminLoggedIn: Bool {
-            switch launchState {
-            case .district(let userRole, _), .festival(let userRole):
-                userRole != .guest
-            case .onboarding, .loading, .error:
-                false
-            }
-        }
-
         var errorStatus: StatusCheckResult? {
             if case .error = launchState { status } else { nil }
         }
@@ -79,11 +76,15 @@ struct RootFeature {
         init() {
             self._appState = Shared(value: nil)
             self._launchState = Shared(value: .loading)
+            self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         init(appState: Shared<AppState?>) {
             self._appState = appState
             self._launchState = Shared(value: .loading)
+            self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
+            self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         func makeMapState(userRole: UserRole, currentRouteId: Route.ID? = nil) -> PublicMapFeature.State? {
@@ -113,24 +114,32 @@ struct RootFeature {
     enum Action: Equatable {
         case launch
         case launchFinished(LaunchState, StatusCheckResult?)
+        case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
+        case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
         case statusDismissed
         case map(PublicMapFeature.Action)
         case onboarding(OnboardingFeature.Action)
         case destination(PresentationAction<Destination.Action>)
         case sheet(PresentationAction<Sheet.Action>)
+        case currentLocationTapped
+        case routeTapped(District.ID)
         case settingsPrepared(AppResult<SettingsPreparation>)
         case introductionPrepared(AppResult<IntroSheetPreparation>)
         case alert(PresentationAction<AlertFeature.Action>)
-        case emergencySignOutReceived(VoidAppResult)
+        case emergencySignOutReceived(AppResult<LaunchState>)
+        case authenticationExpiredReceived(AuthenticationExpiredEvent)
+        case authenticationSignOutReceived(ForcedSignOutResult)
     }
 
     @Dependency(LaunchSceneUseCaseKey.self) private var launchSceneUseCase
     @Dependency(FetchFestivalListUseCaseKey.self) private var fetchFestivalListUseCase
     @Dependency(FetchDistrictUseCaseKey.self) private var fetchDistrictUseCase
     @Dependency(GetSceneSelectionUseCaseKey.self) private var getSceneSelectionUseCase
-    @Dependency(LastMainScreenUseCaseKey.self) private var lastMainScreenUseCase
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
+    @Dependency(\.authenticationExpiredEventClient) private var authenticationExpiredEventClient
     @Dependency(\.imageCacheClient) private var imageCacheClient
+    @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
+    @Dependency(\.sponsorshipUsecase) private var sponsorshipUsecase
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
@@ -143,11 +152,104 @@ struct RootFeature {
                 state.destination = nil
                 state.sheet = nil
                 state.$launchState.withLock { $0 = .loading }
-                return .run { [appState = state.$appState] send in
+                let launchEffect = Effect<Action>.run { [appState = state.$appState] send in
                     let (launchState, status) = await launchSceneUseCase(appState: appState)
                     await send(.launchFinished(launchState, status))
                 }
                 .cancellable(id: SceneSessionCancellationID.active, cancelInFlight: true)
+                let authenticationExpiredEffect = Effect<Action>.run {
+                    [authenticationExpiredEventClient] send in
+                    for await event in await authenticationExpiredEventClient.events() {
+                        await send(.authenticationExpiredReceived(event))
+                    }
+                }
+                .cancellable(id: SceneSessionCancellationID.authenticationExpiredEvents, cancelInFlight: true)
+                let productEffect: Effect<Action>
+                if state.storeCreditCatalog.hasAttemptedLoad {
+                    productEffect = .none
+                } else {
+                    state.$storeCreditCatalog.withLock {
+                        $0.hasAttemptedLoad = true
+                        $0.isLoading = true
+                    }
+                    productEffect = .task(Action.storeCreditProductsReceived) {
+                        try await storeCreditUsecase.loadProducts()
+                    }
+                }
+                let sponsorshipProductEffect: Effect<Action>
+                if state.sponsorshipProductCatalog.hasAttemptedLoad {
+                    sponsorshipProductEffect = .none
+                } else {
+                    state.$sponsorshipProductCatalog.withLock {
+                        $0.hasAttemptedLoad = true
+                        $0.isLoading = true
+                    }
+                    sponsorshipProductEffect = .task(Action.sponsorshipProductsReceived) {
+                        try await sponsorshipUsecase.loadProducts()
+                    }
+                }
+                return .merge(launchEffect, authenticationExpiredEffect, productEffect, sponsorshipProductEffect)
+
+            case .storeCreditProductsReceived(.success(let products)):
+                state.$storeCreditCatalog.withLock {
+                    $0.products = products
+                    $0.errorMessage = products.isEmpty ? "購入できる商品がありません。" : nil
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .storeCreditProductsReceived(.failure(let error)):
+                state.$storeCreditCatalog.withLock {
+                    $0.errorMessage = error.message
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipProductsReceived(.success(let products)):
+                state.$sponsorshipProductCatalog.withLock {
+                    $0.products = products
+                    $0.errorMessage = nil
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .sponsorshipProductsReceived(.failure(let error)):
+                state.$sponsorshipProductCatalog.withLock {
+                    $0.errorMessage = error.message
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .map(.sessionNotAllowed):
+                finishSignOut(state: &state, launchState: .festival(.guest))
+                return .none
+
+            case .authenticationExpiredReceived(let event):
+                guard !state.isAuthenticationExpiredSignOutLoading,
+                    let sessionId = state.appState?.sessionId,
+                    let userRole = currentUserRole(state.launchState),
+                    userRole != .guest
+                else { return .none }
+                state.isAuthenticationExpiredSignOutLoading = true
+                let appState = state.$appState
+                return .run { send in
+                    let result = await signOutUseCase.forceSignOut(
+                        appState: appState,
+                        expectedSessionId: sessionId,
+                        accessTokenFingerprint: event.accessTokenFingerprint
+                    )
+                    await send(.authenticationSignOutReceived(result))
+                }
+                .cancellable(id: SceneSessionCancellationID.authenticationExpiredSignOut, cancelInFlight: true)
+
+            case .authenticationSignOutReceived(.completed(let launchState)):
+                state.isAuthenticationExpiredSignOutLoading = false
+                finishSignOut(state: &state, launchState: launchState)
+                return .none
+
+            case .authenticationSignOutReceived(.ignored):
+                state.isAuthenticationExpiredSignOutLoading = false
+                return .none
 
             case .launchFinished(let launchState, let status):
                 state.$launchState.withLock { $0 = launchState }
@@ -156,34 +258,12 @@ struct RootFeature {
                 case .district(let userRole, let routeId):
                     state.map = state.makeMapState(userRole: userRole, currentRouteId: routeId)
                     state.onboarding = nil
-                    if userRole == .guest {
-                        lastMainScreenUseCase.save(nil)
-                        state.destination = nil
-                    } else if lastMainScreenUseCase.load() == .admin {
-                        guard setAdminDestination(state: &state, userRole: userRole) else {
-                            lastMainScreenUseCase.save(.map)
-                            return .none
-                        }
-                    } else {
-                        lastMainScreenUseCase.save(.map)
-                        state.destination = nil
-                    }
+                    state.destination = nil
                     return .none
                 case .festival(let userRole):
                     state.map = state.makeMapState(userRole: userRole)
                     state.onboarding = nil
-                    if userRole == .guest {
-                        lastMainScreenUseCase.save(nil)
-                        state.destination = nil
-                    } else if lastMainScreenUseCase.load() == .admin {
-                        guard setAdminDestination(state: &state, userRole: userRole) else {
-                            lastMainScreenUseCase.save(.map)
-                            return .none
-                        }
-                    } else {
-                        lastMainScreenUseCase.save(.map)
-                        state.destination = nil
-                    }
+                    state.destination = nil
                     return .none
                 case .onboarding:
                     state.map = nil
@@ -198,14 +278,26 @@ struct RootFeature {
                 }
 
             case .map(.delegate(.settingsOrAdminTapped)),
-                 .map(.delegate(.settingsTapped)):
+                .map(.delegate(.settingsTapped)):
                 guard !state.isDestinationLoading && !state.isIntroductionLoading else { return .none }
                 guard let userRole = currentUserRole(state.launchState) else { return .none }
-                if case .map(.delegate(.settingsOrAdminTapped)) = action, userRole != .guest {
-                    guard setAdminDestination(state: &state, userRole: userRole) else { return .none }
-                    lastMainScreenUseCase.save(.admin)
-                    return .none
+
+                if case .map(.delegate(.settingsOrAdminTapped)) = action {
+                    if case .advertiser = userRole {
+                        state.destination = .advertiserDashboard(
+                            AdvertiserDashboardFeature.State(
+                                userRole: userRole,
+                                appState: state.$appState,
+                                storeCreditCatalog: state.$storeCreditCatalog
+                            ))
+                        return .none
+                    }
+                    if userRole != .guest {
+                        guard setAdminDestination(state: &state, userRole: userRole) else { return .none }
+                        return .none
+                    }
                 }
+
                 state.isDestinationLoading = true
                 return .task(Action.settingsPrepared) {
                     let festivals = try await fetchFestivalListUseCase()
@@ -216,8 +308,9 @@ struct RootFeature {
             case .map(.delegate(.emergencySignOutTapped)):
                 guard !state.isEmergencySignOutLoading else { return .none }
                 state.isEmergencySignOutLoading = true
+                let appState = state.$appState
                 return .task(Action.emergencySignOutReceived) {
-                    try await signOutUseCase()
+                    try await signOutUseCase(appState: appState)
                 }
 
             case .emergencySignOutReceived(.failure(let error)):
@@ -225,21 +318,22 @@ struct RootFeature {
                 state.alert = .error("ログアウトに失敗しました。 \(error.message)")
                 return .none
 
-            case .emergencySignOutReceived(.success):
+            case .emergencySignOutReceived(.success(let launchState)):
                 state.isEmergencySignOutLoading = false
-                finishSignOut(state: &state)
+                finishSignOut(state: &state, launchState: launchState)
                 return .none
 
             case .map(.delegate(.introductionTapped)):
                 guard !state.isDestinationLoading && !state.isIntroductionLoading else { return .none }
                 guard let festival = state.appState?.festivalState.festival,
-                      let map = state.map else { return .none }
+                    let map = state.map
+                else { return .none }
                 let initialDistrictID: District.ID?
                 switch map.selectedContent {
                 case .locations:
                     initialDistrictID = nil
-                case .route(let districtId):
-                    initialDistrictID = districtId
+                case .route(let district):
+                    initialDistrictID = district.id
                 }
                 return prepareIntroduction(state: &state, festival: festival, districtId: initialDistrictID)
 
@@ -267,12 +361,13 @@ struct RootFeature {
             case .settingsPrepared(.success(let preparation)):
                 state.isDestinationLoading = false
                 guard let userRole = currentUserRole(state.launchState) else { return .none }
-                state.destination = .settings(SettingsFeature.State(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: userRole,
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    SettingsFeature.State(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: userRole,
+                        appState: state.$appState
+                    ))
                 return .none
 
             case .settingsPrepared(.failure(let error)):
@@ -284,17 +379,19 @@ struct RootFeature {
                 state.isIntroductionLoading = false
                 switch preparation {
                 case .festival(let festival):
-                    state.sheet = .festival(FestivalInfoFeature.State(
-                        festival,
-                        appState: state.$appState
-                    ))
+                    state.sheet = .festival(
+                        FestivalInfoFeature.State(
+                            festival,
+                            appState: state.$appState
+                        ))
                 case .district(let festival, let pack, let locationTimestamp):
-                    state.sheet = .district(DistrictIntroductionRootFeature.State(
-                        pack,
-                        festival: festival,
-                        locationTimestamp: locationTimestamp,
-                        appState: state.$appState
-                    ))
+                    state.sheet = .district(
+                        DistrictIntroductionRootFeature.State(
+                            pack,
+                            festival: festival,
+                            locationTimestamp: locationTimestamp,
+                            appState: state.$appState
+                        ))
                 }
                 return .none
 
@@ -303,60 +400,115 @@ struct RootFeature {
                 state.alert = .error(error.message)
                 return .none
 
-            case .destination(.presented(.settings(.signOutReceived(.success)))),
-                 .destination(.presented(.adminDistrict(.signOutReceived(.success)))),
-                 .destination(.presented(.adminFestival(.signOutReceived(.success)))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(.signOutReceived(.success))))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(.signOutReceived(.success))))))):
-                finishSignOut(state: &state)
-                return .none
-
             case .destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId))))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))):
+                .destination(
+                    .presented(
+                        .advertiserDashboard(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
+                .destination(
+                    .presented(
+                        .adminDistrict(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))),
+                .destination(
+                    .presented(
+                        .adminFestival(
+                            .destination(
+                                .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))):
                 updateMapForSceneSelection(state: &state, userRole: userRole, currentRouteId: routeId)
                 return .none
 
             case .destination(.presented(.settings(.delegate(.participationChanged(let preparation))))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))):
+                .destination(
+                    .presented(
+                        .advertiserDashboard(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
+                .destination(
+                    .presented(
+                        .adminDistrict(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))),
+                .destination(
+                    .presented(
+                        .adminFestival(
+                            .destination(.presented(.settings(.delegate(.participationChanged(let preparation)))))))):
                 let routeId = state.appState?.routeState?.route.id
                 updateMapForSceneSelection(state: &state, userRole: .guest, currentRouteId: routeId)
-                state.destination = .settings(SettingsFeature.State(
-                    selection: preparation.selection,
-                    festivals: preparation.festivals,
-                    userRole: .guest,
-                    appState: state.$appState
-                ))
+                state.destination = .settings(
+                    SettingsFeature.State(
+                        selection: preparation.selection,
+                        festivals: preparation.festivals,
+                        userRole: .guest,
+                        appState: state.$appState
+                    ))
                 return .none
 
             case .destination(.presented(.settings(let settingsAction))),
-                 .destination(.presented(.adminDistrict(.destination(.presented(.settings(let settingsAction)))))),
-                 .destination(.presented(.adminFestival(.destination(.presented(.settings(let settingsAction)))))):
+                .destination(.presented(.advertiserDashboard(.destination(.presented(.settings(let settingsAction)))))),
+                .destination(.presented(.adminDistrict(.destination(.presented(.settings(let settingsAction)))))),
+                .destination(.presented(.adminFestival(.destination(.presented(.settings(let settingsAction)))))):
                 switch settingsAction {
-                case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))),
-                     .destination(.presented(.login(.destination(.presented(.confirmSignIn(.received(.success(let userRole)))))))):
+                case .signOutReceived(.success(let launchState)):
+                    finishSignOut(state: &state, launchState: launchState)
+                    return .none
+                case .destination(.presented(.advertiserAuth(let advertiserAuthAction))):
+                    let userRole: UserRole
+                    switch advertiserAuthAction {
+                    case .received(.success(let role)),
+                        .destination(.presented(.signUp(.received(.success(.signedIn(let role)))))):
+                        userRole = role
+                    default:
+                        return .none
+                    }
+                    guard activateAdvertiserSession(state: &state, userRole: userRole) else {
+                        state.alert = .error("広告主としてログインできませんでした")
+                        return .none
+                    }
+                    return .none
+                case .destination(.presented(.login(.received(.success(.signedIn(let userRole)))))):
                     rootFeatureLogger.info("login success action reached RootFeature")
                     guard activateAdminSession(state: &state, userRole: userRole) else {
                         rootFeatureLogger.error("admin destination activation failed")
-                        lastMainScreenUseCase.save(.map)
                         return .none
                     }
                     rootFeatureLogger.info("admin destination activated")
-                    lastMainScreenUseCase.save(.admin)
+                    return .none
+                case .districtSelectReceived(.success(.notAllowed)),
+                    .destination(.presented(.login(.received(.success(.notAllowed))))),
+                    .destination(
+                        .presented(.login(.destination(.presented(.confirmSignIn(.received(.success(.notAllowed)))))))):
+                    finishSignOut(state: &state, launchState: .festival(.guest))
+                    return .none
+                case .destination(
+                    .presented(
+                        .login(.destination(.presented(.confirmSignIn(.received(.success(.signedIn(let userRole))))))))):
+                    rootFeatureLogger.info("login success action reached RootFeature")
+                    guard activateAdminSession(state: &state, userRole: userRole) else {
+                        rootFeatureLogger.error("admin destination activation failed")
+                        return .none
+                    }
+                    rootFeatureLogger.info("admin destination activated")
                     return .none
                 default:
                     return .none
                 }
 
-            case .destination(.dismiss):
-                if let userRole = currentUserRole(state.launchState), userRole != .guest {
-                    lastMainScreenUseCase.save(.map)
-                }
+            case .destination(.presented(let destinationAction)):
+                guard let launchState = destinationAction.signOutLaunchState else { return .none }
+                finishSignOut(state: &state, launchState: launchState)
                 return .none
 
-            case .destination:
+            case .destination(.dismiss):
                 return .none
+
+            case .currentLocationTapped:
+                state.sheet = nil
+                return .send(.map(.contentSelected(.locations)))
+
+            case .routeTapped(let districtID):
+                state.sheet = nil
+                guard let district = state.appState?.district(id: districtID) else { return .none }
+                return .send(.map(.contentSelected(.route(district))))
 
             case .sheet:
                 return .none
@@ -405,6 +557,26 @@ struct RootFeature {
         }
     }
 
+    @discardableResult
+    private func activateAdvertiserSession(state: inout State, userRole: UserRole) -> Bool {
+        guard case .advertiser = userRole else { return false }
+        let currentRouteId = state.appState?.routeState?.route.id
+        if state.appState?.selectedDistrict != nil {
+            state.$launchState.withLock { $0 = .district(userRole, currentRouteId) }
+        } else {
+            state.$launchState.withLock { $0 = .festival(userRole) }
+        }
+        state.map = state.makeMapState(userRole: userRole, currentRouteId: currentRouteId)
+        state.sheet = nil
+        state.destination = .advertiserDashboard(
+            AdvertiserDashboardFeature.State(
+                userRole: userRole,
+                appState: state.$appState,
+                storeCreditCatalog: state.$storeCreditCatalog
+            ))
+        return true
+    }
+
     private func prepareIntroduction(
         state: inout State,
         festival: Festival,
@@ -436,11 +608,12 @@ struct RootFeature {
     }
 
     @discardableResult
-    private func setAdminDestination(state: inout State, userRole: UserRole) -> Bool {
+    func setAdminDestination(state: inout State, userRole: UserRole) -> Bool {
         switch userRole {
         case .headquarter(let festivalId):
             guard let festival = state.appState?.festivalState.festival,
-                  festival.id == festivalId else {
+                festival.id == festivalId
+            else {
                 state.alert = .error("情報の取得に失敗しました")
                 return false
             }
@@ -453,7 +626,7 @@ struct RootFeature {
             }
             state.destination = .adminDistrict(.init(district, appState: state.$appState))
             return true
-        case .guest:
+        case .guest, .advertiser:
             return false
         }
     }
@@ -466,7 +639,7 @@ struct RootFeature {
             state.$launchState.withLock { $0 = .festival(userRole) }
         case .district:
             state.$launchState.withLock { $0 = .district(userRole, currentRouteId) }
-        case .guest:
+        case .guest, .advertiser:
             state.alert = .error("管理者としてログインできませんでした")
             return false
         }
@@ -501,20 +674,41 @@ struct RootFeature {
 
         if previousRole != .guest, userRole == .guest {
             state.destination = nil
-            lastMainScreenUseCase.save(nil)
         }
     }
 
-    private func finishSignOut(state: inout State) {
-        let currentRouteId = state.appState?.routeState?.route.id
-        let hasSelectedDistrict = state.appState?.selectedDistrict != nil
-        state.$launchState.withLock {
-            $0 = hasSelectedDistrict ? .district(.guest, currentRouteId) : .festival(.guest)
+    private func finishSignOut(state: inout State, launchState: LaunchState) {
+        state.$launchState.withLock { $0 = launchState }
+        switch launchState {
+        case .district(let userRole, let routeId):
+            state.map = state.makeMapState(userRole: userRole, currentRouteId: routeId)
+            state.onboarding = nil
+        case .festival(let userRole):
+            state.map = state.makeMapState(userRole: userRole)
+            state.onboarding = nil
+        case .onboarding:
+            state.map = nil
+            state.onboarding = state.makeOnboardingState()
+        case .loading, .error:
+            state.map = nil
+            state.onboarding = nil
         }
-        state.map = state.makeMapState(userRole: .guest, currentRouteId: currentRouteId)
         state.destination = nil
         state.sheet = nil
-        lastMainScreenUseCase.save(nil)
+    }
+
+}
+
+private extension RootFeature.Destination.Action {
+    var signOutLaunchState: LaunchState? {
+        switch self {
+        case .adminDistrict(.signOutReceived(.success(let launchState))),
+            .adminFestival(.signOutReceived(.success(let launchState))),
+            .advertiserDashboard(.signOutReceived(.success(let launchState))):
+            launchState
+        default:
+            nil
+        }
     }
 }
 

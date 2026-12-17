@@ -7,12 +7,13 @@
 
 import SwiftUI
 import ComposableArchitecture
+import Shared
 
 struct PublicRouteMapView: View {
     @SwiftUI.Bindable var store: StoreOf<PublicRouteFeature>
     @StateObject var replayController: ReplayController
     @Namespace private var namespace
-    
+
     init(store: StoreOf<PublicRouteFeature>) {
         self.store = store
         _replayController = StateObject(
@@ -24,35 +25,38 @@ struct PublicRouteMapView: View {
             )
         )
     }
-    
+
     var floatAnnotation: FloatAnnotation? {
         if store.replay.isRunning {
             replayController.annotation
-        } else if let float = store.float  {
+        } else if let float = store.float {
             FloatCurrentAnnotation(float)
         } else {
             nil
         }
     }
-    
+
     @Environment(\.isLiquidGlassDisabled) var isLiquidGlassDisabled
-    
+
     var body: some View {
-        WithPerceptionTracking{
-            @Binding(store.$mapRegion) var mapRegion
-            ZStack{
-                MapView(
-                    style: .public,
-                    points: store.points,
-                    floatAnnotation: floatAnnotation,
-                    region: $mapRegion,
-                    pointTapped: { store.send(.pointTapped($0))},
-                    floatTapped: { store.send(.locationTapped($0)) }
-                )
-                .equatable()
-                .ignoresSafeArea(.all)
-            }
-            .safeAreaInset(edge: .bottom) {
+        @Binding(store.$mapRegion) var mapRegion
+        ZStack {
+            MapView(
+                style: .public,
+                points: store.points,
+                floatAnnotation: floatAnnotation,
+                region: $mapRegion,
+                pointTapped: { store.send(.pointTapped($0)) },
+                floatTapped: { store.send(.locationTapped($0)) }
+            )
+            .equatable()
+            .ignoresSafeArea(.all)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .trailing, spacing: 8) {
+                if let adBannerStore = store.scope(state: \.adBanner, action: \.adBanner) {
+                    StoreAdBannerView(store: adBannerStore)
+                }
                 Group {
                     if isLiquidGlassDisabled {
                         toolbarLayerBeforeLiquidGlass
@@ -62,34 +66,34 @@ struct PublicRouteMapView: View {
                 }
                 .padding()
             }
-            .sheet(item: $store.detail) { detail in
-                switch detail{
-                case .point(let item):
-                    PointView(item)
-                        .presentationDetents([.fraction(0.3), .medium, .large])
-                }
-            }
-            .onAppear {
-                store.send(.onAppear)
-                updateReplay()
-            }
-            .onChange(of: store.selected) { _ in updateReplay() }
-            .onChange(of: store.replay) { _ in updateReplay() }
         }
+        .sheet(item: $store.detail) { detail in
+            switch detail {
+            case .point(let item):
+                PointView(item)
+                    .presentationDetents([.fraction(0.3), .medium, .large])
+            }
+        }
+        .onAppear {
+            store.send(.onAppear)
+            updateReplay()
+        }
+        .onChange(of: store.selected) { _ in updateReplay() }
+        .onChange(of: store.replay) { _ in updateReplay() }
     }
-    
+
 }
-    
+
 extension PublicRouteMapView {
-    
+
     @ViewBuilder
     var toolbarLayerBeforeLiquidGlass: some View {
-        VStack{
+        VStack {
             Spacer()
-            HStack(spacing: 16){
+            HStack(spacing: 16) {
                 if store.replay.isRunning {
                     slider
-                }else{
+                } else {
                     Spacer()
                 }
                 buttons
@@ -97,15 +101,15 @@ extension PublicRouteMapView {
             .padding()
         }
     }
-    
+
     @ViewBuilder
     var buttons: some View {
         HStack {
-            FloatingIconButton(icon: "location.fill"){
+            FloatingIconButton(icon: "location.fill") {
                 store.send(.userFocusTapped)
             }
             Divider()
-            FloatingIconButton(icon: "mappin.and.ellipse"){
+            FloatingIconButton(icon: "mappin.and.ellipse") {
                 store.send(.floatFocusTapped)
             }
             Divider()
@@ -117,7 +121,7 @@ extension PublicRouteMapView {
                         return "point.bottomleft.forward.to.arrow.triangle.scurvepath.fill"
                     }
                 }()
-            ){
+            ) {
                 store.send(.replayTapped)
             }
             .disabled(!store.isReplayEnable)
@@ -130,7 +134,7 @@ extension PublicRouteMapView {
                 .shadow(radius: 8)
         )
     }
-    
+
     @ViewBuilder
     var slider: some View {
         Slider(
@@ -153,7 +157,7 @@ extension PublicRouteMapView {
     @available(iOS 26.0, *)
     @ViewBuilder
     var toolbarLayerAfterLiquidGlass: some View {
-        
+
         HStack(spacing: 8) {
             Group {
                 if store.replay.isRunning {
@@ -165,20 +169,20 @@ extension PublicRouteMapView {
                 }
             }
             .frame(maxWidth: .infinity)
-            
-            GlassEffectContainer(spacing:8) {
+
+            GlassEffectContainer(spacing: 8) {
                 HStack(spacing: 8) {
-                    
+
                     FloatingIconButton(icon: "location.fill") {
                         store.send(.userFocusTapped)
                     }
                     .glassEffectUnion(id: "bottombar", namespace: namespace)
-                    
+
                     FloatingIconButton(icon: "mappin.and.ellipse") {
                         store.send(.floatFocusTapped)
                     }
                     .glassEffectUnion(id: "bottombar", namespace: namespace)
-                    
+
                     FloatingIconButton(
                         icon: store.replay.isRunning
                             ? "stop.circle"
@@ -199,7 +203,7 @@ extension PublicRouteMapView {
     func updateReplay() {
         switch store.replay {
         case .initial:
-            replayController.prepare(coordinates: store.points.map{ $0.coordinate })
+            replayController.prepare(coordinates: store.points.map { $0.coordinate })
         case .start:
             replayController.start()
         case let .seek(progress):

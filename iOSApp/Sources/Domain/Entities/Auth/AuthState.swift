@@ -10,6 +10,12 @@ import Shared
 enum SignInState: Equatable, Sendable {
     case signedIn(UserRole)
     case newPasswordRequired
+    case notAllowed
+}
+
+enum ConfirmSignInState: Equatable, Sendable {
+    case signedIn(UserRole)
+    case notAllowed
 }
 
 enum UpdateEmailState: Equatable, Sendable {

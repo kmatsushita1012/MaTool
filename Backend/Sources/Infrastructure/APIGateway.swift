@@ -17,6 +17,10 @@ protocol APIGateway: Sendable {
 
 extension APIGateway {
     static func main() async throws {
+        try await runLambda()
+    }
+
+    static func runLambda() async throws {
         let runtime = LambdaRuntime {
             (request: APIGatewayV2Request, context: LambdaContext) in
             try await self.handler(request: request, context: context)
@@ -25,7 +29,7 @@ extension APIGateway {
         // start the loop
         try await runtime.run()
     }
-    
+
     static func handler(request: APIGatewayV2Request, context: LambdaContext) async throws -> APIGatewayV2Response {
         let res = await app.handle(
             .init(

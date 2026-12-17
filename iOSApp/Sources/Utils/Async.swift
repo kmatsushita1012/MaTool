@@ -45,8 +45,8 @@ enum AsyncValue<T> {
             return failure(error)
         }
     }
-    
-    mutating func update(_ closure: (inout T)->Void)->Bool{
+
+    mutating func update(_ closure: (inout T) -> Void) -> Bool {
         switch self {
         case .loading:
             return false
@@ -77,7 +77,6 @@ extension AsyncValue {
         }
     }
 }
-
 
 extension AsyncValue: Equatable where T: Equatable {
     static func == (lhs: AsyncValue<T>, rhs: AsyncValue<T>) -> Bool {
@@ -162,7 +161,9 @@ private actor TimeoutRace<Value: Sendable> {
     }
 }
 
-func task<Value>(_ operation: () async throws -> Value, defaultError: AppError = .system(.unknown("予期しないエラーが発生しました。"))) async -> AppResult<Value> {
+func task<Value>(_ operation: () async throws -> Value, defaultError: AppError = .system(.unknown("予期しないエラーが発生しました。")))
+    async -> AppResult<Value>
+{
     do {
         let value = try await operation()
         return .success(value)
@@ -177,5 +178,5 @@ func task<Value>(_ operation: () async throws -> Value, defaultError: AppError =
 
 func task(_ operation: () async throws -> Void) async -> VoidAppResult {
     let result: AppResult<Void> = await task(operation, defaultError: .system(.unknown("予期しないエラーが発生しました。")))
-    return result.map{ VoidSuccess() }
+    return result.map { VoidSuccess() }
 }

@@ -7,9 +7,7 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct ChangePasswordScreen: View {
     @SwiftUI.Bindable var store: StoreOf<ChangePasswordFeature>
 
@@ -22,15 +20,12 @@ struct ChangePasswordScreen: View {
             onSubmitTapped: { store.send(.okTapped) },
             onDismissTapped: { store.send(.dismissTapped) }
         )
-        .dismissible(backButton: false, edgeSwipe: false)
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias ChangePasswordView = ChangePasswordScreen
 
-@available(iOS 17.0, *)
 struct ChangePasswordContentView: View {
     @Binding var current: String
     @Binding var new1: String

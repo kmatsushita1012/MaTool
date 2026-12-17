@@ -4,14 +4,14 @@ import Testing
 
 struct LatestPeriodRouteResolverTest {
     @Test
-    func fetchLatestPeriods_翌年Periodありは翌年と今年を返す() async throws {
+    func fetchLatestPeriods_翌年Periodありは翌年だけ返す() async throws {
         let festivalId = "festival-1"
         let repository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             switch year {
             case 2027:
-                return [makePeriod(id: "period-2027", festivalId: festivalId, year: 2027)]
+                return [makePeriod(id: "period-2027", year: 2027)]
             case 2026:
-                return [makePeriod(id: "period-2026", festivalId: festivalId, year: 2026)]
+                return [makePeriod(id: "period-2026", year: 2026)]
             default:
                 return []
             }
@@ -23,19 +23,19 @@ struct LatestPeriodRouteResolverTest {
             periodRepository: repository
         )
 
-        #expect(periods.map { $0.id } == ["period-2027", "period-2026"])
+        #expect(periods.map { $0.id } == ["period-2027"])
         #expect(repository.queryByYearCallCount == 2)
     }
 
     @Test
-    func fetchLatestPeriods_翌年Periodなしは今年と前年を返す() async throws {
+    func fetchLatestPeriods_翌年Periodなしは今年だけ返す() async throws {
         let festivalId = "festival-1"
         let repository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             switch year {
             case 2026:
-                return [makePeriod(id: "period-2026", festivalId: festivalId, year: 2026)]
+                return [makePeriod(id: "period-2026", year: 2026)]
             case 2025:
-                return [makePeriod(id: "period-2025", festivalId: festivalId, year: 2025)]
+                return [makePeriod(id: "period-2025", year: 2025)]
             default:
                 return []
             }
@@ -47,8 +47,8 @@ struct LatestPeriodRouteResolverTest {
             periodRepository: repository
         )
 
-        #expect(periods.map { $0.id } == ["period-2026", "period-2025"])
-        #expect(repository.queryByYearCallCount == 3)
+        #expect(periods.map { $0.id } == ["period-2026"])
+        #expect(repository.queryByYearCallCount == 2)
     }
 
     @Test
@@ -61,9 +61,9 @@ struct LatestPeriodRouteResolverTest {
         let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             switch year {
             case 2027:
-                return [makePeriod(id: "period-2027", festivalId: festivalId, year: 2027)]
+                return [makePeriod(id: "period-2027", year: 2027)]
             case 2026:
-                return [makePeriod(id: "period-2026", festivalId: festivalId, year: 2026)]
+                return [makePeriod(id: "period-2026", year: 2026)]
             default:
                 return []
             }
@@ -83,12 +83,12 @@ struct LatestPeriodRouteResolverTest {
         )
 
         #expect(result.routes == [nextYearRoute])
-        #expect(result.periods.map { $0.id } == ["period-2027", "period-2026"])
+        #expect(result.periods.map { $0.id } == ["period-2027"])
         #expect(queriedYears == [2027])
     }
 
     @Test
-    func fetchLatestRoutes_翌年Periodあり翌年Routeなしは今年を返す() async throws {
+    func fetchLatestRoutes_翌年Periodあり翌年Routeなしは今年Routeへfallbackしない() async throws {
         let festivalId = "festival-1"
         let districtId = "district-1"
         let currentYearRoute = Route.mock(id: "route-2026", districtId: districtId)
@@ -97,9 +97,9 @@ struct LatestPeriodRouteResolverTest {
         let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             switch year {
             case 2027:
-                return [makePeriod(id: "period-2027", festivalId: festivalId, year: 2027)]
+                return [makePeriod(id: "period-2027", year: 2027)]
             case 2026:
-                return [makePeriod(id: "period-2026", festivalId: festivalId, year: 2026)]
+                return [makePeriod(id: "period-2026", year: 2026)]
             default:
                 return []
             }
@@ -118,12 +118,13 @@ struct LatestPeriodRouteResolverTest {
             routeRepository: routeRepository
         )
 
-        #expect(result.routes == [currentYearRoute])
-        #expect(queriedYears == [2027, 2026])
+        #expect(result.routes.isEmpty)
+        #expect(result.periods.map { $0.id } == ["period-2027"])
+        #expect(queriedYears == [2027])
     }
 
     @Test
-    func fetchLatestRoutes_翌年Periodなし今年Routeなしで前年を返す() async throws {
+    func fetchLatestRoutes_今年Routeなしは前年Routeへfallbackしない() async throws {
         let festivalId = "festival-1"
         let districtId = "district-1"
         let lastYearRoute = Route.mock(id: "route-2025", districtId: districtId)
@@ -132,9 +133,9 @@ struct LatestPeriodRouteResolverTest {
         let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             switch year {
             case 2026:
-                return [makePeriod(id: "period-2026", festivalId: festivalId, year: 2026)]
+                return [makePeriod(id: "period-2026", year: 2026)]
             case 2025:
-                return [makePeriod(id: "period-2025", festivalId: festivalId, year: 2025)]
+                return [makePeriod(id: "period-2025", year: 2025)]
             default:
                 return []
             }
@@ -153,8 +154,9 @@ struct LatestPeriodRouteResolverTest {
             routeRepository: routeRepository
         )
 
-        #expect(result.routes == [lastYearRoute])
-        #expect(queriedYears == [2026, 2025])
+        #expect(result.routes.isEmpty)
+        #expect(result.periods.map { $0.id } == ["period-2026"])
+        #expect(queriedYears == [2026])
     }
 
     @Test
@@ -188,8 +190,8 @@ struct LatestPeriodRouteResolverTest {
             switch year {
             case 2027:
                 return [
-                    makePeriod(id: "period-2027-a", festivalId: festivalId, year: 2027),
-                    makePeriod(id: "period-2027-b", festivalId: festivalId, year: 2027)
+                    makePeriod(id: "period-2027-a", year: 2027),
+                    makePeriod(id: "period-2027-b", year: 2027)
                 ]
             default:
                 return []
@@ -213,10 +215,10 @@ struct LatestPeriodRouteResolverTest {
     }
 }
 
-private func makePeriod(id: String, festivalId: String, year: Int) -> Period {
+private func makePeriod(id: String, year: Int) -> Period {
     .mock(
         id: id,
-        festivalId: festivalId,
+        editionId: "edition-\(year)",
         date: .init(year: year, month: 1, day: 1),
         start: .init(hour: 9, minute: 0),
         end: .init(hour: 10, minute: 0)

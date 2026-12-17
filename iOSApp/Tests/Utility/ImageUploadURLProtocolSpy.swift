@@ -14,12 +14,14 @@ final class ImageUploadURLProtocolSpy: URLProtocol {
         guard let url = request.url else { return }
         let body = request.httpBody ?? readBody(from: request.httpBodyStream)
         let statusCode = Self.state.record(request, body: body)
-        guard let response = HTTPURLResponse(
-            url: url,
-            statusCode: statusCode,
-            httpVersion: nil,
-            headerFields: nil
-        ) else { return }
+        guard
+            let response = HTTPURLResponse(
+                url: url,
+                statusCode: statusCode,
+                httpVersion: nil,
+                headerFields: nil
+            )
+        else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data())
         client?.urlProtocolDidFinishLoading(self)
@@ -35,7 +37,8 @@ final class ImageUploadURLProtocolSpy: URLProtocol {
         var buffer = [UInt8](repeating: 0, count: 4_096)
         while stream.hasBytesAvailable {
             let count = buffer.withUnsafeMutableBufferPointer { pointer in
-                stream.read(pointer.baseAddress!, maxLength: pointer.count)
+                guard let baseAddress = pointer.baseAddress else { return 0 }
+                return stream.read(baseAddress, maxLength: pointer.count)
             }
             guard count > 0 else { break }
             data.append(contentsOf: buffer.prefix(count))

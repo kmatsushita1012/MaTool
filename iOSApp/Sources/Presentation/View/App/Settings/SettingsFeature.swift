@@ -5,9 +5,14 @@ import Shared
 @Reducer
 struct SettingsFeature {
 
+    enum NavigationDestination: Equatable {
+        case license
+    }
+
     @Reducer
     enum Destination {
         case login(LoginFeature)
+        case advertiserAuth(AdvertiserAuthFeature)
     }
 
     enum Delegate: Equatable {
@@ -28,6 +33,7 @@ struct SettingsFeature {
     @ObservableState
     struct State: Equatable {
         var userRole: UserRole
+        var appVersion: String
         var festivals: [Festival] = []
         var selectedFestival: Festival? = nil
         var confirmedFestival: Festival? = nil
@@ -44,6 +50,7 @@ struct SettingsFeature {
         var isParticipationLoading: Bool = false
         var isSignOutLoading: Bool = false
         var pendingParticipationChange: PendingParticipationChange?
+        var navigationDestination: NavigationDestination? = nil
         @Shared fileprivate var appState: AppState?
         var userGuide: URL? = {
             @Dependency(\.values.userGuideUrl) var userGuideURLString
@@ -54,6 +61,9 @@ struct SettingsFeature {
             @Dependency(\.values.contactURL) var contactURLString
             return URL(string: contactURLString)
         }()
+        #if DEBUG
+            @Presents var debugMenu: DebugMenuFeature.State? = nil
+        #endif
         @Presents var destination: Destination.State? = nil
         @Presents var alert: AlertFeature.State? = nil
         init(
@@ -62,12 +72,17 @@ struct SettingsFeature {
             userRole: UserRole = .guest,
             appState: Shared<AppState?> = Shared(value: nil)
         ) {
+            @Dependency(AppVersionUseCaseKey.self) var appVersionUseCase
             self._appState = appState
             self.userRole = userRole
+            self.appVersion = appVersionUseCase.currentVersion()
             self.festivals = festivals
-            let selectedFestival = appState.wrappedValue?.festivalState.festival
+            let selectedFestival =
+                appState.wrappedValue?.festivalState.festival
                 ?? festivals.first(where: { $0.id == selection.festivalId })
-            let selectedDistrict = appState.wrappedValue?.selectedDistrict
+            let selectedDistrict = selection.districtId.flatMap { districtId in
+                appState.wrappedValue?.district(id: districtId)
+            }
             self.selectedFestival = selectedFestival
             self.confirmedFestival = selectedFestival
             self.selectedDistrict = selectedDistrict
@@ -79,10 +94,17 @@ struct SettingsFeature {
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case loginTapped
+        case advertiserLoginTapped
+        case licenseTapped
+        case licenseDismissed
+        #if DEBUG
+            case debugMenuTapped
+            case debugMenu(PresentationAction<DebugMenuFeature.Action>)
+        #endif
         case signOutTapped
-        case signOutReceived(VoidAppResult)
+        case signOutReceived(AppResult<LaunchState>)
         case festivalSelectReceived(AppResult<FestivalSelectionResult>)
-        case districtSelectReceived(AppResult<Route.ID?>)
+        case districtSelectReceived(AppResult<DistrictSelectionResult>)
         case participationChangeReceived(ParticipationChangeCompletion)
         case delegate(Delegate)
         case destination(PresentationAction<Destination.Action>)
@@ -131,17 +153,34 @@ struct SettingsFeature {
             case .loginTapped:
                 state.destination = .login(LoginFeature.State(appState: state.$appState))
                 return .none
+            case .advertiserLoginTapped:
+                state.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+                return .none
+            case .licenseTapped:
+                state.navigationDestination = .license
+                return .none
+            case .licenseDismissed:
+                state.navigationDestination = nil
+                return .none
+            #if DEBUG
+                case .debugMenuTapped:
+                    state.debugMenu = DebugMenuFeature.State()
+                    return .none
+                case .debugMenu:
+                    return .none
+            #endif
             case .signOutTapped:
                 state.isSignOutLoading = true
+                let appState = state.$appState
                 return .task(Action.signOutReceived) {
-                    try await signOutUseCase()
+                    try await signOutUseCase(appState: appState)
                 }
                 .cancellable(id: SceneSessionCancellationID.active, cancelInFlight: true)
             case .signOutReceived(.failure(let error)):
                 state.isSignOutLoading = false
                 state.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
                 return .none
-            case .signOutReceived(.success):
+            case .signOutReceived(.success(_)):
                 state.isSignOutLoading = false
                 return .none
             case .festivalSelectReceived(.success(let result)):
@@ -153,10 +192,25 @@ struct SettingsFeature {
                 state.isParticipationLoading = false
                 guard case .changed(let userRole) = result else { return .none }
                 return .send(.delegate(.sceneSelectionChanged(userRole, nil)))
-            case .districtSelectReceived(.success(let routeId)):
+            case .districtSelectReceived(.success(.selected(let routeId))):
                 state.isParticipationLoading = false
                 state.confirmedDistrict = state.selectedDistrict
                 return .send(.delegate(.sceneSelectionChanged(state.userRole, routeId)))
+            case .districtSelectReceived(.success(.unavailable)):
+                state.isParticipationLoading = false
+                state.selectedDistrict = nil
+                state.confirmedDistrict = nil
+                return .send(.delegate(.sceneSelectionChanged(state.userRole, nil)))
+            case .districtSelectReceived(.success(.notAllowed)):
+                state.isParticipationLoading = false
+                state.userRole = .guest
+                state.selectedDistrict = nil
+                state.confirmedDistrict = nil
+                return .none
+            case .districtSelectReceived(.success(.stale)):
+                state.isParticipationLoading = false
+                state.selectedDistrict = state.confirmedDistrict
+                return .none
             case .participationChangeReceived(let completion):
                 state.isParticipationLoading = false
                 state.pendingParticipationChange = nil
@@ -170,7 +224,8 @@ struct SettingsFeature {
 
                 state.userRole = .guest
                 if completion.error == nil {
-                    state.selectedFestival = state.appState?.festivalState.festival
+                    state.selectedFestival =
+                        state.appState?.festivalState.festival
                         ?? state.selectedFestival
                     state.selectedDistrict = state.appState?.selectedDistrict
                     state.confirmedFestival = state.selectedFestival
@@ -188,9 +243,15 @@ struct SettingsFeature {
                     state.alert = .error("情報の取得に失敗しました \(error.message)")
                 }
                 return .send(.delegate(.participationChanged(preparation)))
-            case .festivalSelectReceived(.failure(let error)),
-                 .districtSelectReceived(.failure(let error)):
+            case .festivalSelectReceived(.failure(let error)):
                 state.isParticipationLoading = false
+                state.selectedFestival = state.confirmedFestival
+                state.selectedDistrict = state.confirmedDistrict
+                state.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
+                return .none
+            case .districtSelectReceived(.failure(let error)):
+                state.isParticipationLoading = false
+                state.selectedDistrict = state.confirmedDistrict
                 state.alert = AlertFeature.error("情報の取得に失敗しました \(error.message)")
                 return .none
             case .destination:
@@ -207,30 +268,35 @@ struct SettingsFeature {
                 return .run { [appState = state.$appState] send in
                     var didSignOut = false
                     do {
-                        try await signOutUseCase()
-                        didSignOut = true
                         switch pendingChange {
                         case .festival(let festivalId):
                             _ = try await selectFestivalUseCase(
                                 festivalId: festivalId,
                                 appState: appState,
-                                signOutCurrentUser: false
+                                signOutCurrentUser: true
                             )
+                            didSignOut = true
                         case .district(let districtId):
+                            _ = try await signOutUseCase(appState: appState)
+                            didSignOut = true
                             _ = try await selectDistrictUseCase(
                                 districtId: districtId,
                                 appState: appState
                             )
                         }
-                        await send(.participationChangeReceived(.init(
-                            didSignOut: didSignOut,
-                            error: nil
-                        )))
+                        await send(
+                            .participationChangeReceived(
+                                .init(
+                                    didSignOut: didSignOut,
+                                    error: nil
+                                )))
                     } catch {
-                        await send(.participationChangeReceived(.init(
-                            didSignOut: didSignOut,
-                            error: error.asAppError
-                        )))
+                        await send(
+                            .participationChangeReceived(
+                                .init(
+                                    didSignOut: didSignOut,
+                                    error: error.asAppError
+                                )))
                     }
                 }
                 .cancellable(id: SceneSessionCancellationID.active, cancelInFlight: true)
@@ -246,6 +312,11 @@ struct SettingsFeature {
             }
         }
         .ifLet(\.$destination, action: \.destination)
+        #if DEBUG
+            .ifLet(\.$debugMenu, action: \.debugMenu) {
+                DebugMenuFeature()
+            }
+        #endif
         .ifLet(\.$alert, action: \.alert)
     }
 }

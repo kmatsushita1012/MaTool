@@ -7,7 +7,7 @@
 
 protocol Repository: Sendable {
     associatedtype Content: Sendable & Identifiable
-    
+
     func put(_ item: Content) async throws -> Content
     func post(_ item: Content) async throws -> Content
     func delete(_ item: Content) async throws

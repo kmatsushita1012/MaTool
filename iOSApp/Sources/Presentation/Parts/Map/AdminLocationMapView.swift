@@ -11,7 +11,7 @@ import SwiftUI
 
 struct AdminLocationMap: UIViewRepresentable {
     var showsUserLocation: Bool = false
-    
+
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.showsUserLocation = showsUserLocation

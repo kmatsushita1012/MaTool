@@ -10,7 +10,7 @@ import Shared
 
 @Reducer
 struct DistrictCreateFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         let festivalId: Festival.ID
@@ -30,16 +30,16 @@ struct DistrictCreateFeature {
         case binding(BindingAction<State>)
         case createTapped
         case cancelTapped
-        case createReceived(VoidAppResult)
+        case createReceived(AppResult<DistrictPack>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(CreateDistrictUseCaseKey.self) var createDistrictUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<DistrictCreateFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none
@@ -53,7 +53,7 @@ struct DistrictCreateFeature {
                 return .dismiss
             case .createReceived(.success):
                 state.isLoading = false
-                return .none
+                return .dismiss
             case .createReceived(.failure(let error)):
                 state.isLoading = false
                 state.alert = AlertFeature.error(error.message)
@@ -67,14 +67,14 @@ struct DistrictCreateFeature {
     }
 
     private func createEffect(_ state: State) -> Effect<Action> {
-        .task(Action.createReceived) { [name = state.name, email = state.email, festivalId = state.festivalId, appState = state.$appState] in
-            _ = try await createDistrictUseCase(
+        .task(Action.createReceived) {
+            [name = state.name, email = state.email, festivalId = state.festivalId, appState = state.$appState] in
+            try await createDistrictUseCase(
                 name: name,
                 email: email,
                 festivalId: festivalId,
                 appState: appState
             )
-            await dismiss()
         }
     }
 }

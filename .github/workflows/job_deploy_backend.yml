@@ -5,7 +5,10 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: matool-backend-lambda-deploy
+      cancel-in-progress: false
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
       LAMBDA_ARN: ${{ secrets.LAMBDA_ARN }}
@@ -21,12 +24,109 @@ jobs:
           mkdir -p Backend
           touch Backend/.env
 
-      - name: Build Lambda binary with Dockerfile
-        # build context はリポジトリルート（Shared を含める）
-        run: |
-          # Backend/Dockerfile を使ってルートをコンテキストにビルド
-          docker build -t matoolapi -f Backend/Dockerfile .
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
+      - name: Check if Backend dependency cache differs from main
+        id: dependency-cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet origin/main HEAD -- \
+              Backend/Package.swift Backend/Package.resolved \
+              Shared/Package.swift Shared/Package.resolved Shared/Sources \
+              Backend/Dockerfile; then
+            # mainのキャッシュを使う。ブランチごとの重複保存を避ける。
+            echo "write=false" >> "$GITHUB_OUTPUT"
+          else
+            # BackendのPR用デプロイも重要。依存やSharedに差分があれば
+            # そのブランチ用キャッシュを作り、次回のpushで再利用する。
+            echo "write=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 再実行でもDockerfile/Packageのレイヤーキーを変えず、温まったGHAキャッシュを検証する。
+      - name: Mark Backend dependency build start
+        id: dependency-clock
+        shell: bash
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Warm/cache Backend dependencies
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Backend/Dockerfile
+          target: dependencies
+          # mainのキャッシュはbackend/*からも読み取れる。ブランチ独自の
+          # 依存キャッシュを作った場合は同じscope名でもブランチ単位で隔離される。
+          cache-from: type=gha,scope=matool-backend-dependencies-v1
+          # 主対象はBackend PRの動作確認。mainにない依存/Shared変更は
+          # backend/*でも保存する。一方で依存が同一なら読み取りのみ。
+          # mode=minで依存ステージの完成イメージに必要なレイヤーだけ保存。
+          cache-to: ${{ steps.dependency-cache.outputs.write == 'true' && 'type=gha,scope=matool-backend-dependencies-v1,mode=min,ignore-error=true' || '' }}
+
+      - name: Record Backend dependency build duration
+        id: dependency-elapsed
+        if: always()
+        shell: bash
+        env:
+          STARTED_AT: ${{ steps.dependency-clock.outputs.started_at }}
+        run: |
+          if [[ "$STARTED_AT" =~ ^[0-9]+$ ]]; then
+            echo "seconds=$(( $(date +%s) - STARTED_AT ))" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mark Lambda image build start
+        id: lambda-clock
+        shell: bash
+        run: echo "started_at=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Build Lambda image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Backend/Dockerfile
+          load: true
+          tags: matoolapi:latest
+          # Buildx actionは呼び出しごとに独立したビルド。依存ステージの
+          # GHAキャッシュを最終イメージ側でも明示的に読み込む。
+          cache-from: type=gha,scope=matool-backend-dependencies-v1
+
+      - name: Record Lambda image build duration
+        id: lambda-elapsed
+        if: always()
+        shell: bash
+        env:
+          STARTED_AT: ${{ steps.lambda-clock.outputs.started_at }}
+        run: |
+          if [[ "$STARTED_AT" =~ ^[0-9]+$ ]]; then
+            echo "seconds=$(( $(date +%s) - STARTED_AT ))" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summarize Backend dependency cache verification
+        if: always()
+        shell: bash
+        env:
+          CACHE_WRITE: ${{ steps.dependency-cache.outputs.write }}
+          DEPENDENCY_SECONDS: ${{ steps.dependency-elapsed.outputs.seconds }}
+          LAMBDA_SECONDS: ${{ steps.lambda-elapsed.outputs.seconds }}
+        run: |
+          {
+            echo "### Backend dependency cache verification"
+            echo ""
+            echo "| Metric | Result |"
+            echo "| --- | --- |"
+            echo "| Branch | \`${GITHUB_REF_NAME}\` |"
+            echo "| Cache export enabled | \`${CACHE_WRITE:-unknown}\` |"
+            echo "| Dependency build elapsed | \`${DEPENDENCY_SECONDS:-unknown}s\` |"
+            echo "| Final Lambda image build elapsed | \`${LAMBDA_SECONDS:-unknown}s\` |"
+            echo ""
+            echo "Check **both** BuildKit logs for \`importing cache manifest\` and \`CACHED\`. Verify the dependency-stage \`swift build\` is cached on the next push and that the final build does not recompile AWS SDK modules."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Extract Lambda package
+        run: |
           # イメージから Lambda 配布物一式を抽出
           docker create --name extract matoolapi
           mkdir -p lambda-dist
@@ -74,17 +174,44 @@ jobs:
           echo "Resolved stage name: $STAGE_NAME"
           echo "stage=$STAGE_NAME" >> $GITHUB_OUTPUT
 
+          DATABASE_ENVIRONMENT="DEV"
+          if [[ "$RAW_BRANCH" == "release-backend" ]]; then
+            DATABASE_ENVIRONMENT="PROD"
+          fi
+          echo "database_environment=$DATABASE_ENVIRONMENT" >> "$GITHUB_OUTPUT"
+
       - name: Deploy Lambda Function
         run: |
           FUNCTION_NAME="MaToolAPIv2"
           STAGE_NAME=${{ steps.set_stage.outputs.stage }}
+          DATABASE_ENVIRONMENT=${{ steps.set_stage.outputs.database_environment }}
 
           echo "Deploying Lambda: $FUNCTION_NAME"
           aws lambda update-function-code \
             --function-name "$FUNCTION_NAME" \
             --zip-file fileb://lambda.zip
 
-          sleep 10
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
+
+          CURRENT_ENVIRONMENT_VARIABLES=$(aws lambda get-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --query 'Environment.Variables' \
+            --output json)
+
+          UPDATED_ENVIRONMENT_VARIABLES=$(jq -e --arg databaseEnvironment "$DATABASE_ENVIRONMENT" '
+            (. // {}) as $variables
+            | if (($variables.DATABASE_NAME_PROD // "") == "" or ($variables.DATABASE_NAME_DEV // "") == "") then
+                error("Lambda must define DATABASE_NAME_PROD and DATABASE_NAME_DEV")
+              else
+                $variables + {DATABASE_ENVIRONMENT: $databaseEnvironment}
+              end
+          ' <<< "$CURRENT_ENVIRONMENT_VARIABLES")
+
+          aws lambda update-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --environment "{\"Variables\":${UPDATED_ENVIRONMENT_VARIABLES}}"
+
+          aws lambda wait function-updated-v2 --function-name "$FUNCTION_NAME"
 
           VERSION=$(aws lambda publish-version --function-name "$FUNCTION_NAME" --query 'Version' --output text)
           echo "Published new version: $VERSION"

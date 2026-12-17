@@ -23,12 +23,12 @@ struct AuthTextFieldModifier: ViewModifier {
 struct PrimaryButtonStyle: ButtonStyle {
     let backgroundColor: Color
     let foregroundColor: Color
-    
+
     init(backgroundColor: Color = .blue, foregroundColor: Color = .white) {
         self.backgroundColor = backgroundColor
         self.foregroundColor = foregroundColor
     }
-    
+
     init(_ color: Color = .blue) {
         self.backgroundColor = color
         self.foregroundColor = .white
@@ -48,12 +48,12 @@ struct PrimaryButtonStyle: ButtonStyle {
 struct SecondaryButtonStyle: ButtonStyle {
     let foregroundColor: Color
     let borderColor: Color
-    
+
     init(foregroundColor: Color = .blue, borderColor: Color = .blue) {
         self.foregroundColor = foregroundColor
         self.borderColor = borderColor
     }
-    
+
     init(_ color: Color = .blue) {
         self.foregroundColor = color
         self.borderColor = color
@@ -72,6 +72,3 @@ struct SecondaryButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }
-
-
-    

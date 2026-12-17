@@ -10,7 +10,7 @@ import UIKit
 
 struct ZoomableImage: UIViewRepresentable {
     let image: UIImage
-    @Binding var isZooming: Bool   // ← 追加
+    @Binding var isZooming: Bool  // ← 追加
 
     func makeCoordinator() -> Coordinator {
         Coordinator(isZooming: $isZooming)

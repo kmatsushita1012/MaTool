@@ -13,7 +13,7 @@ extension Application.Request {
         }
         return object
     }
-    
+
     func parameter<T: LosslessStringConvertible>(_ key: String, as type: T.Type) throws -> T {
         guard let parameter = parameters[key], let value: T = try? type.from(parameter) else {
             throw Error.badRequest("送信されたデータが不十分です。")

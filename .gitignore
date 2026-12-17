@@ -24,6 +24,8 @@ xcuserdata/
 ## Xcode project
 project.xcworkspace/
 DerivedData/
+/iOSApp/.derivedData/
+/iOSApp/.sourcePackages/
 build/
 *.xccheckout
 *.xcodeproj/*.xcuserdatad
@@ -123,5 +125,8 @@ iOSApp/amplifyconfiguration.json
 *.out
 *.tmp
 *.lock
+.tools/
+scripts/__pycache__/
+scripts/tests/__pycache__/
 
 .asc

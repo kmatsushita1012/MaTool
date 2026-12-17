@@ -17,7 +17,7 @@ struct PublicLocationsFeature {
     }
 
     @ObservableState
-    struct State:Equatable {
+    struct State: Equatable {
 
         let festivalId: Festival.ID
         @Shared fileprivate var appState: AppState?
@@ -29,11 +29,11 @@ struct PublicLocationsFeature {
         var floats: [FloatEntry] {
             appState?.floatEntries ?? []
         }
-        
+
         @Shared var mapRegion: MKCoordinateRegion
         @Shared var toast: MapToast?
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case onAppear
@@ -47,14 +47,14 @@ struct PublicLocationsFeature {
         case reloadTapped
         case reloadReceived(AppResult<[FloatLocation]>)
     }
-    
+
     @Dependency(\.mapLocationProvider) var mapLocationProvider
     @Dependency(\.continuousClock) var clock
     @Dependency(FetchLocationUseCaseKey.self) var fetchLocationUseCase
-    
+
     var body: some ReducerOf<PublicLocationsFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .onAppear:
                 guard state.toast != nil else { return .none }
@@ -64,17 +64,19 @@ struct PublicLocationsFeature {
             case .floatTapped:
                 return .none
             case .floatFocusSelected(let entry):
-                state.$mapRegion.withLock { $0 = makeRegion(origin: entry.floatLocation.coordinate, spanDelta: spanDelta)}
+                state.$mapRegion.withLock {
+                    $0 = makeRegion(origin: entry.floatLocation.coordinate, spanDelta: spanDelta)
+                }
                 return .none
             case .reloadTapped:
                 return .task(Action.reloadReceived) { [festivalId = state.festivalId, appState = state.$appState] in
                     try await fetchLocationUseCase(festivalId: festivalId, appState: appState)
                 }
             case .userLocationReceived(let value):
-                state.$mapRegion.withLock { $0 = makeRegion(origin: value, spanDelta: spanDelta)}
+                state.$mapRegion.withLock { $0 = makeRegion(origin: value, spanDelta: spanDelta) }
                 return .none
             case .userFocusTapped:
-                return .run{ send in
+                return .run { send in
                     let result = await mapLocationProvider.getLocation()
                     switch result {
                     case .success(let location):
@@ -89,6 +91,7 @@ struct PublicLocationsFeature {
                 state.$toast.withLock { $0 = .error(error, title: "現在地一覧を更新できませんでした") }
                 return toastDismissEffect()
             case .reloadReceived(.success):
+                fitMapToFloatLocations(state: state)
                 return .none
             case .userLocationFailed(let message):
                 state.$toast.withLock { $0 = .error(message, title: "現在地を取得できませんでした") }
@@ -96,8 +99,6 @@ struct PublicLocationsFeature {
             case .toastDismissed:
                 state.$toast.withLock { $0 = nil }
                 return .cancel(id: CancelID.toastDismissal)
-            default:
-                return .none
             }
         }
     }
@@ -109,6 +110,18 @@ struct PublicLocationsFeature {
         }
         .cancellable(id: CancelID.toastDismissal, cancelInFlight: true)
     }
+
+    private func fitMapToFloatLocations(state: State) {
+        guard let appState = state.appState else { return }
+        state.$mapRegion.withLock { $0 = makePublicLocationsRegion(appState: appState) }
+    }
+}
+
+private func makePublicLocationsRegion(appState: AppState) -> MKCoordinateRegion {
+    makeRegion(
+        locations: appState.festivalState.floatLocations,
+        origin: appState.festivalState.festival.base
+    )
 }
 
 extension PublicLocationsFeature.State {
@@ -118,12 +131,15 @@ extension PublicLocationsFeature.State {
         appState: Shared<AppState?>,
         mapRegion: Shared<MKCoordinateRegion>,
         toast: Shared<MapToast?>
-    ){
+    ) {
         self.festivalId = festivalId
         self._appState = appState
         self._festival = festival
         self._mapRegion = mapRegion
         self._toast = toast
+        if let appState = appState.wrappedValue {
+            self.$mapRegion.withLock { $0 = makePublicLocationsRegion(appState: appState) }
+        }
         if appState.wrappedValue?.festivalState.floatLocations.isEmpty ?? true {
             self.$toast.withLock { $0 = .notice("現在、配信中の情報はありません。") }
         }

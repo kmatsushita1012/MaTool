@@ -7,19 +7,17 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
-struct DistrictAreaEditView:View {
+struct DistrictAreaEditView: View {
     @SwiftUI.Bindable var store: StoreOf<DistrictAreaEditFeature>
-    
+
     var body: some View {
         ZStack {
             AdminDistrictMap(
                 coordinates: store.coordinates,
                 isShownPolygon: true,
                 region: $store.region,
-                onMapLongPress: { coordinate in store.send(.mapTapped(coordinate))}
+                onMapLongPress: { coordinate in store.send(.mapTapped(coordinate)) }
             )
             .edgesIgnoringSafeArea(.all)
             VStack {
@@ -50,7 +48,6 @@ struct DistrictAreaEditView:View {
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
-        .dismissible(backButton: false, edgeSwipe: false)
     }
-    
+
 }

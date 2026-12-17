@@ -29,18 +29,20 @@ struct S3ImageClient: ImageStorageClientProtocol {
         let client = try await S3Client()
         let head = try await client.headObject(input: .init(bucket: bucket, key: key))
         guard head.contentType == "image/jpeg",
-              let contentLength = head.contentLength,
-              contentLength > 0,
-              contentLength <= UploadedJPEGValidator.maximumBytes else {
+            let contentLength = head.contentLength,
+            contentLength > 0,
+            contentLength <= UploadedJPEGValidator.maximumBytes
+        else {
             throw Error.badRequest("画像形式または容量が不正です。")
         }
         let object = try await client.getObject(input: .init(bucket: bucket, key: key))
         guard let body = try await object.body?.readData(),
-              UploadedJPEGValidator.isValid(
+            UploadedJPEGValidator.isValid(
                 contentType: head.contentType,
                 contentLength: contentLength,
                 data: body
-              ) else {
+            )
+        else {
             throw Error.badRequest("画像形式、容量、または JPEG 構造が不正です。")
         }
     }
@@ -50,12 +52,20 @@ struct S3ImageClient: ImageStorageClientProtocol {
             throw Error.internalServerError("画像ストレージの公開 URL が未設定です。")
         }
         let client = try await S3Client()
-        _ = try await client.copyObject(input: .init(bucket: bucket, contentType: "image/jpeg", copySource: "\(bucket)/\(temporaryKey)", key: permanentKey, metadataDirective: .replace))
+        _ = try await client.copyObject(
+            input: .init(
+                bucket: bucket, contentType: "image/jpeg", copySource: "\(bucket)/\(temporaryKey)", key: permanentKey,
+                metadataDirective: .replace))
         let components = URLComponents(url: base.appending(path: permanentKey), resolvingAgainstBaseURL: false)
-        let previous = currentURL.flatMap { URLComponents(string: $0)?.queryItems?.first(where: { $0.name == "v" })?.value }.flatMap(UInt64.init) ?? 0
+        let previous =
+            currentURL.flatMap { URLComponents(string: $0)?.queryItems?.first(where: { $0.name == "v" })?.value }
+            .flatMap(UInt64.init) ?? 0
         let version = max(UInt64(Date().timeIntervalSince1970 * 1_000), previous + 1)
         guard var urlComponents = components else { throw Error.internalServerError("画像 URL を構築できません。") }
-        urlComponents.queryItems = (urlComponents.queryItems ?? []).filter { $0.name != "v" } + [URLQueryItem(name: "v", value: String(version))]
+        urlComponents.queryItems =
+            (urlComponents.queryItems ?? []).filter { $0.name != "v" } + [
+                URLQueryItem(name: "v", value: String(version))
+            ]
         guard let url = urlComponents.url else { throw Error.internalServerError("画像 URL を構築できません。") }
         return url.absoluteString
     }
@@ -66,10 +76,11 @@ struct UploadedJPEGValidator {
 
     static func isValid(contentType: String?, contentLength: Int?, data: Data) -> Bool {
         guard contentType == "image/jpeg",
-              let contentLength,
-              contentLength > 0,
-              contentLength <= maximumBytes,
-              contentLength == data.count else { return false }
+            let contentLength,
+            contentLength > 0,
+            contentLength <= maximumBytes,
+            contentLength == data.count
+        else { return false }
         return JPEGStructure(data: data).isValid
     }
 }
@@ -111,22 +122,26 @@ struct JPEGStructure {
                     let verticalSampling = samplingFactors & 0x0F
                     let quantizationTable = bytes[offset + 2]
                     guard frameComponentIdentifiers.insert(identifier).inserted,
-                          (1...4).contains(horizontalSampling),
-                          (1...4).contains(verticalSampling),
-                          quantizationTable <= 3 else { return false }
+                        (1...4).contains(horizontalSampling),
+                        (1...4).contains(verticalSampling),
+                        quantizationTable <= 3
+                    else { return false }
                 }
                 guard width > 0, height > 0, width <= 10_000, height <= 10_000,
-                      width * height <= 40_000_000,
-                      max(width, height) <= min(width, height) * 10 else { return false }
+                    width * height <= 40_000_000,
+                    max(width, height) <= min(width, height) * 10
+                else { return false }
                 dimensions = (width, height)
             }
             index += length
             if marker == 0xDA {
                 guard dimensions != nil,
-                      length >= 6 else { return false }
+                    length >= 6
+                else { return false }
                 let scanComponentCount = Int(bytes[index - length + 2])
                 guard scanComponentCount > 0,
-                      length == 6 + scanComponentCount * 2 else { return false }
+                    length == 6 + scanComponentCount * 2
+                else { return false }
                 var scanComponentIdentifiers: Set<UInt8> = []
                 let scanHeaderStart = index - length
                 for componentIndex in 0..<scanComponentCount {
@@ -134,9 +149,10 @@ struct JPEGStructure {
                     let identifier = bytes[offset]
                     let tableSelectors = bytes[offset + 1]
                     guard frameComponentIdentifiers.contains(identifier),
-                          scanComponentIdentifiers.insert(identifier).inserted,
-                          tableSelectors >> 4 <= 3,
-                          tableSelectors & 0x0F <= 3 else { return false }
+                        scanComponentIdentifiers.insert(identifier).inserted,
+                        tableSelectors >> 4 <= 3,
+                        tableSelectors & 0x0F <= 3
+                    else { return false }
                 }
                 sawScan = true
                 while index + 1 < bytes.count {

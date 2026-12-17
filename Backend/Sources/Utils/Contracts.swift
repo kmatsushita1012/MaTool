@@ -10,7 +10,7 @@ import AWSLambdaRuntime
 import AWSLambdaEvents
 
 // MARK: - Router
-protocol Router: Sendable{
+protocol Router: Sendable {
     func body(_ app: Application) -> Void
 }
 
@@ -24,7 +24,7 @@ extension MiddlewareComponent {
     var path: String {
         "/"
     }
-    
+
     func body(_ app: Application) {
         app.use(path: path, body)
     }

@@ -10,39 +10,39 @@ import ComposableArchitecture
 import Shared
 
 @Reducer
-struct PerformanceEditFeature{
+struct PerformanceEditFeature {
     enum Mode {
         case edit
         case create
     }
     @ObservableState
-    struct State: Equatable{
+    struct State: Equatable {
         let mode: Mode
         var item: Performance
         @Presents var alert: AlertFeature.State? = nil
-        init(item: Performance){
+        init(item: Performance) {
             self.item = item
             mode = .edit
         }
-        init(districtId: District.ID){
+        init(districtId: District.ID) {
             item = Performance(id: UUID().uuidString, districtId: districtId)
             mode = .create
         }
     }
-    
-    enum Action: BindableAction, Equatable{
+
+    enum Action: BindableAction, Equatable {
         case binding(BindingAction<State>)
         case doneTapped
         case cancelTapped
         case deleteTapped
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(\.dismiss) var dismiss
-    
-    var body: some ReducerOf<PerformanceEditFeature>{
+
+    var body: some ReducerOf<PerformanceEditFeature> {
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none

@@ -2,7 +2,7 @@ import Foundation
 import Shared
 
 struct FestivalState: Equatable, Sendable {
-    let year: Int
+    var edition: Edition?
     var festival: Festival
     var districts: [District]
     var periods: [Period]
@@ -10,18 +10,19 @@ struct FestivalState: Equatable, Sendable {
     var hazardSections: [HazardSection]
     var floatLocations: [FloatLocation]
 
-    init(_ pack: LaunchFestivalPack, year: Int) {
-        self.year = year
+    init(_ pack: LaunchFestivalPack) {
+        edition = pack.edition
         festival = pack.festival
         districts = pack.districts
-        periods = pack.periods.filter { $0.date.year == year }
+        periods = pack.periods
         checkpoints = pack.checkpoints
         hazardSections = pack.hazardSections
 
         var locationsByDistrict: [District.ID: FloatLocation] = [:]
         for location in pack.locations {
             if let existing = locationsByDistrict[location.districtId],
-               existing.timestamp >= location.timestamp {
+                existing.timestamp >= location.timestamp
+            {
                 continue
             }
             locationsByDistrict[location.districtId] = location
@@ -49,19 +50,20 @@ struct RouteState: Equatable, Sendable {
 struct DistrictState: Equatable, Sendable {
     let districtId: District.ID
     let requestId: UUID
+    let editionId: Edition.ID?
     var performances: [Performance]
     var routes: [Route]
 
     init(
         districtId: District.ID,
         requestId: UUID = UUID(),
-        pack: LaunchDistrictPack,
-        currentPeriodIds: Set<Period.ID>
+        pack: LaunchDistrictPack
     ) {
         self.districtId = districtId
         self.requestId = requestId
+        editionId = pack.editionId
         performances = pack.performances
-        routes = pack.routes.filter { currentPeriodIds.contains($0.periodId) }
+        routes = pack.routes
     }
 }
 
@@ -93,21 +95,20 @@ struct AppState: Equatable, Sendable {
         festivalPack: LaunchFestivalPack,
         districtPack: LaunchDistrictPack? = nil,
         districtId: District.ID? = nil,
-        year: Int = Calendar.current.component(.year, from: .now),
         sessionId: UUID = UUID()
     ) {
-        let festivalState = FestivalState(festivalPack, year: year)
+        let festivalState = FestivalState(festivalPack)
         let districtState: DistrictState? = districtPack.flatMap { pack in
             guard let districtId else { return nil }
             return DistrictState(
                 districtId: districtId,
-                pack: pack,
-                currentPeriodIds: Set(festivalState.periods.map(\.id))
+                pack: pack
             )
         }
         let routeState: RouteState? = districtPack.flatMap { pack in
             guard let routeId = pack.currentRouteId,
-                  let route = districtState?.route(id: routeId) else { return nil }
+                let route = districtState?.route(id: routeId)
+            else { return nil }
             return RouteState(route: route, points: pack.points, passages: pack.passages)
         }
 

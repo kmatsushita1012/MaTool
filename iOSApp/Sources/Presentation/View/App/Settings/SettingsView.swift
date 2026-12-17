@@ -9,34 +9,67 @@ import ComposableArchitecture
 import SwiftUI
 import Shared
 
-
 struct SettingsScreen: View {
     @SwiftUI.Bindable var store: StoreOf<SettingsFeature>
 
     var body: some View {
-        WithPerceptionTracking {
-            SettingsContentView(
-                festivals: store.festivals,
-                districts: store.districts,
-                selectedFestival: $store.selectedFestival,
-                selectedDistrict: $store.selectedDistrict,
-                userGuide: store.userGuide,
-                contact: store.contact,
-                appVersion: AppStatusClient.getCurrentVersion(),
-                userRole: store.userRole,
-                isParticipationLoading: store.isParticipationLoading,
-                isSignOutLoading: store.isSignOutLoading,
-                onLoginTapped: { store.send(.loginTapped) },
-                onSignOutTapped: { store.send(.signOutTapped) }
-            )
-            .navigationDestination(item: $store.scope(
+        SettingsContentView(
+            festivals: store.festivals,
+            districts: store.districts,
+            selectedFestival: $store.selectedFestival,
+            selectedDistrict: $store.selectedDistrict,
+            userGuide: store.userGuide,
+            contact: store.contact,
+            appVersion: store.appVersion,
+            userRole: store.userRole,
+            isParticipationLoading: store.isParticipationLoading,
+            isSignOutLoading: store.isSignOutLoading,
+            onLoginTapped: { store.send(.loginTapped) },
+            onAdvertiserLoginTapped: { store.send(.advertiserLoginTapped) },
+            onSignOutTapped: { store.send(.signOutTapped) },
+            onLicenseTapped: { store.send(.licenseTapped) },
+            onDebugMenuTapped: {
+                #if DEBUG
+                    store.send(.debugMenuTapped)
+                #endif
+            }
+        )
+        .navigationDestination(
+            item: $store.scope(
                 state: \.destination?.login,
                 action: \.destination.login
-            )) { store in
-                LoginView(store: store)
-            }
-            .alert($store.scope(state: \.alert, action: \.alert))
+            )
+        ) { store in
+            LoginView(store: store)
         }
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination?.advertiserAuth,
+                action: \.destination.advertiserAuth
+            )
+        ) { store in
+            AdvertiserAuthScreen(store: store)
+        }
+        .navigationDestination(
+            isPresented: Binding(
+                get: { store.navigationDestination == .license },
+                set: { isPresented in
+                    if !isPresented {
+                        store.send(.licenseDismissed)
+                    }
+                }
+            )
+        ) {
+            LicenseView()
+        }
+        .alert($store.scope(state: \.alert, action: \.alert))
+        #if DEBUG
+            .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
+                NavigationStack {
+                    DebugMenuView(store: debugMenuStore)
+                }
+            }
+        #endif
     }
 }
 
@@ -54,7 +87,10 @@ struct SettingsContentView: View {
     let isParticipationLoading: Bool
     let isSignOutLoading: Bool
     let onLoginTapped: () -> Void
+    let onAdvertiserLoginTapped: () -> Void
     let onSignOutTapped: () -> Void
+    let onLicenseTapped: () -> Void
+    let onDebugMenuTapped: () -> Void
 
     var body: some View {
         Form {
@@ -96,6 +132,8 @@ struct SettingsContentView: View {
                 if userRole == .guest {
                     Button("管理者ログイン", systemImage: "person.badge.key", action: onLoginTapped)
                         .disabled(isParticipationLoading || isSignOutLoading)
+                    Button("広告主ログイン", systemImage: "storefront", action: onAdvertiserLoginTapped)
+                        .disabled(isParticipationLoading || isSignOutLoading)
                 } else {
                     Button("ログアウト", role: .destructive, action: onSignOutTapped)
                         .loadingIndicator(isLoading: isSignOutLoading)
@@ -109,10 +147,18 @@ struct SettingsContentView: View {
                 if let contact {
                     Link("お問い合わせ", destination: contact)
                 }
+                Button("ライセンス", action: onLicenseTapped)
                 LabeledContent("バージョン", value: appVersion)
             }
         }
         .navigationTitle("設定")
+        #if DEBUG
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Debug", systemImage: "ladybug", action: onDebugMenuTapped)
+                }
+            }
+        #endif
     }
 }
 
@@ -129,6 +175,9 @@ struct SettingsContentView: View {
         isParticipationLoading: false,
         isSignOutLoading: false,
         onLoginTapped: {},
-        onSignOutTapped: {}
+        onAdvertiserLoginTapped: {},
+        onSignOutTapped: {},
+        onLicenseTapped: {},
+        onDebugMenuTapped: {}
     )
 }

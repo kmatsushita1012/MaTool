@@ -9,7 +9,7 @@ import Foundation
 
 extension Data {
     init(_ string: String) {
-        self = string.data(using: .utf8)!
+        self = Data(string.utf8)
     }
 }
 
@@ -18,7 +18,7 @@ extension Encodable {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         let data: Data = try encoder.encode(self)
-        return String(data: data, encoding: .utf8)!
+        return String(decoding: data, as: UTF8.self)
     }
 }
 

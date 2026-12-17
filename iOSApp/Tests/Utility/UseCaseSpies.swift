@@ -7,9 +7,14 @@ import Testing
 
 actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
     let pack: DistrictPack?
+    let districts: [District]?
     private(set) var requestedIDs: [District.ID] = []
+    private(set) var requestedFestivalIDs: [Festival.ID] = []
 
-    init(pack: DistrictPack? = nil) { self.pack = pack }
+    init(pack: DistrictPack? = nil, districts: [District]? = nil) {
+        self.pack = pack
+        self.districts = districts
+    }
 
     func callAsFunction(districtId: District.ID) async throws -> DistrictPack {
         requestedIDs.append(districtId)
@@ -18,6 +23,15 @@ actor FetchDistrictUseCaseSpy: FetchDistrictUseCaseProtocol {
             throw SpyInvocationError.unexpected("FetchDistrictUseCase \(districtId)")
         }
         return pack
+    }
+
+    func fetchAll(festivalId: Festival.ID) async throws -> [District] {
+        requestedFestivalIDs.append(festivalId)
+        guard let districts else {
+            Issue.record("Unexpected FetchDistrictUseCaseSpy fetchAll call: \(festivalId)")
+            throw SpyInvocationError.unexpected("FetchDistrictUseCase.fetchAll \(festivalId)")
+        }
+        return districts
     }
 }
 
@@ -33,25 +47,6 @@ final class GetSceneSelectionUseCaseSpy: GetSceneSelectionUseCaseProtocol, @unch
     func callAsFunction() -> SceneSelection {
         lock.withLock { count += 1 }
         return selection
-    }
-}
-
-final class LastMainScreenUseCaseSpy: LastMainScreenUseCaseProtocol, @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: LastMainScreen?
-    private var recorded: [LastMainScreen?] = []
-
-    init(value: LastMainScreen? = nil) { stored = value }
-
-    var value: LastMainScreen? { lock.withLock { stored } }
-    var savedValues: [LastMainScreen?] { lock.withLock { recorded } }
-
-    func load() -> LastMainScreen? { value }
-    func save(_ screen: LastMainScreen?) {
-        lock.withLock {
-            stored = screen
-            recorded.append(screen)
-        }
     }
 }
 
@@ -92,17 +87,38 @@ actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
     func handleDistrictSelectionResult(
         userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool
     ) async {
-        selections.append(.init(
-            userRole: userRole,
-            districtId: districtId,
-            hasDisplayableContent: hasDisplayableContent
-        ))
+        selections.append(
+            .init(
+                userRole: userRole,
+                districtId: districtId,
+                hasDisplayableContent: hasDisplayableContent
+            ))
+    }
+}
+
+actor StoreAdBannerUsecaseSpy: StoreAdBannerUsecaseProtocol {
+    private let candidate: AdCandidate?
+    private(set) var requestedFestivalIDs: [Festival.ID] = []
+    private(set) var reportedImpressions: [AdCandidate] = []
+
+    init(candidate: AdCandidate? = nil) {
+        self.candidate = candidate
+    }
+
+    func nextBanner(festivalId: Festival.ID) async throws -> AdCandidate? {
+        requestedFestivalIDs.append(festivalId)
+        return candidate
+    }
+
+    func reportImpression(_ candidate: AdCandidate) async {
+        reportedImpressions.append(candidate)
     }
 }
 
 actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
     private let response: LaunchDistrictPack
     private var periodId: Period.ID?
+    private var districtIDs: [District.ID] = []
 
     init(response: LaunchDistrictPack) { self.response = response }
 
@@ -110,17 +126,23 @@ actor DistrictLoadSpy: LoadDistrictStateUseCaseProtocol {
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         self.periodId = periodId
-        return response
+        districtIDs.append(districtId)
+        return .loaded(response)
     }
 
     func receivedPeriodId() -> Period.ID? { periodId }
+    func receivedDistrictIDs() -> [District.ID] { districtIDs }
 }
 
 struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
     let appState: Shared<AppState?>
     let response: RoutePack
+
+    func fetchHistory(districtID: District.ID, before editionID: Edition.ID) async throws -> [EditionRouteGroup] {
+        throw CancellationError()
+    }
 
     func fetchAll(districtID: District.ID, query: Query) async throws -> [Route] {
         throw CancellationError()
@@ -139,7 +161,9 @@ struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
         throw CancellationError()
     }
 
-    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws -> RoutePack {
+    func create(districtID: District.ID, route: Route, points: [Point], passages: [RoutePassage]) async throws
+        -> RoutePack
+    {
         throw CancellationError()
     }
 
@@ -148,25 +172,74 @@ struct SupersedingRouteDataFetcherSpy: RouteDataFetcherProtocol {
     }
 }
 
-
 // Default use-case spies record unexpected work without reaching live services.
 actor LaunchSceneUseCaseSpy: LaunchSceneUseCaseProtocol {
+    private let response: (LaunchState, StatusCheckResult?)?
     private(set) var calls = 0
+
+    init(response: (LaunchState, StatusCheckResult?)? = nil) {
+        self.response = response
+    }
 
     func callAsFunction(appState: Shared<AppState?>?) async -> (LaunchState, StatusCheckResult?) {
         calls += 1
-        Issue.record("Unexpected LaunchSceneUseCaseSpy call")
-        return (.loading, nil)
+        guard let response else {
+            Issue.record("Unexpected LaunchSceneUseCaseSpy call")
+            return (.loading, nil)
+        }
+        return response
     }
 }
 
 actor SignOutUseCaseSpy: SignOutUseCaseProtocol {
+    private let result: Result<LaunchState, AppError>?
+    private let forcedResult: ForcedSignOutResult
     private(set) var calls = 0
+    private(set) var forcedSignOutRequests: [(UUID, String)] = []
 
-    func callAsFunction() async throws {
+    init(
+        result: Result<LaunchState, AppError>? = nil,
+        forcedResult: ForcedSignOutResult = .ignored
+    ) {
+        self.result = result
+        self.forcedResult = forcedResult
+    }
+
+    func callAsFunction(appState: Shared<AppState?>) async throws -> LaunchState {
         calls += 1
+        if let result { return try result.get() }
         Issue.record("Unexpected SignOutUseCaseSpy call")
         throw SpyInvocationError.unexpected("SignOutUseCase")
+    }
+
+    func forceSignOut(
+        appState: Shared<AppState?>,
+        expectedSessionId: UUID,
+        accessTokenFingerprint: String
+    ) async -> ForcedSignOutResult {
+        forcedSignOutRequests.append((expectedSessionId, accessTokenFingerprint))
+        return forcedResult
+    }
+}
+
+actor AutoCreateEditionUseCaseSpy: AutoCreateEditionUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let sourceEdition: Edition
+        let targetYear: Int
+    }
+
+    private let result: Result<EditionPack, AppError>
+    private(set) var recorded: [Call] = []
+
+    init(result: Result<EditionPack, AppError>) {
+        self.result = result
+    }
+
+    func calls() -> [Call] { recorded }
+
+    func callAsFunction(sourceEdition: Edition, targetYear: Int) async throws -> EditionPack {
+        recorded.append(Call(sourceEdition: sourceEdition, targetYear: targetYear))
+        return try result.get()
     }
 }
 
@@ -177,9 +250,176 @@ actor UnconfiguredLoadDistrictStateUseCaseSpy: LoadDistrictStateUseCaseProtocol 
         districtId: District.ID,
         periodId: Period.ID?,
         appState: Shared<AppState?>
-    ) async throws -> LaunchDistrictPack {
+    ) async throws -> DistrictStateLoadResult {
         requestedDistrictIDs.append(districtId)
         Issue.record("Unexpected LoadDistrictStateUseCaseSpy call: \(districtId)")
         throw SpyInvocationError.unexpected("LoadDistrictStateUseCase \(districtId)")
+    }
+}
+
+actor ConfirmSignInUseCaseSpy: ConfirmSignInUseCaseProtocol {
+    private(set) var passwords: [String] = []
+    private let result: Result<ConfirmSignInState, AppError>
+
+    init(result: Result<ConfirmSignInState, AppError>) {
+        self.result = result
+    }
+
+    func callAsFunction(password: String, appState: Shared<AppState?>?) async throws -> ConfirmSignInState {
+        passwords.append(password)
+        return try result.get()
+    }
+}
+
+actor CreateDistrictUseCaseSpy: CreateDistrictUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let name: String
+        let email: String
+        let festivalId: Festival.ID
+    }
+    private(set) var calls: [Call] = []
+    let result: Result<DistrictPack, AppError>
+
+    init(result: Result<DistrictPack, AppError>) { self.result = result }
+
+    func callAsFunction(
+        name: String, email: String, festivalId: Festival.ID,
+        appState: Shared<AppState?>
+    ) async throws -> DistrictPack {
+        calls.append(Call(name: name, email: email, festivalId: festivalId))
+        return try result.get()
+    }
+}
+
+actor ReissueDistrictUseCaseSpy: ReissueDistrictUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let districtId: District.ID
+        let email: String
+    }
+    private(set) var calls: [Call] = []
+    let result: Result<DistrictPack, AppError>
+
+    init(result: Result<DistrictPack, AppError>) { self.result = result }
+
+    func callAsFunction(
+        districtId: District.ID, email: String,
+        appState: Shared<AppState?>
+    ) async throws -> DistrictPack {
+        calls.append(Call(districtId: districtId, email: email))
+        return try result.get()
+    }
+}
+
+actor SelectFestivalUseCaseSpy: SelectFestivalUseCaseProtocol {
+    private(set) var festivalIDs: [Festival.ID] = []
+    private let error: AppError
+
+    init(error: AppError) { self.error = error }
+
+    func callAsFunction(
+        festivalId: Festival.ID, appState: Shared<AppState?>?,
+        signOutCurrentUser: Bool
+    ) async throws -> FestivalSelectionResult {
+        festivalIDs.append(festivalId)
+        throw error
+    }
+}
+
+actor SelectDistrictUseCaseSpy: SelectDistrictUseCaseProtocol {
+    private(set) var districtIDs: [District.ID?] = []
+    private let error: AppError
+
+    init(error: AppError) { self.error = error }
+
+    func callAsFunction(
+        districtId: District.ID?, appState: Shared<AppState?>?
+    ) async throws -> DistrictSelectionResult {
+        districtIDs.append(districtId)
+        throw error
+    }
+}
+
+actor SignInUseCaseSpy: SignInUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let username: String
+        let password: String
+    }
+    private(set) var calls: [Call] = []
+    private let result: Result<SignInState, AppError>
+
+    init(result: Result<SignInState, AppError>) { self.result = result }
+
+    func callAsFunction(
+        username: String, password: String, appState: Shared<AppState?>?
+    ) async throws -> SignInState {
+        calls.append(Call(username: username, password: password))
+        return try result.get()
+    }
+}
+
+actor ResetPasswordUseCaseSpy: ResetPasswordUseCaseProtocol {
+    private(set) var usernames: [String] = []
+    private let result: Result<Void, AppError>
+
+    init(result: Result<Void, AppError> = .success(())) { self.result = result }
+
+    func callAsFunction(username: String) async throws {
+        usernames.append(username)
+        try result.get()
+    }
+}
+
+actor ConfirmResetPasswordUseCaseSpy: ConfirmResetPasswordUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let username: String
+        let newPassword: String
+        let code: String
+    }
+    private(set) var calls: [Call] = []
+    private let result: Result<Void, AppError>
+
+    init(result: Result<Void, AppError> = .success(())) { self.result = result }
+
+    func callAsFunction(username: String, newPassword: String, code: String) async throws {
+        calls.append(Call(username: username, newPassword: newPassword, code: code))
+        try result.get()
+    }
+}
+
+actor UpdateEmailUseCaseSpy: UpdateEmailUseCaseProtocol {
+    private(set) var emails: [String] = []
+    private let result: Result<UpdateEmailState, AppError>
+
+    init(result: Result<UpdateEmailState, AppError>) { self.result = result }
+
+    func callAsFunction(email: String) async throws -> UpdateEmailState {
+        emails.append(email)
+        return try result.get()
+    }
+}
+
+actor ConfirmUpdateEmailUseCaseSpy: ConfirmUpdateEmailUseCaseProtocol {
+    private(set) var codes: [String] = []
+    private let result: Result<Void, AppError>
+
+    init(result: Result<Void, AppError> = .success(())) { self.result = result }
+
+    func callAsFunction(code: String) async throws {
+        codes.append(code)
+        try result.get()
+    }
+}
+
+actor FetchLocationUseCaseSpy: FetchLocationUseCaseProtocol {
+    private(set) var festivalIDs: [Festival.ID] = []
+    private let result: Result<[FloatLocation], AppError>
+
+    init(result: Result<[FloatLocation], AppError>) { self.result = result }
+
+    func callAsFunction(
+        festivalId: Festival.ID, appState: Shared<AppState?>
+    ) async throws -> [FloatLocation] {
+        festivalIDs.append(festivalId)
+        return try result.get()
     }
 }

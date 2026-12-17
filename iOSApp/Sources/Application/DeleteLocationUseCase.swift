@@ -14,8 +14,9 @@ struct DeleteLocationUseCase: DeleteLocationUseCaseProtocol {
         try await dataFetcher.delete(districtId: districtId)
         appState.withLock { current in
             guard let sessionId,
-                  var updated = current,
-                  updated.sessionId == sessionId else { return }
+                var updated = current,
+                updated.sessionId == sessionId
+            else { return }
             updated.festivalState.removeFloatLocation(for: districtId)
             current = updated
         }

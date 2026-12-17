@@ -29,7 +29,7 @@ struct DistrictReissueFeature {
         case binding(BindingAction<State>)
         case reissueTapped
         case cancelTapped
-        case reissueReceived(VoidAppResult)
+        case reissueReceived(AppResult<DistrictPack>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
@@ -48,19 +48,19 @@ struct DistrictReissueFeature {
                     return .none
                 }
                 state.isLoading = true
-                return .task(Action.reissueReceived) { [districtId = state.districtId, email = state.email, appState = state.$appState] in
-                    _ = try await reissueDistrictUseCase(
+                return .task(Action.reissueReceived) {
+                    [districtId = state.districtId, email = state.email, appState = state.$appState] in
+                    try await reissueDistrictUseCase(
                         districtId: districtId,
                         email: email,
                         appState: appState
                     )
-                    await dismiss()
                 }
             case .cancelTapped:
                 return .dismiss
             case .reissueReceived(.success):
                 state.isLoading = false
-                return .none
+                return .dismiss
             case .reissueReceived(.failure(let error)):
                 state.isLoading = false
                 state.alert = AlertFeature.error(error.message)
@@ -73,4 +73,3 @@ struct DistrictReissueFeature {
         .ifLet(\.$alert, action: \.alert)
     }
 }
-

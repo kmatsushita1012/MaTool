@@ -10,24 +10,24 @@ import Shared
 
 @Reducer
 struct CheckpointEditFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         let title: String
         var item: Checkpoint
     }
-    
+
     @CasePathable
-    enum Action: Equatable,BindableAction {
+    enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case cancelTapped
         case doneTapped
         case deleteTapped
     }
-    
+
     @Dependency(\.dismiss) var dismiss
-    
-    var body: some ReducerOf<CheckpointEditFeature>{
+
+    var body: some ReducerOf<CheckpointEditFeature> {
         BindingReducer()
         Reduce { state, action in
             switch action {

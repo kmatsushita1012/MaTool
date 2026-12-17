@@ -10,7 +10,7 @@ import Shared
 
 @Reducer
 struct UpdateEmailFeature {
-    
+
     @ObservableState
     struct State: Equatable {
         var email: String = ""
@@ -19,36 +19,36 @@ struct UpdateEmailFeature {
         var isLoading: Bool = false
         @Presents var errorAlert: AlertFeature.State? = nil
         @Presents var completeAlert: AlertFeature.State? = nil
-        
+
         enum Step: Equatable {
             case enterEmail
             case enterCode(destination: String)
         }
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case enterEmail(NavigationAction)
         case enterCode(NavigationAction)
-        
+
         @CasePathable
         enum NavigationAction: Equatable {
             case okTapped
             case dismissTapped
         }
-        
+
         case resendTapped
         case updateReceived(AppResult<UpdateEmailState>)
         case confirmUpdateReceived(VoidAppResult)
         case errorAlert(PresentationAction<AlertFeature.Action>)
         case completeAlert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(UpdateEmailUseCaseKey.self) var updateEmailUseCase
     @Dependency(ConfirmUpdateEmailUseCaseKey.self) var confirmUpdateEmailUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<UpdateEmailFeature> {
         BindingReducer()
         Reduce { state, action in

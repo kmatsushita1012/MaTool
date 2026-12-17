@@ -7,9 +7,7 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct PerformanceEditScreen: View {
     @SwiftUI.Bindable var store: StoreOf<PerformanceEditFeature>
 
@@ -23,15 +21,12 @@ struct PerformanceEditScreen: View {
             onCancelTapped: { store.send(.cancelTapped) },
             onDoneTapped: { store.send(.doneTapped) }
         )
-        .dismissible(backButton: false, edgeSwipe: false)
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias PerformanceEditView = PerformanceEditScreen
 
-@available(iOS 17.0, *)
 struct PerformanceEditContentView: View {
     @Binding var name: String
     @Binding var performer: String

@@ -27,12 +27,13 @@ struct PerformanceRepository: PerformanceRepositoryProtocol {
 
     init() {
         @Dependency(\.dataStoreFactory) var factory
-        self.store = factory("matool")
+        self.store = factory()
     }
 
     func get(id: String) async throws -> Performance? {
         let keys = PRecord.makeKeys(id)
-        let records = try await store.query(indexName: keys.indexName, queryConditions: [keys.pk, keys.sk], as: PRecord.self)
+        let records = try await store.query(
+            indexName: keys.indexName, queryConditions: [keys.pk, keys.sk], as: PRecord.self)
         return records.first?.content
     }
 
@@ -53,7 +54,7 @@ struct PerformanceRepository: PerformanceRepositoryProtocol {
         try await store.put(record)
         return record.content
     }
-    
+
     func delete(_ item: Performance) async throws -> Void {
         let keys = PRecord.makeKeys(item.id, districtId: item.districtId)
         try await store.delete(pk: keys.pk, sk: keys.sk)
@@ -62,7 +63,7 @@ struct PerformanceRepository: PerformanceRepositoryProtocol {
 
 extension Record where Content == Performance {
     init(_ item: Performance) {
-    let keys = Self.makeKeys(item.id, districtId: item.districtId)
+        let keys = Self.makeKeys(item.id, districtId: item.districtId)
         self.init(pk: keys.pk, sk: keys.sk, type: Self.type, content: item)
     }
 

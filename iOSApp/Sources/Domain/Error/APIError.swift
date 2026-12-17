@@ -33,6 +33,10 @@ enum AppError: LocalizedError, Equatable, Hashable, Sendable {
             self = .be(.notFound(message))
         case 409:
             self = .be(.conflict(message))
+        case 408:
+            self = .be(.server(statusCode: statusCode, message: message))
+        case 429:
+            self = .be(.server(statusCode: statusCode, message: message))
         case 500...599:
             self = .be(.server(statusCode: statusCode, message: message))
         default:
@@ -79,12 +83,12 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .forbidden(let message),
-                 .notFound(let message),
-                 .conflict(let message),
-                 .network(let message),
-                 .timeout(let message),
-                 .unknown(let message):
+                .forbidden(let message),
+                .notFound(let message),
+                .conflict(let message),
+                .network(let message),
+                .timeout(let message),
+                .unknown(let message):
                 return message
             case .unauthorized(let message):
                 return "\(message)\nログインし直してください。"
@@ -108,13 +112,13 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .unauthorized(let message),
-                 .forbidden(let message),
-                 .conflict(let message),
-                 .network(let message),
-                 .configuration(let message),
-                 .cancelled(let message),
-                 .unknown(let message):
+                .unauthorized(let message),
+                .forbidden(let message),
+                .conflict(let message),
+                .network(let message),
+                .configuration(let message),
+                .cancelled(let message),
+                .unknown(let message):
                 return message
             case .timeout(let message):
                 return "タイムアウト \(message) このエラーが繰り返し発生する場合は、設定画面からログアウトし、再度サインインしてください。"
@@ -136,14 +140,14 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .unauthorized(let message),
-                 .forbidden(let message),
-                 .notFound(let message),
-                 .network(let message),
-                 .timeout(let message),
-                 .servicesDisabled(let message),
-                 .permissionDenied(let message),
-                 .unknown(let message):
+                .unauthorized(let message),
+                .forbidden(let message),
+                .notFound(let message),
+                .network(let message),
+                .timeout(let message),
+                .servicesDisabled(let message),
+                .permissionDenied(let message),
+                .unknown(let message):
                 return message
             }
         }
@@ -159,10 +163,10 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .notFound(let message),
-                 .conflict(let message),
-                 .timeout(let message),
-                 .unknown(let message):
+                .notFound(let message),
+                .conflict(let message),
+                .timeout(let message),
+                .unknown(let message):
                 return message
             }
         }
@@ -176,8 +180,8 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .conflict(let message),
-                 .unknown(let message):
+                .conflict(let message),
+                .unknown(let message):
                 return message
             }
         }
@@ -194,11 +198,11 @@ extension AppError {
         var message: String {
             switch self {
             case .badRequest(let message),
-                 .notFound(let message),
-                 .conflict(let message),
-                 .database(let message),
-                 .cache(let message),
-                 .unknown(let message):
+                .notFound(let message),
+                .conflict(let message),
+                .database(let message),
+                .cache(let message),
+                .unknown(let message):
                 return message
             }
         }
@@ -229,7 +233,7 @@ extension AppError {
             case .invalidURL(let message):
                 return "URLの生成に失敗しました。\n\(message)"
             case .unexpected(let message),
-                 .unknown(let message):
+                .unknown(let message):
                 return "予期せぬエラーが発生しました。\n\(message)"
             }
         }

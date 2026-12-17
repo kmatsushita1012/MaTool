@@ -8,38 +8,36 @@
 import Shared
 import SwiftUI
 
-@available(iOS 17.0, *)
 struct RouteHistoryView: View {
-    let entries: [RouteEntry]
-    let excludingRouteId: Route.ID?
+    let history: [EditionRouteGroup]
     var isLoading = false
     let selected: (RouteEntry) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    private var groupedByYear: [Int: [RouteEntry]] {
-        Dictionary(grouping: entries.filter { $0.id != excludingRouteId }.sorted()) {
-            $0.period.date.year
-        }
-    }
-
-    private var years: [Int] {
-        groupedByYear.keys.sorted(by: >)
-    }
-
     var body: some View {
-        Form {
-            ForEach(years, id: \.self) { year in
-                Section("\(String(year))年") {
-                    ForEach(groupedByYear[year] ?? []) { entry in
-                        Button(entry.period.shortText) {
-                            selected(entry)
+        return Group {
+            if shouldShowEmptyState {
+                ContentUnavailableView {
+                    Label("コピー元のルートがありません", systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                } description: {
+                    Text("コピーできる過去のルートがありません。")
+                }
+            } else {
+                Form {
+                    ForEach(history, id: \.edition.id) { group in
+                        Section("\(String(group.edition.year))年") {
+                            ForEach(group.entries) { entry in
+                                Button(entry.period.shortText) {
+                                    selected(entry)
+                                }
+                                .disabled(isLoading)
+                            }
                         }
-                        .disabled(isLoading)
                     }
+                    .foregroundStyle(.primary)
                 }
             }
-            .foregroundStyle(.primary)
         }
         .navigationTitle("コピー元のルートを選択")
         .navigationBarTitleDisplayMode(.inline)
@@ -49,4 +47,6 @@ struct RouteHistoryView: View {
             }
         }
     }
+
+    var shouldShowEmptyState: Bool { history.isEmpty && !isLoading }
 }

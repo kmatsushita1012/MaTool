@@ -11,14 +11,14 @@ import Shared
 
 @Reducer
 struct FestivalEditFeature {
-    
+
     @Reducer
     enum Destination {
-        case base(DistrictBaseEditFeature)
+        case base(MapCoordinatePickerFeature)
         case checkpoint(CheckpointEditFeature)
         case hazard(HazardSectionFeature)
     }
-    
+
     @ObservableState
     struct State: Equatable {
         var festival: Festival
@@ -32,14 +32,13 @@ struct FestivalEditFeature {
         @Presents var destination: Destination.State?
         @Presents var alert: AlertFeature.State?
     }
-    
+
     @CasePathable
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case saveTapped
         case cancelTapped
         case imageEditTapped
-        case imageEditDismissTapped
         case imageEdit(ImageEditFeature.Action)
         case baseTapped
         case putReceived(VoidAppResult)
@@ -50,16 +49,16 @@ struct FestivalEditFeature {
         case destination(PresentationAction<Destination.Action>)
         case alert(PresentationAction<AlertFeature.Action>)
     }
-    
+
     @Dependency(SaveFestivalUseCaseKey.self) var saveFestivalUseCase
     @Dependency(\.dismiss) var dismiss
-    
+
     var body: some ReducerOf<FestivalEditFeature> {
         Scope(state: \.imageEdit, action: \.imageEdit) {
             ImageEditFeature()
         }
         BindingReducer()
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .binding:
                 return .none
@@ -89,7 +88,11 @@ struct FestivalEditFeature {
                 updatedFestival.base = base
                 updatedFestival.image = image
                 state.isLoading = true
-                return .task(Action.putReceived) { [festival = updatedFestival, checkpoints = state.checkpoints, hazardSections = state.hazardSections, appState = state.$appState] in
+                return .task(Action.putReceived) {
+                    [
+                        festival = updatedFestival, checkpoints = state.checkpoints,
+                        hazardSections = state.hazardSections, appState = state.$appState
+                    ] in
                     _ = try await saveFestivalUseCase(
                         festival: festival,
                         checkpoints: checkpoints,
@@ -99,20 +102,32 @@ struct FestivalEditFeature {
                 }
             case .cancelTapped:
                 state.isImageEditPresented = false
-                return .merge(.send(.imageEdit(.reset)), .dismiss)
+                return .concatenate(.send(.imageEdit(.reset)), .dismiss)
             case .imageEditTapped:
                 guard !state.isLoading else { return .none }
                 state.isImageEditPresented = true
                 return .none
-            case .imageEditDismissTapped:
+            case .imageEdit(.closeTapped):
                 guard !state.imageEdit.isUploading else { return .none }
                 state.isImageEditPresented = false
                 return .none
             case .baseTapped:
                 if let base = state.base {
-                    state.destination = .base(DistrictBaseEditFeature.State(base: base))
+                    state.destination = .base(
+                        MapCoordinatePickerFeature.State(
+                            coordinate: base,
+                            regionOrigin: base,
+                            title: "本部所在地"
+                        )
+                    )
                 } else {
-                    state.destination = .base(DistrictBaseEditFeature.State(origin: state.festival.base))
+                    state.destination = .base(
+                        MapCoordinatePickerFeature.State(
+                            coordinate: nil,
+                            regionOrigin: state.festival.base,
+                            title: "本部所在地"
+                        )
+                    )
                 }
                 return .none
             case .putReceived(.failure(let error)):
@@ -122,7 +137,7 @@ struct FestivalEditFeature {
             case .putReceived(.success):
                 state.isLoading = false
                 state.isImageEditPresented = false
-                return .merge(.send(.imageEdit(.reset)), .dismiss)
+                return .concatenate(.send(.imageEdit(.reset)), .dismiss)
             case .onCheckpointEdit(let item):
                 state.destination = .checkpoint(
                     CheckpointEditFeature.State(
@@ -141,13 +156,19 @@ struct FestivalEditFeature {
                 return .none
             case .hazardTapped(let hazard):
                 let mapRegion = {
-                    if hazard.coordinates.isEmpty{ makeRegion(origin: state.base ?? state.festival.base, spanDelta: spanDelta) }
-                    else { makeRegion(hazard.coordinates) }
+                    if hazard.coordinates.isEmpty {
+                        makeRegion(origin: state.base ?? state.festival.base, spanDelta: spanDelta)
+                    } else {
+                        makeRegion(hazard.coordinates)
+                    }
                 }()
                 state.destination = .hazard(.init(hazard, mapRegion: mapRegion))
                 return .none
             case .hazardCreateTapped:
-                state.destination = .hazard(.init(.init(id: UUID().uuidString, festivalId: state.festival.id), mapRegion: makeRegion(origin: state.base ?? state.festival.base, spanDelta: spanDelta)))
+                state.destination = .hazard(
+                    .init(
+                        .init(id: UUID().uuidString, festivalId: state.festival.id),
+                        mapRegion: makeRegion(origin: state.base ?? state.festival.base, spanDelta: spanDelta)))
                 return .none
             case .destination(.presented(.base(.doneTapped))):
                 state.base = state.destination?.base?.coordinate
@@ -165,7 +186,8 @@ struct FestivalEditFeature {
                 return .none
             case .destination(.presented(.hazard(.doneTapped))):
                 guard state.destination?.hazard?.isValid ?? false,
-                    let item = state.destination?.hazard?.item else { return .none }
+                    let item = state.destination?.hazard?.item
+                else { return .none }
                 state.hazardSections.upsert(item)
                 state.destination = nil
                 return .none
@@ -186,11 +208,11 @@ struct FestivalEditFeature {
     }
 }
 
-extension FestivalEditFeature.Destination.State: Equatable{}
-extension FestivalEditFeature.Destination.Action: Equatable{}
+extension FestivalEditFeature.Destination.State: Equatable {}
+extension FestivalEditFeature.Destination.Action: Equatable {}
 
-extension FestivalEditFeature.State{
-    init(_ festival: Festival, appState: Shared<AppState?> = Shared(value: nil)){
+extension FestivalEditFeature.State {
+    init(_ festival: Festival, appState: Shared<AppState?> = Shared(value: nil)) {
         self._appState = appState
         let festivalState = appState.wrappedValue?.festivalState
         let resolvedFestival = festivalState?.festival ?? festival

@@ -12,58 +12,57 @@ struct PublicLocationsMapView: View {
     @SwiftUI.Bindable var store: StoreOf<PublicLocationsFeature>
     @Environment(\.isLiquidGlassDisabled) var isLiquidGlassDisabled
     @Namespace private var namespace
-    
+
     var body: some View {
-        WithPerceptionTracking{
-            @Binding(store.$mapRegion) var mapRegion
-            ZStack {
-                MapView(style: .public, floats: store.floats, region: $mapRegion, floatTapped: { store.send(.floatTapped($0)) })
-            }
-            .ignoresSafeArea(.all)
-            .safeAreaInset(edge: .bottom){
-                Group {
-                    if isLiquidGlassDisabled {
-                        toolbarLayer
-                    } else if #available(iOS 26.0, *) {
-                        toolbarLayerAfterLiquidGlass
-                    }
+        @Binding(store.$mapRegion) var mapRegion
+        ZStack {
+            MapView(
+                style: .public, floats: store.floats, region: $mapRegion, floatTapped: { store.send(.floatTapped($0)) })
+        }
+        .ignoresSafeArea(.all)
+        .safeAreaInset(edge: .bottom) {
+            Group {
+                if isLiquidGlassDisabled {
+                    toolbarLayer
+                } else if #available(iOS 26.0, *) {
+                    toolbarLayerAfterLiquidGlass
                 }
-                .padding()
             }
-            .onAppear {
-                store.send(.onAppear)
-            }
+            .padding()
+        }
+        .onAppear {
+            store.send(.onAppear)
         }
     }
-    
+
     @ViewBuilder
     var toolbarLayer: some View {
-        VStack{
+        VStack {
             Spacer()
-            HStack{
+            HStack {
                 Spacer()
                 buttons
                     .padding()
             }
         }
     }
-    
+
     @ViewBuilder
     var buttons: some View {
         HStack {
-            FloatingIconButton(icon: "location.fill"){
+            FloatingIconButton(icon: "location.fill") {
                 store.send(.userFocusTapped)
             }
             Divider()
             FloatingIconMenu(
                 icon: "mappin.and.ellipse",
                 items: store.floats,
-                itemLabel: { Text( $0.district.name ) }
-            ){
+                itemLabel: { Text($0.district.name) }
+            ) {
                 store.send(.floatFocusSelected($0))
             }
             Divider()
-            FloatingIconButton(icon: "arrow.clockwise"){
+            FloatingIconButton(icon: "arrow.clockwise") {
                 store.send(.reloadTapped)
             }
         }

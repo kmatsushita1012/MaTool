@@ -23,15 +23,16 @@ struct DynamoDBEncoder {
         let jsonObject = try JSONSerialization.jsonObject(with: data)
 
         guard let dictionary = jsonObject as? [String: Any] else {
-            throw NSError(domain: "DynamoDBEncoder",
-                          code: -1,
-                          userInfo: ["message": "Top-level JSON must be dictionary"])
+            throw NSError(
+                domain: "DynamoDBEncoder",
+                code: -1,
+                userInfo: ["message": "Top-level JSON must be dictionary"])
         }
 
         // ③ Any → DynamoDB AttributeValue
         return try dictionary.mapValues { try convertToAttributeValue($0) }
     }
-    
+
     func encodeKey(_ key: Any) throws -> DynamoDBClientTypes.AttributeValue {
         switch key {
         case let v as String:
@@ -43,10 +44,20 @@ struct DynamoDBEncoder {
         case let v as Bool:
             return .bool(v)
         default:
-            throw NSError(domain: "DynamoDB", code: -1, userInfo: [
-                "message": "Unsupported key type: \(type(of: key))"
-            ])
+            throw NSError(
+                domain: "DynamoDB", code: -1,
+                userInfo: [
+                    "message": "Unsupported key type: \(type(of: key))"
+                ])
         }
+    }
+
+    func encodeValue<T: Encodable>(_ value: T) throws -> DynamoDBClientTypes.AttributeValue {
+        let jsonEncoder = JSONEncoder()
+        jsonEncoder.keyEncodingStrategy = .convertToSnakeCase
+        let data = try jsonEncoder.encode(value)
+        let jsonObject = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        return try convertToAttributeValue(jsonObject)
     }
 
     // MARK: - 再帰変換
@@ -55,7 +66,7 @@ struct DynamoDBEncoder {
         switch value {
         case let n as NSNumber:
             let type = String(cString: n.objCType)
-            if type == "c" || type == "B" {          // Bool (char / _Bool)
+            if type == "c" || type == "B" {  // Bool (char / _Bool)
                 return .bool(n.boolValue)
             } else {
                 return .n(n.stringValue)
@@ -75,16 +86,17 @@ struct DynamoDBEncoder {
         case _ as NSNull:
             return .null(true)
         default:
-            throw NSError(domain: "DynamoDBEncoder",
-                          code: -1,
-                          userInfo: ["message": "Unsupported type: \(type(of: value))"])
+            throw NSError(
+                domain: "DynamoDBEncoder",
+                code: -1,
+                userInfo: ["message": "Unsupported type: \(type(of: value))"])
         }
     }
 }
 
 //// MARK: - DynamoDBEncoder
 //struct DynamoDBEncoder {
-//    
+//
 //    func encode<T: Encodable>(_ object: T) throws -> [String: DynamoDBClientTypes.AttributeValue] {
 //        let data = try JSONEncoder().encode(object)
 //        guard let jsonString = String(data: data, encoding: .utf8) else {
@@ -93,7 +105,7 @@ struct DynamoDBEncoder {
 //        }
 //        return try parseTopLevelObject(jsonString)
 //    }
-//    
+//
 //    func encodeKey(_ key: Any) throws -> DynamoDBClientTypes.AttributeValue {
 //        switch key {
 //        case let v as String:
@@ -212,7 +224,7 @@ struct DynamoDBEncoder {
 //        if !last.isEmpty { result.append(String(last)) }
 //        return result
 //    }
-//    
+//
 //    private func snakeCase(_ key: String) -> String {
 //        key.reduce(into: "") { r, c in
 //            if c.isUppercase { r += "_" + c.lowercased() }

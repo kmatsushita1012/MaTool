@@ -13,53 +13,89 @@ import Shared
 struct PublicMapFeature {
     struct DistrictLaunchResult: Equatable {
         let districtId: District.ID
-        let routeId: Route.ID?
+        let outcome: DistrictStateLoadResult
     }
-    
-    enum Content: Equatable{
+
+    enum Content: Hashable {
         case locations
-        case route(District.ID)
+        case route(District)
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case (.locations, .locations):
+                return true
+            case let (.route(lhsDistrict), .route(rhsDistrict)):
+                return lhsDistrict.id == rhsDistrict.id
+            default:
+                return false
+            }
+        }
+
+        func hash(into hasher: inout Hasher) {
+            switch self {
+            case .locations:
+                hasher.combine("locations")
+            case .route(let district):
+                hasher.combine("route")
+                hasher.combine(district.id)
+            }
+        }
     }
-    
+
+    struct DistrictContentGroup: Equatable, Identifiable {
+        let name: String?
+        var contents: [Content]
+
+        var id: String { name ?? "" }
+    }
+
     @Reducer
     enum Destination {
         case locations(PublicLocationsFeature)
         case route(PublicRouteFeature)
     }
-    
+
     @ObservableState
-    struct State: Equatable{
+    struct State: Equatable {
         let userRole: UserRole
         @Shared fileprivate var appState: AppState?
 
         var contents: [Content] {
-            let selectedDistrictId: District.ID?
-            if case .route(let districtId) = selectedContent {
-                selectedDistrictId = districtId
-            } else {
-                selectedDistrictId = nil
+            let selectedDistrictId = selectedContent.district?.id
+            let districts =
+                appState?.routeDistrictIds(prioritizing: selectedDistrictId)
+                .compactMap { appState?.district(id: $0) } ?? []
+            return [.locations] + districts.map(Content.route)
+        }
+        var districtContentGroups: [DistrictContentGroup] {
+            var groups: [DistrictContentGroup] = []
+
+            for content in contents {
+                guard case .route(let district) = content else { continue }
+                let trimmedName = district.group?.trimmingCharacters(in: .whitespacesAndNewlines)
+                let name = trimmedName?.isEmpty == false ? trimmedName : nil
+
+                if !groups.isEmpty, groups[groups.count - 1].name == name {
+                    groups[groups.count - 1].contents.append(content)
+                } else {
+                    groups.append(DistrictContentGroup(name: name, contents: [content]))
+                }
             }
-            return [.locations] + (appState?.routeDistrictIds(prioritizing: selectedDistrictId).map(Content.route) ?? [])
+
+            return groups
         }
         var festivalTitle: String {
             appState?.festivalState.festival.name ?? ""
         }
         var selectedContent: Content
+        var selectedContentItem: Content {
+            contents.first(where: { $0 == selectedContent }) ?? selectedContent
+        }
         var currentPeriodId: Period.ID? {
             appState?.currentPeriod(at: .now)?.id
         }
         var selectedPeriodId: Period.ID? {
             destination?.route?.selected?.period.id ?? currentPeriodId
-        }
-        var contentTitles: [Content: String] {
-            Dictionary(uniqueKeysWithValues: contents.map { content in
-                switch content {
-                case .locations:
-                    return (content, "現在地一覧")
-                case .route(let districtId):
-                    return (content, appState?.district(id: districtId)?.name ?? "")
-                }
-            })
         }
         var isLoading: Bool = false
         @Presents var destination: Destination.State?
@@ -80,7 +116,7 @@ struct PublicMapFeature {
             self._toast = toast
         }
     }
-    
+
     @CasePathable
     enum Action: BindableAction, Equatable {
         enum Delegate: Equatable {
@@ -96,17 +132,18 @@ struct PublicMapFeature {
         case routePrepared(District.ID, Route.ID?)
         case districtContentEvaluated(District, Bool)
         case districtLaunchReceived(AppResult<DistrictLaunchResult>)
+        case sessionNotAllowed
         case errorCaught(AppError)
         case delegate(Delegate)
         case destination(PresentationAction<Destination.Action>)
     }
-    
+
     @Dependency(\.mapLocationProvider) var mapLocationProvider
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     @Dependency(\.publicMapAdUsecase) var publicMapAdUsecase
-    
+
     var body: some ReducerOf<PublicMapFeature> {
-        Reduce{ state, action in
+        Reduce { state, action in
             switch action {
             case .onAppear:
                 let permissionEffect = Effect<Action>.run { send in
@@ -114,9 +151,10 @@ struct PublicMapFeature {
                     await mapLocationProvider.startTracking()
                     await publicMapAdUsecase.prepareSession()
                 }
-                guard case .route(let districtId) = state.selectedContent,
-                      let district = state.appState?.district(id: districtId),
-                      state.appState?.districtState?.districtId != districtId else {
+                guard case .route(let district) = state.selectedContent,
+                    state.appState?.district(id: district.id) != nil,
+                    state.appState?.districtState?.districtId != district.id
+                else {
                     return permissionEffect
                 }
                 state.isLoading = true
@@ -145,8 +183,8 @@ struct PublicMapFeature {
                         )
                     )
                     return .none
-                case .route(let districtId):
-                    guard let district = state.appState?.district(id: districtId) else {
+                case .route(let district):
+                    guard state.appState?.district(id: district.id) != nil else {
                         return .none
                     }
                     state.isLoading = true
@@ -157,7 +195,21 @@ struct PublicMapFeature {
                     )
                 }
             case .districtLaunchReceived(.success(let result)):
-                return .send(.routePrepared(result.districtId, result.routeId))
+                switch result.outcome {
+                case .loaded(let pack):
+                    return .send(.routePrepared(result.districtId, pack.currentRouteId))
+                case .unavailable:
+                    state.isLoading = false
+                    state.selectedContent = .locations
+                    return .send(.contentSelected(.locations))
+                case .notAllowed:
+                    state.isLoading = false
+                    state.selectedContent = .locations
+                    return .send(.sessionNotAllowed)
+                case .stale:
+                    state.isLoading = false
+                    return .none
+                }
             case .districtLaunchReceived(.failure(let error)):
                 state.isLoading = false
                 state.$toast.withLock { $0 = .error(error, title: "地区情報を取得できませんでした") }
@@ -190,25 +242,27 @@ struct PublicMapFeature {
             case .errorCaught(let error):
                 state.$toast.withLock { $0 = .error(error, title: "地図を表示できませんでした") }
                 return .none
+            case .sessionNotAllowed:
+                return .none
             case .destination:
                 return .none
             }
         }
         .ifLet(\.$destination, action: \.destination)
     }
-    
+
     func districtLaunchEffect(
         district: District,
         periodId: Period.ID?,
         appState: Shared<AppState?>
     ) -> Effect<Action> {
         .task(Action.districtLaunchReceived) {
-            let response = try await loadDistrictStateUseCase(
+            let outcome = try await loadDistrictStateUseCase(
                 districtId: district.id,
                 periodId: periodId,
                 appState: appState
             )
-            return DistrictLaunchResult(districtId: district.id, routeId: response.currentRouteId)
+            return DistrictLaunchResult(districtId: district.id, outcome: outcome)
         }
     }
 }
@@ -216,14 +270,33 @@ struct PublicMapFeature {
 extension PublicMapFeature.Destination.State: Equatable {}
 extension PublicMapFeature.Destination.Action: Equatable {}
 
-extension PublicMapFeature.Content: Identifiable, Hashable  {
-    var id:String {
+extension PublicMapFeature.Content: Identifiable {
+    var id: String {
         switch self {
         case .locations:
             return "locations"
-        case .route(let districtId):
-            return districtId
+        case .route(let district):
+            return district.id
         }
+    }
+
+    var name: String {
+        switch self {
+        case .locations:
+            return "現在地一覧"
+        case .route(let district):
+            return district.name
+        }
+    }
+
+    var subname: String? {
+        guard case .route(let district) = self else { return nil }
+        return district.subname
+    }
+
+    var district: District? {
+        guard case .route(let district) = self else { return nil }
+        return district
     }
 }
 
@@ -232,7 +305,7 @@ extension PublicMapFeature.State {
         festival: Festival,
         userRole: UserRole,
         appState: Shared<AppState?>
-    ){
+    ) {
         self.init(
             userRole: userRole,
             selectedContent: .locations,
@@ -254,7 +327,7 @@ extension PublicMapFeature.State {
     init(festival: Festival, district: District, routeId: Route.ID?, userRole: UserRole, appState: Shared<AppState?>) {
         self.init(
             userRole: userRole,
-            selectedContent: .route(district.id),
+            selectedContent: .route(district),
             appState: appState,
             mapRegion: Shared(value: makeRegion(origin: festival.base, spanDelta: spanDelta)),
             toast: Shared(value: nil)

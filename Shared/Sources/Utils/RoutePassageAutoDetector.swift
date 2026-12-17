@@ -79,15 +79,16 @@ public struct RoutePassageAutoDetector {
                 // active でない district へ入ったと判断したときのみ event 追加。
                 // event の parameter は「線分のどこで入ったか」の近似値。
                 if !activeDistricts.contains(polygon.districtId), enters {
-                    let parameter = if startInside {
-                        0.0
-                    } else if let firstIntersection {
-                        firstIntersection
-                    } else if midpointInside {
-                        0.5
-                    } else {
-                        1.0
-                    }
+                    let parameter =
+                        if startInside {
+                            0.0
+                        } else if let firstIntersection {
+                            firstIntersection
+                        } else if midpointInside {
+                            0.5
+                        } else {
+                            1.0
+                        }
                     events.append(
                         PassageEvent(
                             districtId: polygon.districtId,
@@ -178,7 +179,9 @@ private extension RoutePassageAutoDetector {
     // 2線分 AB, CD の交点を、AB 上の parameter t(0...1) で返す。
     // includeTouch: 端点接触/共線接触も拾う
     // excludeTouch: 厳密な内部交差のみ拾う
-    private func segmentIntersectionParameter(_ a: Coordinate, _ b: Coordinate, _ c: Coordinate, _ d: Coordinate) -> Double? {
+    private func segmentIntersectionParameter(_ a: Coordinate, _ b: Coordinate, _ c: Coordinate, _ d: Coordinate)
+        -> Double?
+    {
         let rX = b.longitude - a.longitude
         let rY = b.latitude - a.latitude
         let sX = d.longitude - c.longitude
@@ -232,7 +235,8 @@ private extension RoutePassageAutoDetector {
             let crossesLatitude = (a.latitude > point.latitude) != (b.latitude > point.latitude)
             guard crossesLatitude else { continue }
 
-            let intersectionLon = ((b.longitude - a.longitude) * (point.latitude - a.latitude) / (b.latitude - a.latitude)) + a.longitude
+            let intersectionLon =
+                ((b.longitude - a.longitude) * (point.latitude - a.latitude) / (b.latitude - a.latitude)) + a.longitude
             if point.longitude < intersectionLon {
                 inside.toggle()
             }

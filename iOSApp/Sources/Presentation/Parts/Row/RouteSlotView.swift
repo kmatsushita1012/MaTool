@@ -11,17 +11,17 @@ struct RouteSlotView: View {
     let item: RouteSlot
     let statusText: String
     var onTap: (() -> Void)? = nil
-    
+
     var status: String {
         statusText
     }
-    
+
     init(_ item: RouteSlot, statusText: String? = nil, onTap: (() -> Void)? = nil) {
         self.item = item
         self.statusText = statusText ?? (item.route != nil ? "作成済" : "未作成")
         self.onTap = onTap
     }
-    
+
     var body: some View {
         Button(action: {
             onTap?()

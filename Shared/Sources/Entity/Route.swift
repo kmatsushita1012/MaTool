@@ -14,7 +14,7 @@ public struct Route: Entity, Identifiable {
     public let periodId: Period.ID
     public var visibility: Visibility = .all
     @NullEncodable public var description: String?
-    
+
     public init(
         id: Self.ID = UUID().uuidString,
         districtId: District.ID,
@@ -30,7 +30,6 @@ public struct Route: Entity, Identifiable {
     }
 }
 
-
 // MARK: - Point
 public struct Point: Entity, Identifiable {
     public let id: String
@@ -43,7 +42,7 @@ public struct Point: Entity, Identifiable {
     @NullEncodable public var anchor: Anchor?
     public var index: Int
     public var isBoundary: Bool
-    
+
     public init(
         id: Self.ID = UUID().uuidString,
         routeId: Route.ID,
@@ -74,7 +73,7 @@ public struct RoutePassage: Entity, Identifiable {
     public let districtId: District.ID?
     @NullEncodable public var memo: String?
     public var order: Int
-    
+
     public init(
         id: Self.ID = UUID().uuidString,
         routeId: Route.ID,
@@ -106,6 +105,6 @@ public enum Visibility: String, Entity {
 
 extension Visibility: CaseIterable {}
 
-extension Visibility: Identifiable{
+extension Visibility: Identifiable {
     public var id: Self { self }
 }

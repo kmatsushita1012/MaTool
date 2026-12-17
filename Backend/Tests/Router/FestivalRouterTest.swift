@@ -8,12 +8,13 @@ struct FestivalRouterTest {
     @Test
     func routesFestivalGetToFestivalController_正常() async {
         var lastCalledFestivalId: String?
-        let app = make(festivalController: .init(
-            getHandler: { request, _ in
-                lastCalledFestivalId = request.parameters["festivalId"]
-                return try .success()
-            }
-        ))
+        let app = make(
+            festivalController: .init(
+                getHandler: { request, _ in
+                    lastCalledFestivalId = request.parameters["festivalId"]
+                    return try .success()
+                }
+            ))
         let request = Application.Request.make(method: .get, path: "/festivals/festival-1")
         let response = await app.handle(request)
 
@@ -33,10 +34,54 @@ struct FestivalRouterTest {
     @Test
     func routesLaunchToSceneController_正常() async {
         let app = make(sceneController: .init(launchFestivalHandler: { _, _ in try .success() }))
-        let request = Application.Request.make(method: .get, path: "/festivals/festival-1/launch")
+        let request = Application.Request.make(method: .get, path: "/v2/festivals/festival-1/launch")
         let response = await app.handle(request)
 
         #expect(response.statusCode == 200)
+    }
+
+    @Test
+    func launchFestival_旧Pathは410でv2PathだけControllerへ届く() async {
+        let controller = SceneControllerMock(launchFestivalHandler: { _, _ in try .success() })
+        let app = make(sceneController: controller)
+
+        let v2Response = await app.handle(.make(method: .get, path: "/v2/festivals/festival-1/launch"))
+        let oldResponse = await app.handle(.make(method: .get, path: "/festivals/festival-1/launch"))
+
+        #expect(v2Response.statusCode == 200)
+        #expect(oldResponse.statusCode == 410)
+        #expect(controller.launchFestivalCallCount == 1)
+    }
+
+    @Test
+    func periodList_旧Pathは410で旧v2Pathは未登録() async {
+        let app = make()
+
+        let removedV2Response = await app.handle(.make(method: .get, path: "/v2/festivals/festival-1/periods"))
+        let oldResponse = await app.handle(.make(method: .get, path: "/festivals/festival-1/periods"))
+
+        #expect(removedV2Response.statusCode == 404)
+        #expect(oldResponse.statusCode == 410)
+    }
+
+    @Test
+    func routesEditionManagementEndpoints_正常() async {
+        let editionController = EditionControllerSpy()
+        let app = make(editionController: editionController)
+        let requests: [(Application.Method, String)] = [
+            (.get, "/v1/festivals/festival-1/editions"),
+            (.post, "/v1/festivals/festival-1/editions"),
+            (.get, "/v1/festivals/festival-1/editions/2026"),
+            (.put, "/v1/festivals/festival-1/editions/2026"),
+            (.put, "/v1/festivals/festival-1/active-edition")
+        ]
+
+        for (method, path) in requests {
+            let response = await app.handle(.make(method: method, path: path))
+            #expect(response.statusCode == 200)
+        }
+
+        #expect(editionController.calls == ["query", "create", "get", "put", "putActive"])
     }
 
     @Test
@@ -56,7 +101,10 @@ struct FestivalRouterTest {
                 [.mock(id: "private-hazard-sentinel", festivalId: festival.id)]
             })
             let festivalRepository = FestivalRepositoryMock(getHandler: { _ in festival })
-            let districtRepository = DistrictRepositoryMock(queryHandler: { _ in [] })
+            let districtRepository = DistrictRepositoryMock(
+                getHandler: { _ in .mock(id: "district-user", festivalId: "festival-source") },
+                queryHandler: { _ in [] }
+            )
             let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, _ in [] })
             let locationRepository = LocationRepositoryMock()
             let performanceRepository = PerformanceRepositoryMock()
@@ -65,7 +113,7 @@ struct FestivalRouterTest {
             let passageRepository = PassageRepositoryMock()
             let request = Application.Request.make(
                 method: .get,
-                path: "/festivals/festival-target/launch",
+                path: "/v2/festivals/festival-target/launch",
                 headers: ["authorization": "Bearer test-token"]
             )
 
@@ -73,6 +121,8 @@ struct FestivalRouterTest {
                 $0[AuthManagerFactoryKey.self] = { authManager }
                 $0[FestivalRepositoryKey.self] = festivalRepository
                 $0[DistrictRepositoryKey.self] = districtRepository
+                $0[ActiveEditionRepositoryKey.self] = ActiveEditionRepositorySpy()
+                $0[EditionRepositoryKey.self] = EditionRepositorySpy()
                 $0[PeriodRepositoryKey.self] = periodRepository
                 $0[LocationRepositoryKey.self] = locationRepository
                 $0[CheckpointRepositoryKey.self] = checkpointRepository
@@ -85,8 +135,8 @@ struct FestivalRouterTest {
                 $0[FestivalControllerKey.self] = FestivalControllerMock()
                 $0[DistrictControllerKey.self] = DistrictControllerMock()
                 $0[LocationControllerKey.self] = LocationControllerMock()
-                $0[PeriodControllerKey.self] = PeriodControllerMock()
                 $0[SceneControllerKey.self] = SceneController()
+                $0[EditionControllerKey.self] = EditionControllerSpy()
             } operation: {
                 let app = Application {
                     AuthMiddleware(path: "/")
@@ -122,15 +172,15 @@ private extension FestivalRouterTest {
         festivalController: FestivalControllerMock = .init(),
         districtController: DistrictControllerMock = .init(),
         locationController: LocationControllerMock = .init(),
-        periodController: PeriodControllerMock = .init(),
-        sceneController: SceneControllerMock = .init()
+        sceneController: SceneControllerMock = .init(),
+        editionController: EditionControllerSpy = .init()
     ) -> Application {
         withDependencies {
             $0[FestivalControllerKey.self] = festivalController
             $0[DistrictControllerKey.self] = districtController
             $0[LocationControllerKey.self] = locationController
-            $0[PeriodControllerKey.self] = periodController
             $0[SceneControllerKey.self] = sceneController
+            $0[EditionControllerKey.self] = editionController
         } operation: {
             Application { FestivalRouter() }
         }
@@ -147,7 +197,8 @@ struct FestivalPackScopeRouterTest {
             checkpoints: [.mock(id: "checkpoint-2", festivalId: "festival-2")]
         )
 
-        let response = await harness.handle(try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
+        let response = await harness.handle(
+            try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
 
         #expect(response.statusCode == 400)
         #expect(response.body.contains("祭典と子要素の祭典IDが一致しません。"))
@@ -172,7 +223,8 @@ struct FestivalPackScopeRouterTest {
             hazardSections: [.mock(id: "hazard-2", festivalId: "festival-2")]
         )
 
-        let response = await harness.handle(try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
+        let response = await harness.handle(
+            try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
 
         #expect(response.statusCode == 400)
         #expect(response.body.contains("祭典と子要素の祭典IDが一致しません。"))
@@ -180,8 +232,12 @@ struct FestivalPackScopeRouterTest {
         #expect(harness.festivalRepository.putCount == 0)
         #expect(harness.checkpointRepository.queryCallCount == 0)
         #expect(harness.hazardSectionRepository.queryCallCount == 0)
-        #expect(harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount + harness.checkpointRepository.deleteCallCount == 0)
-        #expect(harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount + harness.hazardSectionRepository.deleteCallCount == 0)
+        #expect(
+            harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount
+                + harness.checkpointRepository.deleteCallCount == 0)
+        #expect(
+            harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount
+                + harness.hazardSectionRepository.deleteCallCount == 0)
     }
 
     @Test
@@ -190,7 +246,8 @@ struct FestivalPackScopeRouterTest {
         let original = harness.store.snapshot()
         let pack = FestivalPack.mock(festival: .mock(id: "festival-2", name: "updated"))
 
-        let response = await harness.handle(try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-2")))
+        let response = await harness.handle(
+            try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-2")))
 
         #expect(response.statusCode == 400)
         #expect(response.body.contains("URLの祭典IDと送信データの祭典IDが一致しません。"))
@@ -198,8 +255,12 @@ struct FestivalPackScopeRouterTest {
         #expect(harness.festivalRepository.putCount == 0)
         #expect(harness.checkpointRepository.queryCallCount == 0)
         #expect(harness.hazardSectionRepository.queryCallCount == 0)
-        #expect(harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount + harness.checkpointRepository.deleteCallCount == 0)
-        #expect(harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount + harness.hazardSectionRepository.deleteCallCount == 0)
+        #expect(
+            harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount
+                + harness.checkpointRepository.deleteCallCount == 0)
+        #expect(
+            harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount
+                + harness.hazardSectionRepository.deleteCallCount == 0)
     }
 
     @Test
@@ -211,7 +272,8 @@ struct FestivalPackScopeRouterTest {
             checkpoints: [.mock(id: "checkpoint-1", festivalId: "festival-1", name: "updated")]
         )
 
-        let response = await harness.handle(try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-2")))
+        let response = await harness.handle(
+            try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-2")))
 
         #expect(response.statusCode == 401)
         #expect(response.body.contains("アクセス権限がありません。"))
@@ -219,8 +281,12 @@ struct FestivalPackScopeRouterTest {
         #expect(harness.festivalRepository.putCount == 0)
         #expect(harness.checkpointRepository.queryCallCount == 0)
         #expect(harness.hazardSectionRepository.queryCallCount == 0)
-        #expect(harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount + harness.checkpointRepository.deleteCallCount == 0)
-        #expect(harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount + harness.hazardSectionRepository.deleteCallCount == 0)
+        #expect(
+            harness.checkpointRepository.postCallCount + harness.checkpointRepository.putCallCount
+                + harness.checkpointRepository.deleteCallCount == 0)
+        #expect(
+            harness.hazardSectionRepository.postCallCount + harness.hazardSectionRepository.putCallCount
+                + harness.hazardSectionRepository.deleteCallCount == 0)
     }
 
     @Test
@@ -232,7 +298,8 @@ struct FestivalPackScopeRouterTest {
             hazardSections: [.mock(id: "hazard-1", festivalId: "festival-1", title: "hazard-updated")]
         )
 
-        let response = await harness.handle(try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
+        let response = await harness.handle(
+            try request(pack, pathFestivalId: "festival-1", user: .headquarter("festival-1")))
         let responsePack = try FestivalPack.from(response.body)
         let saved = harness.store.snapshot()
 

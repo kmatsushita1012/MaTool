@@ -7,9 +7,7 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct DistrictReissueScreen: View {
     @SwiftUI.Bindable var store: StoreOf<DistrictReissueFeature>
 
@@ -20,15 +18,12 @@ struct DistrictReissueScreen: View {
             onCancelTapped: { store.send(.cancelTapped) },
             onReissueTapped: { store.send(.reissueTapped) }
         )
-        .dismissible(backButton: false)
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias DistrictReissueView = DistrictReissueScreen
 
-@available(iOS 17.0, *)
 struct DistrictReissueContentView: View {
     @Binding var email: String
     let isLoading: Bool
@@ -69,4 +64,3 @@ struct DistrictReissueContentView: View {
         onReissueTapped: {}
     )
 }
-

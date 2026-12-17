@@ -33,7 +33,7 @@ actor FestivalRepositorySpy: FestivalRepositoryProtocol {
 actor DistrictRepositorySpy: DistrictRepositoryProtocol {
     private var districts: [String: District]
     private(set) var getIDs: [String] = []
-    private(set) var putItems: [(String, District)] = []
+    private(set) var updateItems: [District] = []
     private(set) var postItems: [District] = []
 
     init(districts: [District] = []) {
@@ -49,9 +49,9 @@ actor DistrictRepositorySpy: DistrictRepositoryProtocol {
         districts.values.filter { $0.festivalId == festivalId }
     }
 
-    func put(id: String, item: District) async throws -> District {
-        putItems.append((id, item))
-        districts[id] = item
+    func update(item: District) async throws -> District {
+        updateItems.append(item)
+        districts[item.id] = item
         return item
     }
 

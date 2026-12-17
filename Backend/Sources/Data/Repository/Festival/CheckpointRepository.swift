@@ -37,7 +37,7 @@ struct CheckpointRepository: CheckpointRepositoryProtocol {
 
     init() {
         @Dependency(\.dataStoreFactory) var storeFactory
-        self.store = storeFactory("matool")
+        self.store = storeFactory()
     }
 
     func get(id: String) async throws -> Checkpoint? {
@@ -49,7 +49,7 @@ struct CheckpointRepository: CheckpointRepositoryProtocol {
         )
         return records.first?.content
     }
-    
+
     func query(by festivalId: Festival.ID) async throws -> [Checkpoint] {
         let keys = CRecord.make(festivalId: festivalId)
         let records = try await store.query(queryConditions: [keys.pk, keys.sk], as: CRecord.self)
@@ -79,7 +79,7 @@ fileprivate extension Record where Content == Checkpoint {
         let keys = Self.make(item.id, festivalId: item.festivalId)
         self.init(pk: keys.pk, sk: keys.sk, type: Self.type, content: item)
     }
-    
+
     static func make(_ id: String, festivalId: String) -> (pk: String, sk: String) {
         return (pk: "\(pkPrefix)\(festivalId)", sk: "\(skPrefix)\(id)")
     }
@@ -87,9 +87,9 @@ fileprivate extension Record where Content == Checkpoint {
     static func make(_ id: String) -> (indexName: String, pk: QueryCondition, sk: QueryCondition) {
         return (indexName: indexName, pk: .equals("type", "\(type)"), sk: .equals("sk", "\(skPrefix)\(id)"))
     }
-    
+
     static func make(festivalId: String) -> (pk: QueryCondition, sk: QueryCondition) {
-        return (pk: .equals("pk", "\(pkPrefix)\(festivalId)"), sk: .beginsWith("sk",  skPrefix))
+        return (pk: .equals("pk", "\(pkPrefix)\(festivalId)"), sk: .beginsWith("sk", skPrefix))
     }
 
     static private let pkPrefix: String = "FESTIVAL#"
@@ -97,4 +97,3 @@ fileprivate extension Record where Content == Checkpoint {
     static private let type = String(describing: Checkpoint.self).uppercased()
     static private let indexName: String = "index-TYPE"
 }
-

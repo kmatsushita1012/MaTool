@@ -19,7 +19,7 @@ MaTool は祭典・町・屋台の現在位置と行動経路を扱う iOS ア�
 | `ci_scripts/` | Xcode Cloud 用の設定生成処理 |
 
 `Shared/Package.swift` と `Backend/Package.swift` の Swift tools version は 6.2 です。
-iOS アプリの deployment target は iOS 17.0、Backend パッケージの対象は macOS 15 以降です。
+iOS アプリの deployment target は iOS 18.0、Backend パッケージの対象は macOS 15 以降です。
 依存関係と対応 OS の正確な設定は、各 `Package.swift` と `iOSApp/MaTool.xcodeproj/project.pbxproj` を参照してください。
 
 ## アーキテクチャとデータの流れ
@@ -128,9 +128,19 @@ Debug の広告にはテスト ID を使います。Release の広告 ID を指�
 
 ### Backend
 
-`COGNITO_USER_POOL_ID` と `COGNITO_TEST_EMAIL` はプロセスの環境変数、または `Backend/.env` から読み取ります。
-`Backend/.env` は Package.swift のコピーリソースでもあるため、ビルド時に必要です。
+`COGNITO_USER_POOL_ID` と `COGNITO_TEST_EMAIL` はプロセスの環境変数、またはローカル開発時の `Backend/.env` から読み取ります。Lambda では関数に設定した環境変数だけを使い、`.env` は成果物へ含めません。
 実環境へアクセスする検証では、その環境に対する AWS 認証・権限も必要です。
+
+独自広告 API は、既存の `IMAGE_UPLOAD_BUCKET` と `IMAGE_PUBLIC_BASE_URL` に加えて次を読み取ります。
+
+- `ADVERTISEMENT_MAX_STORES_PER_OWNER`（省略時10）と `ADVERTISEMENT_IMPRESSION_TOKEN_SECRET`（32 UTF-8 bytes 以上）
+- `APP_STORE_BUNDLE_ID`、Production 用 `APP_STORE_APP_ID`。`APP_STORE_ENVIRONMENT` はBackendデプロイWorkflowが `release-backend` を `production`、`main` と `backend/*` を `sandbox` としてLambdaバージョンへ注入します。
+- `APPLE_ROOT_CA_CERTIFICATES_BASE64`（Apple Root CA DER 証明書を Base64 化し、複数はカンマ区切り）
+- 協賛商品は `SPONSORSHIP_PRODUCT_ID_SILVER_SINGLE` / `SPONSORSHIP_PRODUCT_ID_SILVER_ANNUAL`、Gold と Platinum も同じ形式の6変数で設定できます。未設定時は `sponsorship.{silver|gold|platinum}.single` と `.annual` を使用します。
+- App Store Connect の商品 ID に対応する `STORE_CREDIT_PRODUCT_ID_500` と `STORE_CREDIT_PRODUCT_ID_1000`
+- 通報通知先 SNS Topic の `ADVERTISEMENT_REPORT_TOPIC_ARN`
+
+`APP_STORE_ENVIRONMENT` 以外は Lambda の環境変数または `Backend/.env` に設定します。広告主が `custom:role` を書き換えられない Cognito App Client 設定、通報先 SNS 購読、API Gateway の基本スロットリングも運用側で設定してください。運営停止・解除は、専用 IAM ロールで `scripts/moderate-store` を実行します。
 
 ## テストと動作確認
 
@@ -151,11 +161,38 @@ Swift Testing（`import Testing`）を使い、ソースとテストを1ファ�
 - Backend の実装変更では実際の入口を呼び、応答と副作用を確認します。
 - iOS と Backend の同時変更時の開発環境・一時 URL の扱いは AGENTS.md に従います。
 
+## Swift 品質チェック
+
+Swift の品質ツールは `.swift-tools.env` に固定したバージョンを使います。初回だけリポジトリルートで
+`make install-swift-tools` を実行してください。ツール本体は無視対象の `.tools/` に保存されます。
+macOS では固定バージョンの Swift と Xcode Command Line Tools、Linux では同じ Swift バージョンが必要です。
+
+| コマンド | 内容 |
+| --- | --- |
+| `make format` | Backend・Shared・iOSApp の Swift ソース、テスト、Package.swift を整形 |
+| `make format-check` | Formatter の差分を検査 |
+| `make lint` | 固定ルールの SwiftLint を全対象へ実行 |
+| `make check` | リポジトリ規約、アーキテクチャ検査、検査器のテスト、SwiftLint、Formatter を実行 |
+| `make install-hooks` | この worktree の Git pre-commit hook を有効化 |
+
+pre-commit hook はステージ済みツリーだけに `make check` 相当の検査を実行します。部分ステージした変更も
+コミット内容のスナップショットで確認します。CI の `Swift quality checks` は全 PR で同じ検査を行い、
+変更パスに依存する既存テストジョブとは独立しています。main のブランチ保護ではこのチェックを必須にします。
+
+アーキテクチャ検査は Swift の字句構造を追跡し、レイヤー別の import・既知の型参照・呼び出し、
+テストとソースの対応、重複テスト名、テストダブルの配置を検査します。コメントや文字列内の記述は
+コードとして扱いません。検査対象の依存や名前を別の形に隠す変更、責務の意味的な妥当性、実行時の
+動作、画面の見た目は静的検査だけでは判定できないため、通常のコードレビューとテストで確認します。
+違反を除外・抑制する既存例外や基準スナップショットは設けません。
+購入処理は既存の条件付き更新とトランザクションを維持するため、`PurchaseRepository` に限り
+Database の transaction operation を利用します。他の Repository は汎用 `DataStore` のみに依存します。
+
 ## CI と配布
 
 `.github/workflows/` の定義が実際の実行条件です。
 
 - main 向け PR は変更パスに応じてテストします。Shared の変更時は3モジュールを検証します。
+- `Swift quality checks` は全 PR で独立して実行し、main の必須ステータスチェックにします。
 - 現行のテスト workflow は Xcode 26.6 を指定しています。
 - `backend/**`・`main`・`release-backend` への push は Backend のデプロイ workflow を起動します。
 - `release-ios` への push は iOS の配布 workflow を起動し、配布成功後にアプリのバージョンに対応するタグを設定します。

@@ -9,7 +9,7 @@ public struct FestivalPack: Pack {
     public let festival: Festival
     public let checkpoints: [Checkpoint]
     public let hazardSections: [HazardSection]
-    
+
     public init(festival: Festival, checkpoints: [Checkpoint], hazardSections: [HazardSection]) {
         self.festival = festival
         self.checkpoints = checkpoints
@@ -20,8 +20,8 @@ public struct FestivalPack: Pack {
 public struct DistrictPack: Pack {
     public let district: District
     public let performances: [Performance]
-    
-    public init(district: District, performances: [Performance]){
+
+    public init(district: District, performances: [Performance]) {
         self.district = district
         self.performances = performances
     }
@@ -30,7 +30,7 @@ public struct DistrictPack: Pack {
 public struct DistrictCreateForm: Pack {
     public let name: String
     public let email: String
-    
+
     public init(name: String, email: String) {
         self.name = name
         self.email = email
@@ -39,7 +39,7 @@ public struct DistrictCreateForm: Pack {
 
 public struct DistrictReissueForm: Pack {
     public let email: String
-    
+
     public init(email: String) {
         self.email = email
     }
@@ -49,7 +49,7 @@ public struct RoutePack: Pack {
     public let route: Route
     public let points: [Point]
     public let passages: [RoutePassage]
-    
+
     public init(route: Route, points: [Point], passages: [RoutePassage]) {
         self.route = route
         self.points = points
@@ -62,19 +62,26 @@ public struct RoutePack: Pack {
 // Default-Festival基準
 public struct LaunchFestivalPack: Pack {
     public let festival: Festival
+    @NullEncodable public var edition: Edition?
     public let districts: [District]
-    public let periods: [Period] // Adminなら全期間 Publicならlatest
+    public let periods: [Period]  // Adminなら全期間 Publicならlatest
     public let locations: [FloatLocation]
-    public let checkpoints: [Checkpoint] // Adminのみ
-    public let hazardSections: [HazardSection] // Adminのみ
-    
-    public init(festival: Festival, districts: [District], periods: [Period], locations: [FloatLocation], checkpoints: [Checkpoint], hazardSections: [HazardSection]) {
+    public let checkpoints: [Checkpoint]  // Adminのみ
+    public let hazardSections: [HazardSection]  // Adminのみ
+    public let isLoginAllowed: Bool
+
+    public init(
+        festival: Festival, edition: Edition?, districts: [District], periods: [Period], locations: [FloatLocation],
+        checkpoints: [Checkpoint], hazardSections: [HazardSection], isLoginAllowed: Bool = true
+    ) {
         self.festival = festival
+        self.edition = edition
         self.districts = districts
         self.periods = periods
         self.locations = locations
         self.checkpoints = checkpoints
         self.hazardSections = hazardSections
+        self.isLoginAllowed = isLoginAllowed
     }
 }
 
@@ -82,13 +89,18 @@ public struct LaunchFestivalPack: Pack {
 // 起動時&Default-District設定変更時に取得
 // Default-Districtが決まってない場合は取得しない
 public struct LaunchDistrictPack: Pack {
+    @NullEncodable public var editionId: Edition.ID?
     public let performances: [Performance]
     public let routes: [Route]
     public let points: [Point]
     public let passages: [RoutePassage]
     public let currentRouteId: Route.ID?
-    
-    public init(performances: [Performance], routes: [Route], points: [Point], passages: [RoutePassage], currentRouteId: Route.ID?) {
+
+    public init(
+        editionId: Edition.ID? = nil, performances: [Performance], routes: [Route], points: [Point],
+        passages: [RoutePassage], currentRouteId: Route.ID?
+    ) {
+        self.editionId = editionId
         self.performances = performances
         self.routes = routes
         self.points = points

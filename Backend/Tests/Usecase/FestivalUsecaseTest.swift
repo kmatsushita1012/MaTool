@@ -79,10 +79,12 @@ struct FestivalUsecaseTest {
 
         var lastCalledFestivalId: String?
         let subject = make(
-            festivalRepository: .init(getHandler: { _ in Festival.mock(id: festival.id) }, putHandler: { item in
-                lastCalledFestivalId = item.id
-                return item
-            }),
+            festivalRepository: .init(
+                getHandler: { _ in Festival.mock(id: festival.id) },
+                putHandler: { item in
+                    lastCalledFestivalId = item.id
+                    return item
+                }),
             checkpointRepository: .init(queryHandler: { _ in [] }, postHandler: { $0 }),
             hazardSectionRepository: .init(queryHandler: { _ in [] }, postHandler: { $0 })
         )

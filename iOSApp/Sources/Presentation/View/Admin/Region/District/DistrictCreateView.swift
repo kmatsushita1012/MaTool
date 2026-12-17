@@ -7,9 +7,7 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct DistrictCreateScreen: View {
     @SwiftUI.Bindable var store: StoreOf<DistrictCreateFeature>
 
@@ -21,15 +19,12 @@ struct DistrictCreateScreen: View {
             onCancelTapped: { store.send(.cancelTapped) },
             onCreateTapped: { store.send(.createTapped) }
         )
-        .dismissible(backButton: false)
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias DistrictCreateView = DistrictCreateScreen
 
-@available(iOS 17.0, *)
 struct DistrictCreateContentView: View {
     @Binding var name: String
     @Binding var email: String
@@ -38,7 +33,7 @@ struct DistrictCreateContentView: View {
     let onCreateTapped: () -> Void
 
     var body: some View {
-        List{
+        List {
             Section(header: Text("町名")) {
                 TextField("町名を入力", text: $name)
             }

@@ -31,7 +31,7 @@ enum LocationTrackingStartResult: Sendable, Equatable {
 
 struct LocationTrackingPreparation: Sendable, Equatable {
     let isTracking: Bool
-    let interval: Interval?
+    let interval: Int?
     let permissionState: LocationPermissionState
 }
 
@@ -44,7 +44,7 @@ extension DependencyValues {
     var locationUsecase: any LocationUsecaseProtocol {
         get { self[LocationUsecaseKey.self] }
         set { self[LocationUsecaseKey.self] = newValue }
-  }
+    }
 }
 
 // MARK: - LocationUsecaseProtocol
@@ -54,7 +54,7 @@ protocol LocationUsecaseProtocol: Sendable {
     func historyStream() async -> AsyncStream<[Status]>
     func requestPermission() async -> Void
     func locationPermissionState() async -> LocationPermissionState
-    func start(id: String, interval: Interval) async -> LocationTrackingStartResult
+    func start(id: String, interval: Int) async -> LocationTrackingStartResult
     func stop(id: String) async -> Void
     func getLocation() async -> AsyncValue<CLLocation>
     func locationUpdateStream() async -> AsyncStream<FloatLocation>
@@ -65,13 +65,13 @@ protocol LocationUsecaseProtocol: Sendable {
 
 // MARK: - LocationUsecase
 actor LocationUsecase: LocationUsecaseProtocol {
-    
+
     @Dependency(\.broadcastLocationProvider) var broadcastLocationProvider
     @Dependency(UserDefaltsManagerKey.self) var userDefaults
 
     private var trackingTask: Task<Void, Never>?
     private var locationHistory: [Status] = []
-    private var interval: Interval?
+    private var interval: Int?
     private var isTracking = false
     private var lastSentAt: Date?
     private let threshold: Double = 0.95
@@ -86,11 +86,11 @@ actor LocationUsecase: LocationUsecaseProtocol {
             permissionState: await locationPermissionState()
         )
     }
-    
+
     func getLocationHistory() async -> [Status] {
         locationHistory
     }
-    
+
     func historyStream() async -> AsyncStream<[Status]> {
         AsyncStream { continuation in
             // 最新 continuation に置き換える
@@ -120,7 +120,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         )
     }
 
-    func start(id: String, interval: Interval) async -> LocationTrackingStartResult {
+    func start(id: String, interval: Int) async -> LocationTrackingStartResult {
         let permissionState = await locationPermissionState()
         guard permissionState.isAlwaysAuthorized else {
             return .permissionRequired(permissionState)
@@ -136,7 +136,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         self.interval = interval
         lastSentAt = nil
         isTracking = true
-        
+
         await broadcastLocationProvider.startTracking { result in
             await self.sendIfNeeded(id: id, result: result)
         }
@@ -146,7 +146,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
             while !Task.isCancelled {
                 let locationResult = await broadcastLocationProvider.getLocation()
                 await self.sendIfNeeded(id: id, result: locationResult)
-                try? await Task.sleep(nanoseconds: UInt64(interval.value * 1_000_000_000))
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             }
         }
         return .started(permissionState)
@@ -157,7 +157,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
         trackingTask = nil
         isTracking = false
         lastSentAt = nil
-        
+
         await broadcastLocationProvider.stopTracking()
     }
 
@@ -185,14 +185,14 @@ actor LocationUsecase: LocationUsecaseProtocol {
     func recordLocationError(_ error: AppError) async {
         appendHistory(.apiError(Date(), error))
     }
-    
+
     private func sendIfNeeded(id: String, result: AsyncValue<CLLocation>) async {
         guard let interval else { return }
         let now = Date()
         let elapsed = lastSentAt.map { now.timeIntervalSince($0) } ?? .infinity
         switch result {
         case .success:
-            guard elapsed >= Double(interval.value) * threshold else { return }
+            guard elapsed >= Double(interval) * threshold else { return }
 
             // 最低更新間隔の基準は、実際に位置情報を取得できた時だけ進める。
             lastSentAt = now
@@ -219,7 +219,7 @@ actor LocationUsecase: LocationUsecaseProtocol {
             locationUpdateContinuation?.yield(location)
         }
     }
-    
+
     private func clearContinuation() {
         continuation = nil
     }
@@ -233,16 +233,16 @@ actor LocationUsecase: LocationUsecaseProtocol {
     }
 
     private func locationErrorDetail(_ error: Error) -> String {
-#if DEBUG
-        let localizedDescription = error.localizedDescription
-        let reflectedDescription = String(reflecting: error)
-        if localizedDescription == reflectedDescription {
-            return reflectedDescription
-        }
-        return "\(localizedDescription)\n\(reflectedDescription)"
-#else
-        return ""
-#endif
+        #if DEBUG
+            let localizedDescription = error.localizedDescription
+            let reflectedDescription = String(reflecting: error)
+            if localizedDescription == reflectedDescription {
+                return reflectedDescription
+            }
+            return "\(localizedDescription)\n\(reflectedDescription)"
+        #else
+            return ""
+        #endif
     }
 
     private func appendHistory(_ status: Status) {

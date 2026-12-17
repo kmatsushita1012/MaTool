@@ -7,9 +7,7 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 
-@available(iOS 17.0, *)
 struct ConfirmSignInScreen: View {
     @SwiftUI.Bindable var store: StoreOf<ConfirmSignInFeature>
 
@@ -21,15 +19,12 @@ struct ConfirmSignInScreen: View {
             onSubmitTapped: { store.send(.submitTapped) },
             onDismissTapped: { store.send(.dismissTapped) }
         )
-        .dismissible(backButton: false)
         .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
 typealias ConfirmSignInView = ConfirmSignInScreen
 
-@available(iOS 17.0, *)
 struct ConfirmSignInContentView: View {
     @Binding var password1: String
     @Binding var password2: String

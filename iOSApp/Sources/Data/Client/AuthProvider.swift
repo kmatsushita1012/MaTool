@@ -15,10 +15,10 @@ private let authProviderLogger = Logger(subsystem: Bundle.main.bundleIdentifier 
 
 // MARK: - Dependencies
 extension DependencyValues {
-  var authProvider: AuthProvider {
-    get { self[AuthProvider.self] }
-    set { self[AuthProvider.self] = newValue }
-  }
+    var authProvider: AuthProvider {
+        get { self[AuthProvider.self] }
+        set { self[AuthProvider.self] = newValue }
+    }
 }
 
 // MARK: - AuthProvider(Protocol)
@@ -31,7 +31,7 @@ struct AuthProvider: Sendable {
     var signOut: @Sendable () async throws -> Void
     var changePassword: @Sendable (_ current: String, _ new: String) async throws -> Void
     var resetPassword: @Sendable (_ username: String) async throws -> Void
-    var confirmResetPassword: @Sendable (_ username: String,_ newPassword: String, _ code: String) async throws -> Void
+    var confirmResetPassword: @Sendable (_ username: String, _ newPassword: String, _ code: String) async throws -> Void
     var updateEmail: @Sendable (_ newEmail: String) async throws -> UpdateEmailState
     var confirmUpdateEmail: @Sendable (_ code: String) async throws -> Void
 }
@@ -40,7 +40,7 @@ struct AuthProvider: Sendable {
 extension AuthProvider: DependencyKey {
     static let liveValue = {
         let timeout: Int = 5
-        
+
         return Self(
             initialize: {
                 do {
@@ -66,11 +66,11 @@ extension AuthProvider: DependencyKey {
                         throw AppError.auth(.unknown("予期しないエラーです \(result.nextStep)"))
                     }
                 } catch {
-                    authProviderLogger.error("signIn: failed (\(String(reflecting: type(of: error)), privacy: .public))")
+                    authProviderLogger.error(
+                        "signIn: failed (\(String(reflecting: type(of: error)), privacy: .public))")
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "signIn")
                 }
             },
-            
             confirmSignIn: { newPassword in
                 do {
                     let result = try await withTimeout(seconds: timeout) {
@@ -80,7 +80,7 @@ extension AuthProvider: DependencyKey {
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "confirmSignIn")
                 }
             },
-            
+
             getUserRole: {
                 authProviderLogger.info("getUserRole: started")
                 do {
@@ -89,28 +89,34 @@ extension AuthProvider: DependencyKey {
                         async let user = Amplify.Auth.getCurrentUser()
                         return try await (attributes, user)
                     }
-                    
-                    if let role = attributes.first(where: { $0.key.rawValue == "custom:role" })?.value {
-                        switch role {
-                        case "region":
-                            authProviderLogger.info("getUserRole: completed as headquarter")
-                            return .headquarter(user.username)
-                        case "district":
-                            authProviderLogger.info("getUserRole: completed as district")
-                            return .district(user.username)
-                        default:
-                            authProviderLogger.info("getUserRole: completed as guest")
-                            return .guest
+
+                    let role = attributes.first(where: { $0.key.rawValue == "custom:role" })?.value
+                    switch role {
+                    case "region":
+                        authProviderLogger.info("getUserRole: completed as headquarter")
+                        return .headquarter(user.username)
+                    case "district":
+                        authProviderLogger.info("getUserRole: completed as district")
+                        return .district(user.username)
+                    case "advertiser":
+                        guard let sub = attributes.first(where: { $0.key.rawValue == "sub" })?.value,
+                            !sub.isEmpty,
+                            attributes.first(where: { $0.key.rawValue == "email_verified" })?.value == "true"
+                        else {
+                            throw AppError.auth(.unauthorized("メール確認が完了した広告主として認証できません。"))
                         }
+                        authProviderLogger.info("getUserRole: completed as advertiser")
+                        return .advertiser(sub)
+                    default:
+                        throw AppError.auth(.unauthorized("このアカウントはログインできません。"))
                     }
-                    authProviderLogger.info("getUserRole: completed without role attribute")
-                    return .guest
                 } catch {
-                    authProviderLogger.error("getUserRole: failed (\(String(reflecting: type(of: error)), privacy: .public))")
+                    authProviderLogger.error(
+                        "getUserRole: failed (\(String(reflecting: type(of: error)), privacy: .public))")
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "getUserRole")
                 }
             },
-            
+
             getTokens: {
                 do {
                     return try await withTimeout(seconds: timeout) {
@@ -140,11 +146,12 @@ extension AuthProvider: DependencyKey {
                     }
                     authProviderLogger.info("signOut: completed")
                 } catch {
-                    authProviderLogger.error("signOut: failed (\(String(reflecting: type(of: error)), privacy: .public))")
+                    authProviderLogger.error(
+                        "signOut: failed (\(String(reflecting: type(of: error)), privacy: .public))")
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "signOut")
                 }
             },
-            
+
             changePassword: { current, new in
                 do {
                     try await withTimeout(seconds: timeout) {
@@ -154,7 +161,7 @@ extension AuthProvider: DependencyKey {
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "changePassword")
                 }
             },
-            
+
             resetPassword: { username in
                 do {
                     _ = try await withTimeout(seconds: timeout) {
@@ -164,7 +171,7 @@ extension AuthProvider: DependencyKey {
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "resetPassword")
                 }
             },
-            
+
             confirmResetPassword: { username, newPassword, code in
                 do {
                     try await withTimeout(seconds: timeout) {
@@ -178,7 +185,7 @@ extension AuthProvider: DependencyKey {
                     try Self.rethrowAsAuthErrorIfNeeded(error, operation: "confirmResetPassword")
                 }
             },
-            
+
             updateEmail: { newEmail in
                 do {
                     let result = try await withTimeout(seconds: timeout) {

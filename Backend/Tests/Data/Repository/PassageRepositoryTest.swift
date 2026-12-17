@@ -5,7 +5,7 @@ import Testing
 @testable import Backend
 import DependenciesTestSupport
 
-extension RepositoryTest{
+extension RepositoryTest {
     @Suite struct Passage {}
 }
 
@@ -54,7 +54,8 @@ extension RepositoryTest.Passage {
         #expect(result == [passage])
         #expect(dataStore.queryCallCount == 1)
         #expect(lastCalledAscending == true)
-        #expect(lastCalledKeyConditions.contains(where: { isEquals($0, field: "pk", value: "ROUTE#\(passage.routeId)") }))
+        #expect(
+            lastCalledKeyConditions.contains(where: { isEquals($0, field: "pk", value: "ROUTE#\(passage.routeId)") }))
         #expect(lastCalledKeyConditions.contains(where: { isBeginsWith($0, field: "sk", prefix: "PASSAGE#") }))
     }
 
@@ -176,7 +177,7 @@ extension RepositoryTest.Passage {
 private extension RepositoryTest.Passage {
     func make(dataStore: DataStoreMock = .init()) -> PassageRepository {
         withDependencies {
-            $0[DataStoreFactoryKey.self] = { _ in dataStore }
+            $0[DataStoreFactoryKey.self] = { dataStore }
         } operation: {
             PassageRepository()
         }

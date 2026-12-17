@@ -11,13 +11,19 @@ struct LocationUsecaseTest {
     func query_正常_公開期間中は一覧を返す() async throws {
         let festivalId = "festival-1"
         let districtId = "district-1"
-        let location = FloatLocation.mock(id: "loc-1", districtId: districtId, coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
-        let period = Period(festivalId: festivalId, date: .from(now), start: .init(hour: 0, minute: 0), end: .init(hour: 23, minute: 59))
+        let location = FloatLocation.mock(
+            id: "loc-1", districtId: districtId, coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
+        let period = Period(
+            editionId: "edition-1", date: .from(now), start: .init(hour: 0, minute: 0), end: .init(hour: 23, minute: 59)
+        )
         let repository = LocationRepositoryMock(queryHandler: { _ in [location] })
 
         let subject = make(
             locationRepository: repository,
-            periodRepository: .init(queryByYearHandler: { _, _ in [period] })
+            periodRepository: .init(queryByEditionHandler: { editionId in
+                #expect(editionId == "edition-1")
+                return [period]
+            })
         )
 
         let result = try await subject.query(by: festivalId, user: UserRole.guest, now: now)
@@ -34,7 +40,7 @@ struct LocationUsecaseTest {
         })
         let subject = make(
             locationRepository: repository,
-            periodRepository: .init(queryByYearHandler: { _, _ in [] })
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
         )
 
         let result = try await subject.query(by: "festival-1", user: .guest, now: now)
@@ -45,17 +51,39 @@ struct LocationUsecaseTest {
 
     @Test
     func query_正常_地区権限は自地区の現在地を返す() async throws {
+        let district = District.mock(id: "district-1", festivalId: "festival-1")
         let location = FloatLocation.mock(id: "loc-1", districtId: "district-1")
         let repository = LocationRepositoryMock(getHandler: { _, _ in location })
         let subject = make(
             locationRepository: repository,
-            periodRepository: .init(queryByYearHandler: { _, _ in [] })
+            districtRepository: .init(getHandler: { _ in district }),
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
         )
 
         let result = try await subject.query(by: "festival-1", user: .district("district-1"), now: now)
 
         #expect(result == [location])
         #expect(repository.getCallCount == 1)
+    }
+
+    @Test
+    func query_正常_非参加地区は公開時間外の本人位置を返さない() async throws {
+        var district = District.mock(id: "district-1", festivalId: "festival-1")
+        district.isActive = false
+        let location = FloatLocation.mock(id: "loc-1", districtId: district.id)
+        let repository = LocationRepositoryMock(getHandler: { _, _ in location })
+        let districtRepository = DistrictRepositoryMock(getHandler: { _ in district })
+        let subject = make(
+            locationRepository: repository,
+            districtRepository: districtRepository,
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
+        )
+
+        let result = try await subject.query(by: district.festivalId, user: .district(district.id), now: now)
+
+        #expect(result.isEmpty)
+        #expect(repository.getCallCount == 1)
+        #expect(districtRepository.getCallCount == 1)
     }
 
     @Test
@@ -69,7 +97,7 @@ struct LocationUsecaseTest {
         let subject = make(
             locationRepository: repository,
             districtRepository: .init(getHandler: { _ in district }),
-            periodRepository: .init(queryByYearHandler: { _, _ in [] })
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
         )
 
         let result = try await subject.get(districtId: district.id, user: .guest, now: now)
@@ -91,7 +119,8 @@ struct LocationUsecaseTest {
 
     @Test
     func put_異常_権限不一致() async {
-        let location = FloatLocation.mock(id: "loc-2", districtId: "district-1", coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
+        let location = FloatLocation.mock(
+            id: "loc-2", districtId: "district-1", coordinate: .init(latitude: 35, longitude: 139), timestamp: now)
         let subject = make()
 
         await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
@@ -144,32 +173,97 @@ struct LocationUsecaseTest {
     @Test
     func query_異常_依存エラーを透過() async {
         let period = Period(
-            festivalId: "festival-1",
+            editionId: "edition-1",
             date: .from(now),
             start: .init(hour: 0, minute: 0),
             end: .init(hour: 23, minute: 59)
         )
         let subject = make(
             locationRepository: .init(queryHandler: { _ in throw TestError.intentional }),
-            periodRepository: .init(queryByYearHandler: { _, _ in [period] })
+            periodRepository: .init(queryByEditionHandler: { _ in [period] })
         )
 
         await #expect(throws: TestError.intentional) {
             _ = try await subject.query(by: "festival-1", user: .guest, now: now)
         }
     }
+    @Test("閲覧権限があっても位置情報が存在しない場合はNot Foundを返す")
+    func get_異常_位置データなし() async {
+        let district = District.mock(id: "district-1", festivalId: "festival-1")
+        let locationRepository = LocationRepositoryMock(getHandler: { _, _ in nil })
+        let subject = make(
+            locationRepository: locationRepository,
+            districtRepository: .init(getHandler: { _ in district }),
+            periodRepository: .init(queryByEditionHandler: { _ in [] })
+        )
+
+        await #expect(throws: Error.notFound("位置情報が見つかりません")) {
+            _ = try await subject.get(
+                districtId: district.id,
+                user: .district(district.id),
+                now: now
+            )
+        }
+        #expect(locationRepository.getCallCount == 1)
+    }
+
+    @Test("他地区の位置情報を削除しようとした場合は拒否し書き込まない")
+    func delete_異常_権限不一致() async {
+        let locationRepository = LocationRepositoryMock()
+        let districtRepository = DistrictRepositoryMock()
+        let subject = make(
+            locationRepository: locationRepository,
+            districtRepository: districtRepository
+        )
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            try await subject.delete(
+                districtId: "district-1",
+                user: .district("another")
+            )
+        }
+        #expect(locationRepository.deleteCallCount == 0)
+        #expect(districtRepository.getCallCount == 0)
+    }
+
+    @Test("地区情報が削除済みなら位置削除は401で拒否する")
+    func delete_異常_地区未登録() async {
+        let locationRepository = LocationRepositoryMock()
+        let subject = make(
+            locationRepository: locationRepository,
+            districtRepository: .init(getHandler: { _ in nil })
+        )
+
+        await #expect(throws: Error.unauthorized("アクセス権限がありません")) {
+            try await subject.delete(
+                districtId: "district-1",
+                user: .district("district-1")
+            )
+        }
+        #expect(locationRepository.deleteCallCount == 0)
+    }
+
 }
 
 private extension LocationUsecaseTest {
     func make(
         locationRepository: LocationRepositoryMock = .init(),
         districtRepository: DistrictRepositoryMock = .init(),
-        periodRepository: PeriodRepositoryMock = .init()
+        periodRepository: PeriodRepositoryMock = .init(queryByEditionHandler: { _ in [] }),
+        activeEditionRepository: ActiveEditionRepositoryProtocol = ActiveEditionRepositorySpy(getHandler: {
+            festivalId in
+            ActiveEdition(festivalId: festivalId, editionId: "edition-1")
+        }),
+        editionRepository: EditionRepositoryProtocol = EditionRepositorySpy(getHandler: { id in
+            Edition(id: id, festivalId: "festival-1", year: 2028)
+        })
     ) -> LocationUsecase {
         withDependencies {
             $0[LocationRepositoryKey.self] = locationRepository
             $0[DistrictRepositoryKey.self] = districtRepository
             $0[PeriodRepositoryKey.self] = periodRepository
+            $0[ActiveEditionRepositoryKey.self] = activeEditionRepository
+            $0[EditionRepositoryKey.self] = editionRepository
         } operation: {
             LocationUsecase()
         }

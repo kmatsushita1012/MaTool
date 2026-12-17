@@ -17,7 +17,8 @@ extension AppState {
         guard let districtState, districtState.districtId == districtId else { return [] }
         return festivalState.routeSlots(for: districtState.routes).map { slot in
             guard let route = slot.route,
-                  let override = routeOverrides[route.id] else { return slot }
+                let override = routeOverrides[route.id]
+            else { return slot }
             return RouteSlot(period: slot.period, route: override)
         }
     }

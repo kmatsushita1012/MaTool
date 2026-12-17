@@ -7,22 +7,20 @@
 
 import ComposableArchitecture
 import SwiftUI
-import NavigationSwipeControl
 import Shared
 
-@available(iOS 17.0, *)
 struct RouteEditView: View {
     @Dependency(\.values.isLiquidGlassEnabled) var isLiquidGlassEnabled
-    
+
     typealias Tab = RouteEditFeature.Tab
-    
+
     @SwiftUI.Bindable var store: StoreOf<RouteEditFeature>
     @State private var selectedDetent: PresentationDetent = .large
     @State private var pickerHeight: CGFloat = 0
     @State private var didTriggerSubmitLongPress = false
-    
+
     var body: some View {
-        Group{
+        Group {
             if #available(iOS 26.0, *), isLiquidGlassEnabled {
                 contentAfterLiquidGlass
             } else {
@@ -33,11 +31,9 @@ struct RouteEditView: View {
         .toolbar {
             toolbar
         }
-        .dismissible(backButton: false, edgeSwipe: false)
-        .sheet(item: $store.scope(state: \.point, action: \.point)){ store in
-            NavigationStack{
+        .sheet(item: $store.scope(state: \.point, action: \.point)) { store in
+            NavigationStack {
                 PointEditView(store: store)
-                    .dismissible(backButton: false, edgeSwipe: false)
             }
             .presentationDetents([.fraction(0.3), .fraction(0.5), .large], selection: $selectedDetent)
             .interactiveDismissDisabled()
@@ -45,7 +41,7 @@ struct RouteEditView: View {
         .sheet(item: $store.destination, content: destinationSheet)
         .alert($store.scope(state: \.alert?.notice, action: \.alert.notice))
         .alert($store.scope(state: \.alert?.delete, action: \.alert.delete))
-        .onAppear{
+        .onAppear {
             store.send(.onAppear)
         }
     }
@@ -73,8 +69,7 @@ struct RouteEditView: View {
         case .history(let entries):
             NavigationStack {
                 RouteHistoryView(
-                    entries: entries,
-                    excludingRouteId: store.route.id,
+                    history: entries,
                     isLoading: store.isSourceLoading
                 ) {
                     store.send(.sourceSelected($0))
@@ -88,14 +83,14 @@ struct RouteEditView: View {
             }
         }
     }
-    
+
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
         ToolbarSaveButton(
             title: store.saveButtonTitle,
             isDisabled: store.isConfirmDisabled || (store.isLoading && !store.isSaving),
             isLoading: store.isSaving
-        ){
+        ) {
             store.send(.saveTapped)
         }
         ToolbarCancelButton(isDisabled: store.isLoading) {
@@ -110,7 +105,6 @@ struct RouteEditView: View {
 }
 
 // MARK: - LiquidGlass対応前
-@available(iOS 17.0, *)
 extension RouteEditView {
     @ViewBuilder
     var contentBeforeLiquidGlass: some View {
@@ -127,14 +121,14 @@ extension RouteEditView {
         .navigationTitle(store.title)
         .navigationBarTitleDisplayMode(.inline)
     }
-    
+
     @ToolbarContentBuilder
     var bottomBarBeforeLiquidGlass: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
             HStack(alignment: .center, spacing: 16) {
                 switch store.tab {
                 case .info:
-                    Button("コピー"){
+                    Button("コピー") {
                         store.send(.copyTapped)
                     }
                     .loadingIndicator(isLoading: store.isHistoryLoading)
@@ -155,7 +149,6 @@ extension RouteEditView {
 }
 
 // MARK: - LiquidGlass対応後
-@available(iOS 17.0, *)
 extension RouteEditView {
     @ViewBuilder
     @available(iOS 26.0, *)
@@ -165,7 +158,7 @@ extension RouteEditView {
                 info
             } else {
                 map
-                .ignoresSafeArea(.all)
+                    .ignoresSafeArea(.all)
             }
         }
         .safeAreaInset(edge: .top) {
@@ -177,14 +170,14 @@ extension RouteEditView {
         .navigationTitle(store.title)
         .navigationBarTitleDisplayMode(.inline)
     }
-    
+
     @ToolbarContentBuilder
     @available(iOS 26.0, *)
     var bottomBarAfterLiquidGlass: some ToolbarContent {
         switch store.tab {
         case .info:
-            ToolbarItem(placement: .bottomBar){
-                Button("コピー"){
+            ToolbarItem(placement: .bottomBar) {
+                Button("コピー") {
                     store.send(.copyTapped)
                 }
                 .loadingIndicator(isLoading: store.isHistoryLoading)
@@ -195,32 +188,32 @@ extension RouteEditView {
                 redoButton
             }
             ToolbarSpacer(placement: .bottomBar)
-            ToolbarItemGroup(placement: .bottomBar){
+            ToolbarItemGroup(placement: .bottomBar) {
                 longPressModeView
             }
-            
+
         }
         ToolbarSpacer(placement: .bottomBar)
-        ToolbarItemGroup(placement: .bottomBar){
+        ToolbarItemGroup(placement: .bottomBar) {
             submitButton
         }
     }
 }
 
 // MARK: - Common
-@available(iOS 17.0, *)
 extension RouteEditView {
-    
+
     @ViewBuilder
     var info: some View {
-        List{
+        List {
             Section {
                 if store.mode == .preview {
                     LabeledContent("町名", value: store.district.name)
                 }
                 LabeledContent("日程", value: store.period.text(dateFormat: "y/m/d (w)"))
                 if let startTime = store.start?.time,
-                   let endTime = store.end?.time {
+                    let endTime = store.end?.time
+                {
                     LabeledContent("時間", value: "\(startTime.text) ~ \(endTime.text)")
                 }
             } footer: {
@@ -228,7 +221,7 @@ extension RouteEditView {
             }
             Section(header: Text("備考（任意）")) {
                 TextEditor(text: $store.route.description.nonOptional)
-                    .frame(height:64)
+                    .frame(height: 64)
             }
             Section {
                 Picker(selection: $store.route.visibility) {
@@ -240,16 +233,16 @@ extension RouteEditView {
                 }
                 .pickerStyle(.menu)
             }
-            
+
             Section {
-                Button("自動判定", systemImage: "sparkles"){
+                Button("自動判定", systemImage: "sparkles") {
                     store.send(.autoPassageTapped)
                 }
                 .disabled(store.isAutoPassageDisabled)
                 .labelStyle(.titleAndIcon)
 
                 ForEach(store.passages) { passage in
-                    if let index = store.passages.firstIndex(of: passage){
+                    if let index = store.passages.firstIndex(of: passage) {
                         PassageItemView(
                             passage: passage,
                             district: passage.districtId.flatMap { store.districtsById[$0] },
@@ -282,34 +275,34 @@ extension RouteEditView {
                         )
                     }
                 }
-                .onMove{
+                .onMove {
                     store.send(.passageMoved(from: $0, to: $1))
                 }
-                Button("追加", systemImage: "plus.circle"){
+                Button("追加", systemImage: "plus.circle") {
                     store.send(.passageAddTapped)
                 }
                 .labelStyle(.titleAndIcon)
             } header: {
-                HStack{
+                HStack {
                     Text("通過する町")
                 }
             } footer: {
                 Text("自動判定を実行すると既存の入力は削除されます。結果には誤差が生じる可能性があるので、必ず確認してください。")
             }
             .formStyle(.columns)
-            
+
             if store.isDeleteable {
                 Section {
-                    Button("ルートを削除", systemImage: "trash", role: .destructive){
+                    Button("ルートを削除", systemImage: "trash", role: .destructive) {
                         store.send(.deleteTapped)
                     }
-                .loadingIndicator(isLoading: store.isDeleting)
+                    .loadingIndicator(isLoading: store.isDeleting)
                     .labelStyle(.titleAndIcon)
                 }
             }
         }
     }
-    
+
     @ViewBuilder
     var map: some View {
         MapView(
@@ -323,7 +316,7 @@ extension RouteEditView {
             onLongPress: { store.send(.mapLongPressed($0)) }
         )
     }
-    
+
     @ViewBuilder
     var tab: some View {
         Picker("モード", selection: $store.tab) {
@@ -337,7 +330,7 @@ extension RouteEditView {
         .routeSegmentPickerStyle()
         .frame(maxWidth: .infinity)
     }
-    
+
     @ViewBuilder
     var undoButton: some View {
         Button(systemImage: "arrow.uturn.backward") {
@@ -345,7 +338,7 @@ extension RouteEditView {
         }
         .disabled(!store.canUndo)
     }
-    
+
     @ViewBuilder
     var redoButton: some View {
         Button(systemImage: "arrow.uturn.forward") {
@@ -353,7 +346,7 @@ extension RouteEditView {
         }
         .disabled(!store.canRedo)
     }
-    
+
     @ViewBuilder
     var submitButton: some View {
         Button {
@@ -402,7 +395,7 @@ extension RouteEditView {
         }
         .accessibilityLabel("町域オーバーレイ")
     }
-    
+
     @ViewBuilder
     var longPressModeView: some View {
         VStack(alignment: .center, spacing: 0) {
@@ -414,7 +407,7 @@ extension RouteEditView {
         }
         .frame(width: 100)
     }
-    
+
     var operationLabel: String {
         switch store.operation {
         case .add:
@@ -438,7 +431,7 @@ private struct RouteSegmentPickerStyleModifier: ViewModifier {
             for: .selected
         )
     }
-    
+
     func body(content: Content) -> some View {
         content
             .pickerStyle(.segmented)
@@ -455,12 +448,12 @@ private extension View {
 struct PreviewView: View {
     let item: ExportedItem
     @State var isZooming: Bool = false
-    
+
     @Dependency(\.values.isLiquidGlassEnabled) var isLiquidGlassEnabled: Bool
     @Environment(\.dismiss) private var dismiss
-    
+
     var body: some View {
-        NavigationStack{
+        NavigationStack {
             ZoomableImage(image: item.image, isZooming: $isZooming)
                 .ignoresSafeArea(isZooming ? .all : [])
                 .navigationTitle("プレビュー")
@@ -474,7 +467,7 @@ struct PreviewView: View {
                 }
         }
     }
-    
+
     @ToolbarContentBuilder
     var toolbarBeforeLiquidGlass: some ToolbarContent {
         ToolbarCancelButton {
@@ -487,7 +480,7 @@ struct PreviewView: View {
             }
         }
     }
-    
+
     @ToolbarContentBuilder
     var toolbarAfterLiquidGlass: some ToolbarContent {
         ToolbarCancelButton {

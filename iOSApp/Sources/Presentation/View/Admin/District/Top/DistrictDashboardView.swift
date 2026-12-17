@@ -7,63 +7,74 @@
 
 import SwiftUI
 import ComposableArchitecture
-import NavigationSwipeControl
 import Shared
 
-@available(iOS 17.0, *)
 struct DistrictDashboardScreen: View {
     @SwiftUI.Bindable var store: StoreOf<DistrictDashboardFeature>
 
     var body: some View {
-        WithPerceptionTracking {
-            DistrictDashboardContentView(
-                districtName: store.district.name,
-                routes: store.routes,
-                isNavigationLoading: store.isNavigationLoading,
-                isSubmissionExportLoading: store.isSubmissionExportLoading,
-                isTableExportLoading: store.isTableExportLoading,
-                isSignOutLoading: store.isAWSLoading,
-                onEditTapped: { store.send(.onEdit) },
-                onLocationTapped: { store.send(.onLocation) },
-                onRouteTapped: { store.send(.onRouteEdit($0)) },
-                onSubmissionExportTapped: { store.send(.submissionExportTapped) },
-                onTableExportTapped: { store.send(.tableExportTapped) },
-                onChangePasswordTapped: { store.send(.changePasswordTapped) },
-                onUpdateEmailTapped: { store.send(.updateEmailTapped) },
-                onSignOutTapped: { store.send(.signOutTapped) },
-                onSettingsTapped: { store.send(.settingsTapped) }
+        DistrictDashboardContentView(
+            districtName: store.district.name,
+            routes: store.routes,
+            hasActiveEditionWithoutPeriods: store.hasActiveEditionWithoutPeriods,
+            isNavigationLoading: store.isNavigationLoading,
+            isSubmissionExportLoading: store.isSubmissionExportLoading,
+            isTableExportLoading: store.isTableExportLoading,
+            isSignOutLoading: store.isAWSLoading,
+            onEditTapped: { store.send(.onEdit) },
+            onLocationTapped: { store.send(.onLocation) },
+            onRouteTapped: { store.send(.onRouteEdit($0)) },
+            onSubmissionExportTapped: { store.send(.submissionExportTapped) },
+            onTableExportTapped: { store.send(.tableExportTapped) },
+            onChangePasswordTapped: { store.send(.changePasswordTapped) },
+            onUpdateEmailTapped: { store.send(.updateEmailTapped) },
+            onSignOutTapped: { store.send(.signOutTapped) },
+            onSettingsTapped: { store.send(.settingsTapped) }
+        )
+        .modifier(DistrictDashboardDestinations(store: store))
+        .modifier(
+            DashboardAccountDestinations(
+                changePassword: $store.scope(
+                    state: \.destination?.changePassword, action: \.destination.changePassword),
+                updateEmail: $store.scope(state: \.destination?.updateEmail, action: \.destination.updateEmail),
+                settings: $store.scope(state: \.destination?.settings, action: \.destination.settings)
             )
-            .navigationDestination(item: $store.scope(state: \.destination, action: \.destination)) { destination in
-                switch destination.case {
-                case .edit(let store):
-                    DistrictEditView(store: store)
-                case .location(let store):
-                    LocationTrackingView(store: store)
-                case .route(let store):
-                    RouteEditView(store: store)
-                case .changePassword(let store):
-                    ChangePasswordView(store: store)
-                case .updateEmail(let store):
-                    UpdateEmailView(store: store)
-                case .settings(let store):
-                    SettingsView(store: store)
-                }
-            }
-            .sheet(item: $store.url) { url in
-                ShareSheet(item: url)
-            }
-            .alert($store.scope(state: \.alert, action: \.alert))
+        )
+        .sheet(item: $store.url) { url in
+            ShareSheet(item: url)
         }
+        .alert($store.scope(state: \.alert, action: \.alert))
     }
 }
 
-@available(iOS 17.0, *)
+private struct DistrictDashboardDestinations: ViewModifier {
+    @SwiftUI.Bindable var store: StoreOf<DistrictDashboardFeature>
+
+    func body(content: Content) -> some View {
+        content
+            .fullScreenCover(item: $store.scope(state: \.destination?.edit, action: \.destination.edit)) { store in
+                NavigationStack {
+                    DistrictEditView(store: store)
+                }
+            }
+            .navigationDestination(item: $store.scope(state: \.destination?.location, action: \.destination.location)) {
+                store in
+                LocationTrackingView(store: store)
+            }
+            .fullScreenCover(item: $store.scope(state: \.destination?.route, action: \.destination.route)) { store in
+                NavigationStack {
+                    RouteEditView(store: store)
+                }
+            }
+    }
+}
+
 typealias DistrictDashboardView = DistrictDashboardScreen
 
-@available(iOS 17.0, *)
 struct DistrictDashboardContentView: View {
     let districtName: String
     let routes: [RouteSlot]
+    let hasActiveEditionWithoutPeriods: Bool
     let isNavigationLoading: Bool
     let isSubmissionExportLoading: Bool
     let isTableExportLoading: Bool
@@ -95,11 +106,19 @@ struct DistrictDashboardContentView: View {
                 .disabled(isNavigationLoading)
             }
             Section(header: Text("行動")) {
-                ForEach(routes) { pair in
-                    RouteSlotView(pair) {
-                        onRouteTapped(pair)
+                if hasActiveEditionWithoutPeriods {
+                    ContentUnavailableView {
+                        Label("日程がありません", systemImage: "calendar.badge.exclamationmark")
+                    } description: {
+                        Text("この年度には日程が登録されていません。祭典本部に確認してください。")
                     }
-                    .disabled(isNavigationLoading)
+                } else {
+                    ForEach(routes) { pair in
+                        RouteSlotView(pair) {
+                            onRouteTapped(pair)
+                        }
+                        .disabled(isNavigationLoading)
+                    }
                 }
             }
             Section(header: Text("ルート出力")) {
@@ -143,6 +162,7 @@ struct DistrictDashboardContentView: View {
     DistrictDashboardContentView(
         districtName: "",
         routes: [],
+        hasActiveEditionWithoutPeriods: false,
         isNavigationLoading: false,
         isSubmissionExportLoading: false,
         isTableExportLoading: false,

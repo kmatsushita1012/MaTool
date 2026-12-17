@@ -6,7 +6,59 @@ on:
     branches: 
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  repository-policy-checks:
+    name: Repository policy checks
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check repository policies
+        env:
+          BASE_BRANCH: ${{ github.base_ref || 'main' }}
+        run: python3 scripts/repo_policy_lint.py --diff-base "origin/$BASE_BRANCH"
+
+  swift-quality-checks:
+    name: Swift quality checks
+    needs: repository-policy-checks
+    runs-on: ubuntu-24.04
+    container:
+      image: swift:6.4.2-noble
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Load pinned Swift tool versions
+        run: cat .swift-tools.env >> "$GITHUB_ENV"
+
+      - name: Cache Swift quality tools
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: swift-quality-${{ runner.os }}-${{ env.SWIFT_VERSION }}-${{ env.SWIFT_FORMAT_TAG }}-${{ env.SWIFTLINT_VERSION }}
+
+      - name: Install curl and Python
+        run: apt-get update && apt-get install -y --no-install-recommends curl python3
+
+      - name: Install pinned Swift quality tools
+        run: ./scripts/install-swift-tools.sh
+
+      - name: Run architecture, tests, lint, and format checks
+        run: ./scripts/swift-check.sh --snapshot
+
   detect-changes:
     runs-on: ubuntu-latest
     permissions:
@@ -31,6 +83,8 @@ jobs:
             backend:
               - '.github/workflows/dispatch_pull_request.yml'
               - '.github/workflows/job_test_backend.yml'
+              - '.github/workflows/job_deploy_backend.yml'
+              - 'Backend/Dockerfile'
               - 'Backend/Sources/**'
               - 'Backend/Tests/**'
               - 'Backend/Package.swift'

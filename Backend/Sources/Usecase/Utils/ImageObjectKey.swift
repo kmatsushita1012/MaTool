@@ -10,7 +10,8 @@ struct ImageObjectKey: Sendable, Equatable {
         let base: String
         switch (target.type, target.variant) {
         case (.store, .banner), (.store, .interstitial):
-            base = "stores/\(id)"
+            guard let festivalId else { throw Error.badRequest("祭典IDが必要です。") }
+            base = "festivals/\(try Self.component(festivalId))/stores/\(id)"
         case (.festival, .light), (.festival, .dark):
             base = "festivals/\(id)"
         case (.district, .light), (.district, .dark):
@@ -33,8 +34,9 @@ struct ImageObjectKey: Sendable, Equatable {
         let hex = Array("0123456789ABCDEF".utf8)
         var result: [UInt8] = []
         for byte in value.utf8 {
-            if (65...90).contains(byte) || (97...122).contains(byte) ||
-                (48...57).contains(byte) || byte == 45 || byte == 95 {
+            if (65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte) || byte == 45
+                || byte == 95
+            {
                 result.append(byte)
             } else {
                 result.append(contentsOf: [37, hex[Int(byte >> 4)], hex[Int(byte & 15)]])

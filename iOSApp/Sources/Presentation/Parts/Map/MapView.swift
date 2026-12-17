@@ -16,7 +16,7 @@ struct MapView: UIViewRepresentable {
         case admin
         case edit
     }
-    
+
     let style: Style
     let points: [PointEntry]
     let polyline: [Coordinate]
@@ -26,11 +26,16 @@ struct MapView: UIViewRepresentable {
     let showsDistrictAreaOverlay: Bool
     @Binding var region: MKCoordinateRegion
     @Binding var size: CGSize?
-    let pointTapped: (PointEntry)->Void
-    let floatTapped: (FloatEntry)->Void
+    let pointTapped: (PointEntry) -> Void
+    let floatTapped: (FloatEntry) -> Void
     let onLongPress: (Coordinate) -> Void
-    
-    private init(style: Style, points: [PointEntry], polyline: [Coordinate], districtAreaOverlays: [DistrictAreaOverlay] = [], floats: [FloatEntry] = [], floatAnnotation: FloatAnnotation? = nil, showsDistrictAreaOverlay: Bool = false, region: Binding<MKCoordinateRegion>, size: Binding<CGSize?>, pointTapped: @escaping (PointEntry) -> Void, floatTapped: @escaping (FloatEntry) -> Void, onLongPress: @escaping (Coordinate) -> Void) {
+
+    private init(
+        style: Style, points: [PointEntry], polyline: [Coordinate], districtAreaOverlays: [DistrictAreaOverlay] = [],
+        floats: [FloatEntry] = [], floatAnnotation: FloatAnnotation? = nil, showsDistrictAreaOverlay: Bool = false,
+        region: Binding<MKCoordinateRegion>, size: Binding<CGSize?>, pointTapped: @escaping (PointEntry) -> Void,
+        floatTapped: @escaping (FloatEntry) -> Void, onLongPress: @escaping (Coordinate) -> Void
+    ) {
         self.style = style
         self.points = points
         self.polyline = polyline
@@ -44,7 +49,7 @@ struct MapView: UIViewRepresentable {
         self.floatTapped = floatTapped
         self.onLongPress = onLongPress
     }
-    
+
     init(
         style: Style,
         points: [PointEntry] = [],
@@ -57,9 +62,13 @@ struct MapView: UIViewRepresentable {
         floatTapped: @escaping (FloatEntry) -> Void = { _ in },
         onLongPress: @escaping (Coordinate) -> Void = { _ in }
     ) {
-        self.init(style: style, points: points, polyline: points.map(\.coordinate), districtAreaOverlays: districtAreaOverlays, floatAnnotation: floatAnnotation, showsDistrictAreaOverlay: showsDistrictAreaOverlay, region: region, size: size, pointTapped: pointTapped, floatTapped: floatTapped, onLongPress: onLongPress)
+        self.init(
+            style: style, points: points, polyline: points.map(\.coordinate),
+            districtAreaOverlays: districtAreaOverlays, floatAnnotation: floatAnnotation,
+            showsDistrictAreaOverlay: showsDistrictAreaOverlay, region: region, size: size, pointTapped: pointTapped,
+            floatTapped: floatTapped, onLongPress: onLongPress)
     }
-    
+
     init(
         style: Style,
         points: [PointEntry] = [],
@@ -72,10 +81,13 @@ struct MapView: UIViewRepresentable {
         floatTapped: @escaping (FloatEntry) -> Void = { _ in },
         onLongPress: @escaping (Coordinate) -> Void = { _ in }
     ) {
-        self.init(style: style, points: points, polyline: points.map(\.coordinate), districtAreaOverlays: districtAreaOverlays, floats: floats, showsDistrictAreaOverlay: showsDistrictAreaOverlay, region: region, size: size, pointTapped: pointTapped, floatTapped: floatTapped, onLongPress: onLongPress)
+        self.init(
+            style: style, points: points, polyline: points.map(\.coordinate),
+            districtAreaOverlays: districtAreaOverlays, floats: floats,
+            showsDistrictAreaOverlay: showsDistrictAreaOverlay, region: region, size: size, pointTapped: pointTapped,
+            floatTapped: floatTapped, onLongPress: onLongPress)
     }
-   
-    
+
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
     }
@@ -86,11 +98,12 @@ struct MapView: UIViewRepresentable {
         mapView.setRegion(region, animated: false)
         mapView.showsUserLocation = true
         // 長押しジェスチャー追加
-        let longPress = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        let longPress = UILongPressGestureRecognizer(
+            target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
         mapView.addGestureRecognizer(longPress)
-        
+
         mapView.showsCompass = false
-        
+
         return mapView
     }
 
@@ -110,7 +123,7 @@ struct MapView: UIViewRepresentable {
             coloredPolylines.append(PathPolyline(seg, color: color))
         }
         mapView.updatePolylines(coloredPolylines)
-        
+
         if let floatAnnotation {
             mapView.updateFloat(floatAnnotation)
         } else if !floats.isEmpty {
@@ -118,23 +131,22 @@ struct MapView: UIViewRepresentable {
         } else {
             mapView.removeFloats()
         }
-        
-        
+
         if !context.coordinator.isSameRegion(lhs: region, rhs: mapView.region) {
             context.coordinator.applyExternalRegion(region, to: mapView)
         }
-        
-        if size != mapView.frame.size{
+
+        if size != mapView.frame.size {
             size = mapView.frame.size
         }
-        
+
         if style == .admin || style == .edit {
             mapView.pointOfInterestFilter = MKPointOfInterestFilter(including: .includedForAdmin)
         } else {
             mapView.pointOfInterestFilter = MKPointOfInterestFilter(excluding: .excludedForPublic)
         }
     }
-    
+
     private func splitPoints() -> [[Coordinate]] {
         // points と polyline は同一順序を前提にし、points の isBoundary を見て分割
         guard points.count == polyline.count else {
@@ -163,11 +175,11 @@ struct MapView: UIViewRepresentable {
         private var renderedDistrictAreaOverlays: Set<DistrictAreaOverlay> = []
         private var isDistrictAreaOverlayVisible = false
         private var pendingExternalRegion: MKCoordinateRegion?
-        
+
         init(_ parent: MapView) {
             self.parent = parent
         }
-        
+
         //MARK: - MKMapViewDelegate
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation {
@@ -184,20 +196,20 @@ struct MapView: UIViewRepresentable {
             }
             return nil
         }
-        
+
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             // 膨らみ防止
             if let annotation = view.annotation {
                 mapView.deselectAnnotation(annotation, animated: false)
             }
-            
+
             if let annotation = view.annotation as? PointAnnotation {
                 parent.pointTapped(annotation.entry)
             } else if let annotation = view.annotation as? FloatCurrentAnnotation {
                 parent.floatTapped(annotation.entry)
             }
         }
-        
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polygon = overlay as? DistrictPolygonOverlay {
                 return polygon.renderer()
@@ -207,7 +219,7 @@ struct MapView: UIViewRepresentable {
             }
             return MKOverlayRenderer()
         }
-        
+
         func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
             if let pendingExternalRegion {
                 if isSameRegion(lhs: pendingExternalRegion, rhs: mapView.region) {
@@ -219,10 +231,11 @@ struct MapView: UIViewRepresentable {
             }
             parent.region = mapView.region
         }
-        
+
         @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
             guard gesture.state == .began,
-                  let mapView = gesture.view as? MKMapView else { return }
+                let mapView = gesture.view as? MKMapView
+            else { return }
             let location = gesture.location(in: mapView)
             let coordinate = mapView.convert(location, toCoordinateFrom: mapView)
             parent.onLongPress(Coordinate.fromCL(coordinate))
@@ -308,9 +321,9 @@ fileprivate extension Array where Element == PointEntry {
     func filter(style: MapView.Style) -> Self {
         switch style {
         case .public:
-            self.filter{ $0.anchor != nil || $0.performance != nil }
+            self.filter { $0.anchor != nil || $0.performance != nil }
         case .admin:
-            self.filter{ $0.anchor != nil || $0.checkpoint != nil }
+            self.filter { $0.anchor != nil || $0.checkpoint != nil }
         case .edit:
             self
         }
@@ -318,7 +331,7 @@ fileprivate extension Array where Element == PointEntry {
 }
 
 fileprivate extension MKMapView {
-    func updatePoints(from entries: [PointEntry], stryle: PointAnnotation.Stryle = .simple){
+    func updatePoints(from entries: [PointEntry], stryle: PointAnnotation.Stryle = .simple) {
         let existingAnnotations = annotations.compactMap { $0 as? PointAnnotation }
 
         let existingEntries = Set(existingAnnotations.map { $0.entry })
@@ -337,13 +350,13 @@ fileprivate extension MKMapView {
         let annotationsToAdd = entriesToAdd.map { PointAnnotation($0, style: stryle) }
         addAnnotations(annotationsToAdd)
     }
-    
+
     func updatePolyline(_ coordinates: [Coordinate]) {
         let oldPolylines = overlays.compactMap { $0 as? PathPolyline }
         addOverlay(PathPolyline(coordinates))
         removeOverlays(oldPolylines)
     }
-    
+
     func updatePolylines(_ polylines: [PathPolyline]) {
         let oldPolylines = overlays.compactMap { $0 as? PathPolyline }
         addOverlays(polylines)
@@ -354,8 +367,8 @@ fileprivate extension MKMapView {
         let old = annotations.compactMap { $0 as? FloatAnnotation }
         removeAnnotations(old)
     }
-    
-    func updateFloats(from entries: [FloatEntry]){
+
+    func updateFloats(from entries: [FloatEntry]) {
         let existingAnnotations = annotations.compactMap { $0 as? FloatCurrentAnnotation }
 
         let existingEntries = Set(existingAnnotations.map { $0.entry })
@@ -374,7 +387,7 @@ fileprivate extension MKMapView {
         let annotationsToAdd = entriesToAdd.map { FloatCurrentAnnotation($0) }
         addAnnotations(annotationsToAdd)
     }
-    
+
     func updateFloat(_ float: FloatAnnotation) {
         let old = annotations.compactMap { $0 as? FloatAnnotation }
         let toRemove = old.filter { $0 != float }
@@ -389,33 +402,24 @@ fileprivate extension MKMapView {
 
 extension MapView: Equatable {
     static func == (lhs: MapView, rhs: MapView) -> Bool {
-        return lhs.style == rhs.style &&
-        lhs.points == rhs.points &&
-        lhs.polyline == rhs.polyline &&
-        lhs.districtAreaOverlays == rhs.districtAreaOverlays &&
-        lhs.floats == rhs.floats &&
-        lhs.floatAnnotation == rhs.floatAnnotation &&
-        lhs.showsDistrictAreaOverlay == rhs.showsDistrictAreaOverlay &&
-        lhs.region == rhs.region
+        return lhs.style == rhs.style && lhs.points == rhs.points && lhs.polyline == rhs.polyline
+            && lhs.districtAreaOverlays == rhs.districtAreaOverlays && lhs.floats == rhs.floats
+            && lhs.floatAnnotation == rhs.floatAnnotation
+            && lhs.showsDistrictAreaOverlay == rhs.showsDistrictAreaOverlay && lhs.region == rhs.region
     }
 }
 
 extension Array where Element == MKPointOfInterestCategory {
-    static var excludedForPublic : [MKPointOfInterestCategory] {
-        var categories: [MKPointOfInterestCategory] = [
+    static var excludedForPublic: [MKPointOfInterestCategory] {
+        [
             .nightlife,
-            .restaurant
+            .restaurant,
+            .beauty
         ]
-        if #available(iOS 18.0, *) {
-            categories.append(contentsOf: [
-                .beauty
-            ])
-        }
-        return categories
     }
-    
+
     static var includedForAdmin: [MKPointOfInterestCategory] {
-        var categories: [MKPointOfInterestCategory] = [
+        [
             .airport,
             .aquarium,
             .bank,
@@ -434,23 +438,18 @@ extension Array where Element == MKPointOfInterestCategory {
             .stadium,
             .school,
             .university,
-            .zoo
+            .zoo,
+            .castle,
+            .conventionCenter,
+            .fortress,
+            .fairground,
+            .golf,
+            .miniGolf,
+            .kayaking,
+            .landmark,
+            .mailbox,
+            .musicVenue,
+            .nationalMonument
         ]
-        if #available(iOS 18.0, *) {
-            categories.append(contentsOf: [
-                .castle,
-                .conventionCenter,
-                .fortress,
-                .fairground,
-                .golf,
-                .miniGolf,
-                .kayaking,
-                .landmark,
-                .mailbox,
-                .musicVenue,
-                .nationalMonument
-            ])
-        }
-        return categories
     }
 }

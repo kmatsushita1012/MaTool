@@ -7,48 +7,52 @@
 
 import ComposableArchitecture
 import SwiftUI
+import Shared
 
 struct PublicMapView: View {
     @SwiftUI.Bindable var store: StoreOf<PublicMapFeature>
-    var isAdminLoggedIn = false
     var isNavigationDisabled = false
-    
+
     var body: some View {
-        WithPerceptionTracking {
-            Group {
-                if let routeStore = store.scope(state: \.destination?.route, action: \.destination.route) {
-                    mapContent(
-                        routes: routeStore.routes,
-                        selectedPeriodTitle: routeStore.selected?.text ?? "日程を選択",
-                        isRouteLoading: routeStore.isRouteLoading,
-                        isPeriodDisabled: store.isLoading,
-                        toast: routeStore.toast,
-                        onPeriodSelected: { routeStore.send(.selected($0)) },
-                        onToastDismissed: { routeStore.send(.toastDismissed) }
-                    ) {
-                        PublicRouteMapView(store: routeStore)
-                            .id(routeStore.district.id)
-                    }
-                } else if let locationsStore = store.scope(
-                    state: \.destination?.locations,
-                    action: \.destination.locations
+        Group {
+            if let routeStore = store.scope(state: \.destination?.route, action: \.destination.route) {
+                mapContent(
+                    routes: routeStore.routes,
+                    selectedRouteId: routeStore.selected?.id,
+                    selectedPeriodTitle: routeStore.selected?.text ?? "日程を選択",
+                    isRouteLoading: routeStore.isRouteLoading,
+                    isPeriodDisabled: store.isLoading,
+                    toast: routeStore.toast,
+                    onPeriodSelected: { routeStore.send(.selected($0)) },
+                    onToastDismissed: { routeStore.send(.toastDismissed) }
                 ) {
-                    mapContent(
-                        toast: locationsStore.toast,
-                        onToastDismissed: { locationsStore.send(.toastDismissed) }
-                    ) {
-                        PublicLocationsMapView(store: locationsStore)
-                    }
-                } else {
-                    Spacer()
+                    PublicRouteMapView(
+                        store: routeStore
+                    )
+                    .id(routeStore.district.id)
                 }
+            } else if let locationsStore = store.scope(
+                state: \.destination?.locations,
+                action: \.destination.locations
+            ) {
+                mapContent(
+                    toast: locationsStore.toast,
+                    onToastDismissed: { locationsStore.send(.toastDismissed) }
+                ) {
+                    PublicLocationsMapView(
+                        store: locationsStore
+                    )
+                }
+            } else {
+                Spacer()
             }
-            .onAppear { store.send(.onAppear) }
         }
+        .onAppear { store.send(.onAppear) }
     }
 
     private func mapContent<MapContent: View>(
         routes: [RouteEntry]? = nil,
+        selectedRouteId: String? = nil,
         selectedPeriodTitle: String = "日程を選択",
         isRouteLoading: Bool = false,
         isPeriodDisabled: Bool = false,
@@ -59,15 +63,15 @@ struct PublicMapView: View {
     ) -> some View {
         PublicMapContentView(
             festivalTitle: store.festivalTitle,
-            contents: store.contents,
-            selectedContent: store.selectedContent,
-            contentTitles: store.contentTitles,
+            districtContentGroups: store.districtContentGroups,
+            selectedContent: store.selectedContentItem,
+            selectedRouteId: selectedRouteId,
             isLoading: store.isLoading,
             routes: routes,
             selectedPeriodTitle: selectedPeriodTitle,
             isRouteLoading: isRouteLoading,
             isPeriodDisabled: isPeriodDisabled,
-            isAdminLoggedIn: isAdminLoggedIn,
+            userRole: store.userRole,
             isNavigationDisabled: isNavigationDisabled,
             toast: toast,
             onAdminPageTapped: { store.send(.delegate(.settingsOrAdminTapped)) },
@@ -85,15 +89,15 @@ struct PublicMapView: View {
 
 struct PublicMapContentView<MapContent: View>: View {
     let festivalTitle: String
-    let contents: [PublicMapFeature.Content]
+    let districtContentGroups: [PublicMapFeature.DistrictContentGroup]
     let selectedContent: PublicMapFeature.Content
-    let contentTitles: [PublicMapFeature.Content: String]
+    let selectedRouteId: String?
     let isLoading: Bool
     let routes: [RouteEntry]?
     let selectedPeriodTitle: String
     let isRouteLoading: Bool
     let isPeriodDisabled: Bool
-    let isAdminLoggedIn: Bool
+    let userRole: UserRole
     let isNavigationDisabled: Bool
     let toast: MapToast?
     let onAdminPageTapped: () -> Void
@@ -112,7 +116,7 @@ struct PublicMapContentView<MapContent: View>: View {
                 .ignoresSafeArea(.all)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
                 topControls
                     .fixedSize(horizontal: false, vertical: true)
                     .background {
@@ -130,14 +134,11 @@ struct PublicMapContentView<MapContent: View>: View {
                             }
                         }
                     }
-                    .padding(.top, 0)
                 if let toast {
                     MapToastView(toast: toast, onDismiss: onToastDismissed)
-                        .padding(.top, 16)
                         .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.easeInOut(duration: 0.2), value: toast)
         }
         .toolbar {
@@ -157,17 +158,12 @@ struct PublicMapContentView<MapContent: View>: View {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             ToolbarItem(placement: .topBarTrailing) {
-                if isAdminLoggedIn {
+                switch userRole {
+                case .district, .headquarter:
                     Menu {
-                        Button(action: onAdminPageTapped) {
-                            MapMenuItemLabel(title: "管理者ページ", systemImage: "person.crop.circle")
-                        }
-                        Button(action: onSettingsTapped) {
-                            MapMenuItemLabel(title: "設定", systemImage: "gearshape")
-                        }
-                        Button(role: .destructive, action: onEmergencySignOutTapped) {
-                            MapMenuItemLabel(title: "ログアウト", systemImage: "rectangle.portrait.and.arrow.right")
-                        }
+                        Button("管理者ページ", action: onAdminPageTapped)
+                        Button("設定", action: onSettingsTapped)
+                        Button("ログアウト", role: .destructive, action: onEmergencySignOutTapped)
                     } label: {
                         Image(systemName: "person.crop.circle")
                     } primaryAction: {
@@ -175,7 +171,19 @@ struct PublicMapContentView<MapContent: View>: View {
                     }
                     .accessibilityLabel("管理者")
                     .disabled(isNavigationDisabled)
-                } else {
+                case .advertiser:
+                    Menu {
+                        Button("広告主ページ", action: onAdminPageTapped)
+                        Button("設定", action: onSettingsTapped)
+                        Button("ログアウト", role: .destructive, action: onEmergencySignOutTapped)
+                    } label: {
+                        Image(systemName: "storefront")
+                    } primaryAction: {
+                        onAdminPageTapped()
+                    }
+                    .accessibilityLabel("広告主")
+                    .disabled(isNavigationDisabled)
+                case .guest:
                     Button(action: onSettingsTapped) {
                         Image(systemName: "gearshape")
                     }
@@ -184,27 +192,35 @@ struct PublicMapContentView<MapContent: View>: View {
                 }
             }
         }
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
     }
 
     private var topControls: some View {
         HStack(spacing: 16) {
             Menu {
-                ForEach(contents, id: \.self) { item in
-                    Button {
-                        guard item != selectedContent else { return }
-                        onContentSelected(item)
-                    } label: {
-                        let title = contentTitles[item] ?? ""
-                        if item == selectedContent {
-                            Label(title, systemImage: "checkmark")
-                        } else {
-                            Text(title)
+                contentButton(for: .locations)
+                ForEach(districtContentGroups) { group in
+                    if let name = group.name {
+                        Section(name) {
+                            ForEach(group.contents) { item in
+                                contentButton(for: item)
+                            }
+                        }
+                    } else {
+                        ForEach(group.contents) { item in
+                            contentButton(for: item)
                         }
                     }
                 }
             } label: {
-                Label(contentTitles[selectedContent] ?? "", systemImage: selectedContent.menuSymbol)
+                Label {
+                    Text(selectedContent.displayTitle)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                } icon: {
+                    Image(systemName: selectedContent.menuSymbol)
+                }
+                .labelStyle(.titleOnly)
             }
             .modifier(MapTopMenuStyle(isLiquidGlassDisabled: isLiquidGlassDisabled))
             .loadingIndicator(isLoading: isLoading)
@@ -212,35 +228,47 @@ struct PublicMapContentView<MapContent: View>: View {
             if let routes {
                 Menu {
                     ForEach(routes) { entry in
-                        Button(entry.text) {
+                        Button {
                             onPeriodSelected(entry)
+                        } label: {
+                            Label {
+                                Text(entry.text)
+                            } icon: {
+                                Image(systemName: "checkmark")
+                                    .tint(entry.id == selectedRouteId ? nil : .clear)
+                            }
                         }
                     }
                 } label: {
-                    Label(selectedPeriodTitle, systemImage: "calendar")
-                }
-                .modifier(MapTopMenuStyle(isLiquidGlassDisabled: isLiquidGlassDisabled))
-                .disabled(isPeriodDisabled || isRouteLoading || routes.isEmpty)
-                .overlay {
-                    if isRouteLoading {
-                        ProgressView()
-                            .controlSize(.small)
+                    Label {
+                        Text(selectedPeriodTitle)
+                    } icon: {
+                        Image(systemName: "calendar")
                     }
                 }
+                .modifier(MapTopMenuStyle(isLiquidGlassDisabled: isLiquidGlassDisabled))
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(isPeriodDisabled || routes.isEmpty)
+                .loadingIndicator(isLoading: isRouteLoading)
             }
-
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
     }
-}
 
-private struct MapMenuItemLabel: View {
-    let title: String
-    let systemImage: String
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
+    private func contentButton(for item: PublicMapFeature.Content) -> some View {
+        Button {
+            guard item != selectedContent else { return }
+            onContentSelected(item)
+        } label: {
+            Label {
+                Text(item.displayTitle)
+                    .frame(maxWidth: .infinity)
+            } icon: {
+                Image(systemName: "checkmark")
+                    .tint(item == selectedContent ? nil : .clear)
+            }
+        }
     }
 }
 
@@ -265,6 +293,11 @@ private struct MapTopMenuStyle: ViewModifier {
 }
 
 private extension PublicMapFeature.Content {
+    var displayTitle: String {
+        guard let subname, !subname.isEmpty else { return name }
+        return "\(name)（\(subname)）"
+    }
+
     var menuSymbol: String {
         switch self {
         case .locations: "mappin.and.ellipse"
@@ -277,15 +310,15 @@ private extension PublicMapFeature.Content {
     NavigationStack {
         PublicMapContentView(
             festivalTitle: "祭典名",
-            contents: [.locations],
+            districtContentGroups: [],
             selectedContent: .locations,
-            contentTitles: [.locations: "現在地一覧"],
+            selectedRouteId: nil,
             isLoading: false,
             routes: nil,
             selectedPeriodTitle: "日程を選択",
             isRouteLoading: false,
             isPeriodDisabled: false,
-            isAdminLoggedIn: false,
+            userRole: .guest,
             isNavigationDisabled: false,
             toast: nil,
             onAdminPageTapped: {},

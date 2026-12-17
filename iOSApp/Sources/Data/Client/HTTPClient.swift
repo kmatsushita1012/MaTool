@@ -8,18 +8,78 @@
 import Foundation
 import Dependencies
 import Shared
+import CryptoKit
+
+struct AuthenticationExpiredEvent: Equatable, Sendable {
+    let accessTokenFingerprint: String
+
+    init(accessToken: String) {
+        accessTokenFingerprint = Self.fingerprint(for: accessToken)
+    }
+
+    static func fingerprint(for accessToken: String) -> String {
+        Data(SHA256.hash(data: Data(accessToken.utf8))).base64EncodedString()
+    }
+}
+
+protocol AuthenticationExpiredEventClientProtocol: Sendable {
+    func events() async -> AsyncStream<AuthenticationExpiredEvent>
+    func publish(accessToken: String) async
+}
+
+actor AuthenticationExpiredEventClient: AuthenticationExpiredEventClientProtocol {
+    private var continuations: [UUID: AsyncStream<AuthenticationExpiredEvent>.Continuation] = [:]
+
+    func events() async -> AsyncStream<AuthenticationExpiredEvent> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<AuthenticationExpiredEvent>.makeStream(
+            bufferingPolicy: .bufferingNewest(16)
+        )
+        continuations[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeContinuation(id: id) }
+        }
+        return stream
+    }
+
+    func publish(accessToken: String) async {
+        let event = AuthenticationExpiredEvent(accessToken: accessToken)
+        continuations.values.forEach { $0.yield(event) }
+    }
+
+    private func removeContinuation(id: UUID) {
+        continuations[id] = nil
+    }
+}
+
+enum AuthenticationExpiredEventClientKey: DependencyKey {
+    static let liveValue: any AuthenticationExpiredEventClientProtocol = AuthenticationExpiredEventClient()
+}
 
 //MARK: - Dependencies
 enum HTTPClientKey: DependencyKey {
     static let liveValue: any HTTPClientProtocol = {
         @Dependency(\.values.apiBaseUrl) var apiBaseUrl
+        #if DEBUG
+            @Dependency(UserDefaltsManagerKey.self) var userDefaultsManager
+            let environment = userDefaultsManager.debugAPIEnvironment ?? .dev
+            let customStage = userDefaultsManager.debugAPICustomStage ?? ""
+            let resolvedBaseURL = environment.baseURL(baseURL: apiBaseUrl, customStage: customStage)
+        #else
+            let resolvedBaseURL = apiBaseUrl
+        #endif
         return HTTPClient.withDefaultTimeout(
-            base: apiBaseUrl
+            base: resolvedBaseURL
         )
     }()
 }
 
 extension DependencyValues {
+    var authenticationExpiredEventClient: any AuthenticationExpiredEventClientProtocol {
+        get { self[AuthenticationExpiredEventClientKey.self] }
+        set { self[AuthenticationExpiredEventClientKey.self] = newValue }
+    }
+
     var httpClient: any HTTPClientProtocol {
         get { self[HTTPClientKey.self] }
         set { self[HTTPClientKey.self] = newValue }
@@ -59,6 +119,13 @@ protocol HTTPClientProtocol: Sendable {
         accessToken: String?
     ) async throws -> Response
 
+    func post<Body: Encodable>(
+        path: String,
+        body: Body,
+        query: [String: Any],
+        accessToken: String?
+    ) async throws
+
     func put<Response: Decodable, Body: Encodable>(
         path: String,
         body: Body,
@@ -85,6 +152,7 @@ actor HTTPClient: HTTPClientProtocol {
     private let session: URLSession
     private let jsonEncoder: JSONEncoder
     private let jsonDecoder: JSONDecoder
+    @Dependency(AuthenticationExpiredEventClientKey.self) private var authenticationExpiredEventClient
 
     private struct EmptyBody: Encodable {}
     private struct EmptyResponse: Decodable {}
@@ -133,10 +201,11 @@ actor HTTPClient: HTTPClientProtocol {
             throw AppError(statusCode: nil, message: "実行中にエラーが発生しました。インターネット接続を確認してください。")
         }
 
-        // If we have HTTP response, check status code
-        if let http = http, !(200...299).contains(http.statusCode),
-           let response: ErrorResponse = try await decodeResponse(from: data){
-            throw AppError(statusCode: http.statusCode, message: response.localizedDescription)
+        if let http, !(200...299).contains(http.statusCode) {
+            if http.statusCode == 401, let accessToken {
+                await authenticationExpiredEventClient.publish(accessToken: accessToken)
+            }
+            throw makeHTTPError(statusCode: http.statusCode, data: data)
         }
 
         if let http, (200...399).contains(http.statusCode), method != "GET", method != "HEAD" {
@@ -154,34 +223,112 @@ actor HTTPClient: HTTPClientProtocol {
         accessToken: String? = nil,
         isCache: Bool = false
     ) async throws -> Response {
-        try await request(path: path, method: method, query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: isCache)
+        try await request(
+            path: path, method: method, query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: isCache)
     }
 
-    func get<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil, isCache: Bool = false) async throws -> Response {
-        try await request(path: path, method: "GET", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: isCache)
+    func get<Response: Decodable>(
+        path: String, query: [String: Any] = [:], accessToken: String? = nil, isCache: Bool = false
+    ) async throws -> Response {
+        try await request(
+            path: path, method: "GET", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: isCache)
     }
 
-    func post<Response: Decodable, Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
-        try await request(path: path, method: "POST", query: query, body: body, accessToken: accessToken, isCache: false)
+    func post<Response: Decodable, Body: Encodable>(
+        path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil
+    ) async throws -> Response {
+        try await request(
+            path: path, method: "POST", query: query, body: body, accessToken: accessToken, isCache: false)
     }
 
-    func put<Response: Decodable, Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
+    func post<Body: Encodable>(path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil)
+        async throws
+    {
+        try await sendWithoutResponse(path: path, method: "POST", query: query, body: body, accessToken: accessToken)
+    }
+
+    func put<Response: Decodable, Body: Encodable>(
+        path: String, body: Body, query: [String: Any] = [:], accessToken: String? = nil
+    ) async throws -> Response {
         try await request(path: path, method: "PUT", query: query, body: body, accessToken: accessToken, isCache: false)
     }
 
-    func delete<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws -> Response {
-        try await request(path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken, isCache: false)
+    func delete<Response: Decodable>(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws
+        -> Response
+    {
+        try await request(
+            path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken,
+            isCache: false)
     }
 
     func delete(path: String, query: [String: Any] = [:], accessToken: String? = nil) async throws {
-        let _: EmptyResponse = try await request(
-            path: path,
-            method: "DELETE",
-            query: query,
-            body: Optional<EmptyBody>.none,
+        try await sendWithoutResponse(
+            path: path, method: "DELETE", query: query, body: Optional<EmptyBody>.none, accessToken: accessToken)
+    }
+
+    private func sendWithoutResponse<Body: Encodable>(
+        path: String,
+        method: String,
+        query: [String: Any],
+        body: Body?,
+        accessToken: String?
+    ) async throws {
+        let url = try makeURL(path: path, query: query)
+        let bodyData = try await encodeBody(body)
+        let urlRequest = makeRequest(
+            url: url,
+            method: method,
+            bodyData: bodyData,
             accessToken: accessToken,
             isCache: false
         )
+        let (data, http): (Data, HTTPURLResponse?)
+        do {
+            (data, http) = try await execute(request: urlRequest)
+        } catch {
+            throw AppError(statusCode: nil, message: "実行中にエラーが発生しました。インターネット接続を確認してください。")
+        }
+        guard let http, (200...299).contains(http.statusCode) else {
+            if http?.statusCode == 401, let accessToken {
+                await authenticationExpiredEventClient.publish(accessToken: accessToken)
+            }
+            throw makeHTTPError(
+                statusCode: http?.statusCode,
+                data: data
+            )
+        }
+        invalidateCache()
+    }
+
+    private func makeHTTPError(statusCode: Int?, data: Data) -> AppError {
+        let commonResponse = try? jsonDecoder.decode(ErrorResponse.self, from: data)
+        let message =
+            commonResponse?.localizedDescription
+            ?? Self.messageFromErrorResponse(data)
+            ?? "サーバーからエラー応答を受け取りました。"
+        return AppError(statusCode: statusCode, message: message)
+    }
+
+    private static func messageFromErrorResponse(_ data: Data) -> String? {
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            for key in ["localizedDescription", "message", "detail", "error"] {
+                if let value = object[key] as? String {
+                    let message = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !message.isEmpty { return message }
+                }
+            }
+        }
+
+        guard
+            let body = String(data: data, encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+            !body.isEmpty
+        else {
+            return nil
+        }
+        return String(body.prefix(500))
     }
 
     private func makeURL(path: String, query: [String: Any]) throws -> URL {
@@ -205,7 +352,9 @@ actor HTTPClient: HTTPClientProtocol {
         return url
     }
 
-    private func makeRequest(url: URL, method: String, bodyData: Data? = nil, accessToken: String?, isCache: Bool) -> URLRequest {
+    private func makeRequest(url: URL, method: String, bodyData: Data? = nil, accessToken: String?, isCache: Bool)
+        -> URLRequest
+    {
         var request = URLRequest(url: url)
         request.httpMethod = method
         // Public GETs use HTTP response directives. Authenticated requests must revalidate and stay out of caches.
@@ -242,7 +391,30 @@ actor HTTPClient: HTTPClientProtocol {
                 try jsonDecoder.decode(Response.self, from: data)
             }.value
         } catch {
-            throw AppError.system(.decoding(error.localizedDescription))
+            throw AppError.system(.decoding(Self.decodingFailureMessage(error)))
+        }
+    }
+
+    private static func decodingFailureMessage(_ error: Error) -> String {
+        func path(_ codingPath: [any CodingKey]) -> String {
+            codingPath.map(\.stringValue).joined(separator: ".")
+        }
+
+        switch error {
+        case let DecodingError.keyNotFound(key, context):
+            let fieldPath = path(context.codingPath + [key])
+            return "応答に必須項目「\(fieldPath)」がありません。"
+        case let DecodingError.valueNotFound(type, context):
+            let fieldPath = path(context.codingPath)
+            return "応答の「\(fieldPath)」が空です（\(type)）。"
+        case let DecodingError.typeMismatch(type, context):
+            let fieldPath = path(context.codingPath)
+            return "応答の「\(fieldPath)」の型が一致しません（\(type)）。"
+        case let DecodingError.dataCorrupted(context):
+            let fieldPath = path(context.codingPath)
+            return "応答の「\(fieldPath)」を読み取れませんでした。"
+        default:
+            return error.localizedDescription
         }
     }
 
@@ -339,6 +511,15 @@ extension HTTPClientProtocol {
             query: query,
             accessToken: accessToken
         )
+    }
+
+    func post<Body: Encodable>(
+        path: String,
+        body: Body,
+        query: [String: Any] = [:],
+        accessToken: String? = nil
+    ) async throws {
+        try await self.post(path: path, body: body, query: query, accessToken: accessToken)
     }
 
     func delete(
