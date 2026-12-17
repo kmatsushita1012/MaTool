@@ -175,4 +175,110 @@ extension AppStateTests {
         state.festivalState.removeFloatLocation(for: "district")
         #expect(state.floatEntries.isEmpty)
     }
+
+    @Test("単体更新は初回・新旧・同時刻を地区ごとに判定する")
+    func upsertsOnlyNewerLocationsPerDistrict() {
+        let firstDistrict = AppStateFixture.district()
+        let secondDistrict = AppStateFixture.district(id: "other")
+        let old = FloatLocation(
+            id: "old", districtId: firstDistrict.id,
+            coordinate: Coordinate(latitude: 35, longitude: 139),
+            timestamp: Date(timeIntervalSince1970: 100)
+        )
+        let newer = FloatLocation(
+            id: "newer", districtId: firstDistrict.id,
+            coordinate: Coordinate(latitude: 36, longitude: 140),
+            timestamp: Date(timeIntervalSince1970: 200)
+        )
+        let sameTimestamp = FloatLocation(
+            id: "same", districtId: firstDistrict.id,
+            coordinate: Coordinate(latitude: 37, longitude: 141),
+            timestamp: newer.timestamp
+        )
+        let other = FloatLocation(
+            id: "other", districtId: secondDistrict.id,
+            coordinate: Coordinate(latitude: 38, longitude: 142),
+            timestamp: Date(timeIntervalSince1970: 50)
+        )
+        var state = AppStateFixture.state(districts: [firstDistrict, secondDistrict])
+
+        state.festivalState.upsertFloatLocation(old)
+        #expect(state.festivalState.floatLocations == [old])
+        state.festivalState.upsertFloatLocation(newer)
+        state.festivalState.upsertFloatLocation(old)
+        state.festivalState.upsertFloatLocation(sameTimestamp)
+        state.festivalState.upsertFloatLocation(other)
+
+        #expect(state.festivalState.floatLocations == [newer, other])
+    }
+
+    @Test("初期一覧と完全一覧は最新位置を採用し、未返却・未知地区を除外する")
+    func initializesAndReplacesCompleteLocationLists() {
+        let district = AppStateFixture.district()
+        let otherDistrict = AppStateFixture.district(id: "other")
+        let old = FloatLocation(
+            id: "old", districtId: district.id,
+            coordinate: Coordinate(latitude: 35, longitude: 139),
+            timestamp: Date(timeIntervalSince1970: 100)
+        )
+        let firstLatest = FloatLocation(
+            id: "first-latest", districtId: district.id,
+            coordinate: Coordinate(latitude: 36, longitude: 140),
+            timestamp: Date(timeIntervalSince1970: 200)
+        )
+        let tiedLatest = FloatLocation(
+            id: "tied-latest", districtId: district.id,
+            coordinate: Coordinate(latitude: 37, longitude: 141),
+            timestamp: firstLatest.timestamp
+        )
+        let unknown = FloatLocation(
+            id: "unknown", districtId: "unknown",
+            coordinate: Coordinate(latitude: 38, longitude: 142),
+            timestamp: Date(timeIntervalSince1970: 300)
+        )
+        let initial = AppStateFixture.state(
+            districts: [district, otherDistrict],
+            locations: [old, firstLatest, tiedLatest, unknown]
+        )
+        #expect(initial.festivalState.floatLocations == [firstLatest])
+
+        let existingNewer = FloatLocation(
+            id: "existing", districtId: district.id,
+            coordinate: Coordinate(latitude: 39, longitude: 143),
+            timestamp: Date(timeIntervalSince1970: 250)
+        )
+        let otherExisting = FloatLocation(
+            id: "other-existing", districtId: otherDistrict.id,
+            coordinate: Coordinate(latitude: 40, longitude: 144),
+            timestamp: Date(timeIntervalSince1970: 100)
+        )
+        var state = AppStateFixture.state(
+            districts: [district, otherDistrict],
+            locations: [existingNewer, otherExisting]
+        )
+        let olderCandidate = FloatLocation(
+            id: "older-candidate", districtId: district.id,
+            coordinate: Coordinate(latitude: 41, longitude: 145),
+            timestamp: Date(timeIntervalSince1970: 200)
+        )
+        let otherCandidate = FloatLocation(
+            id: "other-candidate", districtId: otherDistrict.id,
+            coordinate: Coordinate(latitude: 42, longitude: 146),
+            timestamp: Date(timeIntervalSince1970: 150)
+        )
+
+        state.festivalState.replaceFloatLocations(with: [olderCandidate, otherCandidate, unknown])
+        #expect(state.festivalState.floatLocations == [existingNewer, otherCandidate])
+
+        state.festivalState.replaceFloatLocations(with: [firstLatest, unknown])
+        #expect(state.festivalState.floatLocations == [existingNewer])
+
+        let newest = FloatLocation(
+            id: "newest", districtId: district.id,
+            coordinate: Coordinate(latitude: 43, longitude: 147),
+            timestamp: Date(timeIntervalSince1970: 300)
+        )
+        state.festivalState.replaceFloatLocations(with: [newest])
+        #expect(state.festivalState.floatLocations == [newest])
+    }
 }

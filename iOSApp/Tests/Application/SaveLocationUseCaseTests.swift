@@ -16,7 +16,15 @@ struct SaveLocationUseCaseTests {
             id: "server-id", districtId: "district",
             coordinate: Coordinate(latitude: 36, longitude: 140)
         )
-        let state = Shared<AppState?>(value: AppStateFixture.state())
+        let otherLocation = FloatLocation(
+            id: "other-location", districtId: "other",
+            coordinate: Coordinate(latitude: 37, longitude: 141)
+        )
+        let state = Shared<AppState?>(
+            value: AppStateFixture.state(
+                districts: [AppStateFixture.district(), AppStateFixture.district(id: "other")],
+                locations: [otherLocation]
+            ))
         let spy = LocationDataFetcherSpy(response: after)
         let useCase = withDependencies {
             $0.installTestSpies()
@@ -28,7 +36,8 @@ struct SaveLocationUseCaseTests {
         let response = try await useCase(before, appState: state)
 
         #expect(response == after)
-        #expect(state.wrappedValue?.floatLocation(for: "district")?.id == "server-id")
+        #expect(
+            Set(state.wrappedValue?.festivalState.floatLocations.map(\.id) ?? []) == ["server-id", "other-location"])
         #expect(await spy.recordedCalls() == ["update:client-id"])
     }
 
@@ -50,6 +59,31 @@ struct SaveLocationUseCaseTests {
 
         #expect(try await useCase(foreign, appState: state) == foreign)
         #expect(state.wrappedValue == original)
+    }
+
+    @Test("より古い単体応答ではAppStateの新しい位置を維持する")
+    func keepsNewerLocalLocationWhenOlderResponseArrives() async throws {
+        let newer = FloatLocation(
+            id: "newer", districtId: "district",
+            coordinate: Coordinate(latitude: 36, longitude: 140),
+            timestamp: Date(timeIntervalSince1970: 200)
+        )
+        let older = FloatLocation(
+            id: "older", districtId: "district",
+            coordinate: Coordinate(latitude: 35, longitude: 139),
+            timestamp: Date(timeIntervalSince1970: 100)
+        )
+        let state = Shared<AppState?>(value: AppStateFixture.state(locations: [newer]))
+        let spy = LocationDataFetcherSpy(response: older)
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0[LocationDataFetcherKey.self] = spy
+        } operation: {
+            SaveLocationUseCase()
+        }
+
+        #expect(try await useCase(older, appState: state) == older)
+        #expect(state.wrappedValue?.festivalState.floatLocations == [newer])
     }
 
     @Test("保存に失敗したら以前の位置情報を維持する")
