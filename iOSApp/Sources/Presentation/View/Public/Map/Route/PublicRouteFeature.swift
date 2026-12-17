@@ -115,11 +115,12 @@ struct PublicRouteFeature {
                     state.routeLoadGeneration += 1
                     state.isRouteLoading = true
                     state.replay = .stop
-                    effects.append(loadRouteEffect(
-                        routeId: routeId,
-                        requestGeneration: state.routeLoadGeneration,
-                        appState: state.$appState
-                    ))
+                    effects.append(
+                        loadRouteEffect(
+                            routeId: routeId,
+                            requestGeneration: state.routeLoadGeneration,
+                            appState: state.$appState
+                        ))
                 }
                 if let adBanner = state.adBanner,
                     !adBanner.isLoading,

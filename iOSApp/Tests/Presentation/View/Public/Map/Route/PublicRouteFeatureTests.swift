@@ -465,11 +465,12 @@ struct PublicRouteFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.routeLoaded(
-            routeId: route.id,
-            requestGeneration: 0,
-            result: .failure(.be(.network("offline")))
-        ))
+        await store.send(
+            .routeLoaded(
+                routeId: route.id,
+                requestGeneration: 0,
+                result: .failure(.be(.network("offline")))
+            ))
         #expect(!store.state.isRouteLoading)
         #expect(!store.state.isReplayEnable)
         await store.send(.toastDismissed)
@@ -663,36 +664,40 @@ struct PublicRouteFeatureTests {
         #expect(store.state.isRouteLoading)
         #expect(store.state.replay == .stop)
 
-        await store.send(.routeLoaded(
-            routeId: routeA.id,
-            requestGeneration: firstAGeneration,
-            result: .success(nil)
-        ))
+        await store.send(
+            .routeLoaded(
+                routeId: routeA.id,
+                requestGeneration: firstAGeneration,
+                result: .success(nil)
+            ))
         #expect(store.state.isRouteLoading)
         #expect(store.state.replay == .stop)
 
         await spy.complete(routeA.id, occurrence: 2, with: packA)
-        await store.receive(.routeLoaded(
-            routeId: routeA.id,
-            requestGeneration: latestAGeneration,
-            result: .success(packA)
-        ))
+        await store.receive(
+            .routeLoaded(
+                routeId: routeA.id,
+                requestGeneration: latestAGeneration,
+                result: .success(packA)
+            ))
         #expect(!store.state.isRouteLoading)
         #expect(store.state.replay == .initial(routeA.id))
         #expect(store.state.isReplayEnable)
         await store.send(.replayTapped)
         #expect(store.state.replay == .start)
 
-        await store.send(.routeLoaded(
-            routeId: routeA.id,
-            requestGeneration: firstAGeneration,
-            result: .success(nil)
-        ))
-        await store.send(.routeLoaded(
-            routeId: routeB.id,
-            requestGeneration: bGeneration,
-            result: .failure(.be(.network("offline")))
-        ))
+        await store.send(
+            .routeLoaded(
+                routeId: routeA.id,
+                requestGeneration: firstAGeneration,
+                result: .success(nil)
+            ))
+        await store.send(
+            .routeLoaded(
+                routeId: routeB.id,
+                requestGeneration: bGeneration,
+                result: .failure(.be(.network("offline")))
+            ))
         #expect(!store.state.isRouteLoading)
         #expect(store.state.replay == .start)
 
