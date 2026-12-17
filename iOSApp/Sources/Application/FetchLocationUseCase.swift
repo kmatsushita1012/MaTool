@@ -1,3 +1,4 @@
+import Foundation
 import ComposableArchitecture
 import Dependencies
 import Shared
@@ -10,12 +11,22 @@ struct FetchLocationUseCase: FetchLocationUseCaseProtocol {
     @Dependency(LocationDataFetcherKey.self) private var dataFetcher
 
     func callAsFunction(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation] {
-        let sessionId = appState.wrappedValue?.sessionId
+        let requestId = UUID()
+        let sessionId = appState.withLock { current -> UUID? in
+            guard var updated = current,
+                updated.festivalState.festival.id == festivalId
+            else { return nil }
+            updated.locationSyncRequestId = requestId
+            current = updated
+            return updated.sessionId
+        }
         let response = try await dataFetcher.fetchAll(festivalId: festivalId)
+        guard let sessionId else { return response }
         appState.withLock { current in
             guard var updated = current,
                 updated.sessionId == sessionId,
-                updated.festivalState.festival.id == festivalId
+                updated.festivalState.festival.id == festivalId,
+                updated.locationSyncRequestId == requestId
             else { return }
 
             updated.festivalState.replaceFloatLocations(with: response)

@@ -1,3 +1,4 @@
+import Foundation
 import ComposableArchitecture
 import Dependencies
 import Shared
@@ -18,6 +19,7 @@ struct SaveLocationUseCase: SaveLocationUseCaseProtocol {
                 updated.sessionId == sessionId,
                 updated.festivalState.containsDistrict(id: response.districtId)
             else { return }
+            updated.locationSyncRequestId = UUID()
             updated.festivalState.upsertFloatLocation(response)
             current = updated
         }

@@ -74,6 +74,7 @@ struct AppState: Equatable, Sendable {
     var routeState: RouteState?
     var districtLoadRequestId: UUID
     var routeLoadRequestId: UUID
+    var locationSyncRequestId: UUID
 
     init(
         festivalState: FestivalState,
@@ -81,7 +82,8 @@ struct AppState: Equatable, Sendable {
         routeState: RouteState? = nil,
         sessionId: UUID = UUID(),
         districtLoadRequestId: UUID = UUID(),
-        routeLoadRequestId: UUID = UUID()
+        routeLoadRequestId: UUID = UUID(),
+        locationSyncRequestId: UUID = UUID()
     ) {
         self.sessionId = sessionId
         self.festivalState = festivalState
@@ -89,6 +91,7 @@ struct AppState: Equatable, Sendable {
         self.routeState = routeState
         self.districtLoadRequestId = districtLoadRequestId
         self.routeLoadRequestId = routeLoadRequestId
+        self.locationSyncRequestId = locationSyncRequestId
     }
 
     init(

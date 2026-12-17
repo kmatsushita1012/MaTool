@@ -1,3 +1,4 @@
+import Foundation
 import ComposableArchitecture
 import Dependencies
 import Shared
@@ -17,6 +18,7 @@ struct DeleteLocationUseCase: DeleteLocationUseCaseProtocol {
                 var updated = current,
                 updated.sessionId == sessionId
             else { return }
+            updated.locationSyncRequestId = UUID()
             updated.festivalState.removeFloatLocation(for: districtId)
             current = updated
         }
