@@ -8,7 +8,8 @@ struct StoreAdBannerView: View {
 
     var body: some View {
         Group {
-            if let candidate = store.candidate,
+            if !store.isAdSuppressed,
+                let candidate = store.candidate,
                 let imageURL = URL(string: candidate.imagePath)
             {
                 Color.clear
@@ -43,5 +44,8 @@ struct StoreAdBannerView: View {
             }
         }
         .padding(.horizontal)
+        .onChange(of: store.isAdSuppressed) { _, _ in
+            store.send(.sponsorshipEligibilityChanged)
+        }
     }
 }

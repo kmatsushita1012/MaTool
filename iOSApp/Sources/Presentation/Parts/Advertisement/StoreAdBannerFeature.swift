@@ -13,6 +13,8 @@ struct StoreAdBannerFeature {
     @ObservableState
     struct State: Equatable {
         let festivalId: Festival.ID
+        let userRole: UserRole
+        @Shared var appState: AppState?
         var candidate: AdCandidate?
         var isLoading = false
         var isDismissEnabled = false
@@ -21,14 +23,28 @@ struct StoreAdBannerFeature {
         var isImageVisible = false
         var hasStartedDisplayingImage = false
 
-        init(festivalId: Festival.ID) {
+        var isAdSuppressed: Bool {
+            guard let appState,
+                appState.festivalState.festival.id == festivalId
+            else { return true }
+            return appState.shouldSuppressAdvertisements(for: userRole)
+        }
+
+        init(
+            festivalId: Festival.ID,
+            userRole: UserRole = .guest,
+            appState: Shared<AppState?> = Shared(value: nil)
+        ) {
             self.festivalId = festivalId
+            self.userRole = userRole
+            self._appState = appState
         }
     }
 
     @CasePathable
     enum Action: Equatable {
         case load
+        case sponsorshipEligibilityChanged
         case loadReceived(AppResult<AdCandidate?>)
         case imageLoaded(String)
         case imageAppeared(String)
@@ -47,12 +63,20 @@ struct StoreAdBannerFeature {
             switch action {
             case .load:
                 state.candidate = nil
-                state.isLoading = true
                 state.isDismissEnabled = false
-                state.hasLoaded = false
                 state.isImageLoaded = false
                 state.isImageVisible = false
                 state.hasStartedDisplayingImage = false
+                guard !state.isAdSuppressed else {
+                    state.isLoading = false
+                    state.hasLoaded = true
+                    return .merge(
+                        .cancel(id: TaskID.load),
+                        .cancel(id: TaskID.dismissButtonTimer)
+                    )
+                }
+                state.isLoading = true
+                state.hasLoaded = false
                 let festivalId = state.festivalId
                 return .merge(
                     .cancel(id: TaskID.dismissButtonTimer),
@@ -62,9 +86,16 @@ struct StoreAdBannerFeature {
                     .cancellable(id: TaskID.load, cancelInFlight: true)
                 )
 
+            case .sponsorshipEligibilityChanged:
+                return updateForEligibility(state: &state)
+
             case .loadReceived(.success(let candidate)):
                 state.isLoading = false
                 state.hasLoaded = true
+                guard !state.isAdSuppressed else {
+                    state.candidate = nil
+                    return .none
+                }
                 guard let candidate else {
                     state.candidate = nil
                     let festivalId = state.festivalId
@@ -95,6 +126,7 @@ struct StoreAdBannerFeature {
                 return .none
 
             case .imageLoaded(let impressionId):
+                guard !state.isAdSuppressed else { return updateForEligibility(state: &state) }
                 guard let candidate = state.candidate,
                     candidate.impressionId == impressionId
                 else { return .none }
@@ -102,6 +134,7 @@ struct StoreAdBannerFeature {
                 return displayEffectsIfReady(candidate: candidate, state: &state)
 
             case .imageAppeared(let impressionId):
+                guard !state.isAdSuppressed else { return updateForEligibility(state: &state) }
                 guard let candidate = state.candidate,
                     candidate.impressionId == impressionId
                 else { return .none }
@@ -144,7 +177,8 @@ struct StoreAdBannerFeature {
         candidate: AdCandidate,
         state: inout State
     ) -> Effect<Action> {
-        guard state.isImageLoaded,
+        guard !state.isAdSuppressed,
+            state.isImageLoaded,
             state.isImageVisible,
             !state.hasStartedDisplayingImage
         else { return .none }
@@ -163,5 +197,24 @@ struct StoreAdBannerFeature {
             }
             .cancellable(id: TaskID.dismissButtonTimer, cancelInFlight: true)
         )
+    }
+
+    private func updateForEligibility(state: inout State) -> Effect<Action> {
+        state.candidate = nil
+        state.isLoading = false
+        state.isDismissEnabled = false
+        state.isImageLoaded = false
+        state.isImageVisible = false
+        state.hasStartedDisplayingImage = false
+        state.hasLoaded = state.isAdSuppressed
+
+        var effects: [Effect<Action>] = [
+            .cancel(id: TaskID.load),
+            .cancel(id: TaskID.dismissButtonTimer)
+        ]
+        if !state.isAdSuppressed {
+            effects.append(.send(.load))
+        }
+        return .merge(effects)
     }
 }

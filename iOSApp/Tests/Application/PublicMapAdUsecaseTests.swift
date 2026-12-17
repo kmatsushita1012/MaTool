@@ -90,7 +90,7 @@ struct PublicMapAdUsecaseTests {
             PublicMapAdUsecase()
         }
 
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: false)
 
         #expect(await spy.calls == ["configure", "preload"])
     }
@@ -106,7 +106,7 @@ struct PublicMapAdUsecaseTests {
         }
 
         await useCase.handleDistrictSelectionResult(
-            userRole: .guest, districtId: "empty", hasDisplayableContent: false
+            userRole: .guest, districtId: "empty", hasDisplayableContent: false, isAdSuppressed: false
         )
         #expect(await spy.calls == ["preload"])
     }
@@ -122,10 +122,10 @@ struct PublicMapAdUsecaseTests {
             PublicMapAdUsecase()
         }
 
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: false)
         for _ in 0..<6 {
             await useCase.handleDistrictSelectionResult(
-                userRole: .guest, districtId: "other", hasDisplayableContent: true
+                userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: false
             )
         }
         #expect(
@@ -147,14 +147,41 @@ struct PublicMapAdUsecaseTests {
 
         for _ in 0..<5 {
             await useCase.handleDistrictSelectionResult(
-                userRole: .guest, districtId: "other", hasDisplayableContent: true
+                userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: false
             )
         }
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: false)
         await useCase.handleDistrictSelectionResult(
-            userRole: .guest, districtId: "other", hasDisplayableContent: true
+            userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: false
         )
 
         #expect(await spy.calls.filter { $0 == "present" }.isEmpty)
+    }
+
+    @Test("未確認または協賛資格ありなら全画面広告を初期化・先読み・表示しない")
+    func suppressesInterstitialPreparationAndPresentation() async {
+        let spy = AdManagerSpy()
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.adManager = spy
+        } operation: {
+            PublicMapAdUsecase()
+        }
+
+        await useCase.prepareSession(isAdSuppressed: true)
+        await useCase.handleDistrictSelectionResult(
+            userRole: .guest,
+            districtId: "district",
+            hasDisplayableContent: false,
+            isAdSuppressed: true
+        )
+        await useCase.handleDistrictSelectionResult(
+            userRole: .guest,
+            districtId: "district",
+            hasDisplayableContent: true,
+            isAdSuppressed: true
+        )
+
+        #expect(await spy.calls.isEmpty)
     }
 }

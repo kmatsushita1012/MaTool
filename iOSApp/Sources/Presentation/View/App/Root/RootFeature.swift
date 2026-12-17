@@ -9,6 +9,7 @@ enum SceneSessionCancellationID {
     case active
     case authenticationExpiredEvents
     case authenticationExpiredSignOut
+    case sponsorshipEntitlementRefresh
 }
 
 @Reducer
@@ -51,6 +52,15 @@ struct RootFeature {
         var isIntroductionLoading = false
         var isEmergencySignOutLoading = false
         var isAuthenticationExpiredSignOutLoading = false
+
+        var sponsorshipEntitlementContext: SponsorshipEntitlementContext? {
+            let userRole: UserRole
+            switch launchState {
+            case .district(let role, _), .festival(let role): userRole = role
+            case .onboarding, .loading, .error: return nil
+            }
+            return appState?.sponsorshipEntitlementContext(for: userRole)
+        }
 
         var scene: Scene {
             switch launchState {
@@ -129,6 +139,9 @@ struct RootFeature {
         case emergencySignOutReceived(AppResult<LaunchState>)
         case authenticationExpiredReceived(AuthenticationExpiredEvent)
         case authenticationSignOutReceived(ForcedSignOutResult)
+        case sceneBecameActive
+        case refreshSponsorshipEntitlement
+        case sponsorshipEntitlementReceived(SponsorshipEntitlementContext, AppResult<SponsorshipEntitlementResponse>)
     }
 
     @Dependency(LaunchSceneUseCaseKey.self) private var launchSceneUseCase
@@ -189,6 +202,36 @@ struct RootFeature {
                     }
                 }
                 return .merge(launchEffect, authenticationExpiredEffect, productEffect, sponsorshipProductEffect)
+
+            case .sceneBecameActive, .refreshSponsorshipEntitlement:
+                guard let context = state.sponsorshipEntitlementContext else {
+                    state.$appState.withLock { appState in appState?.clearSponsorshipEntitlement() }
+                    return .cancel(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh)
+                }
+                state.$appState.withLock { appState in
+                    appState?.clearSponsorshipEntitlement(ifNotMatching: context)
+                }
+                return .run { [sponsorshipUsecase] send in
+                    do {
+                        let response = try await sponsorshipUsecase.fetchCurrentEntitlement(
+                            festivalId: context.festivalId
+                        )
+                        await send(.sponsorshipEntitlementReceived(context, .success(response)))
+                    } catch {
+                        await send(.sponsorshipEntitlementReceived(context, .failure(error.asAppError)))
+                    }
+                }
+                .cancellable(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh, cancelInFlight: true)
+
+            case .sponsorshipEntitlementReceived(let context, .success(let response)):
+                guard state.sponsorshipEntitlementContext == context else { return .none }
+                state.$appState.withLock { appState in
+                    _ = appState?.refreshSponsorshipEntitlement(context: context, response: response)
+                }
+                return .none
+
+            case .sponsorshipEntitlementReceived(_, .failure):
+                return .none
 
             case .storeCreditProductsReceived(.success(let products)):
                 state.$storeCreditCatalog.withLock {

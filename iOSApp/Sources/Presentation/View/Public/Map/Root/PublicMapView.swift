@@ -48,6 +48,11 @@ struct PublicMapView: View {
             }
         }
         .onAppear { store.send(.onAppear) }
+        .onChange(of: store.isAdSuppressed) { wasSuppressed, isSuppressed in
+            if wasSuppressed && !isSuppressed {
+                store.send(.sponsorshipEligibilityChanged)
+            }
+        }
     }
 
     private func mapContent<MapContent: View>(

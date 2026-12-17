@@ -23,9 +23,7 @@ struct AppStateTests {
             timestamp: Date(timeIntervalSince1970: 300)
         )
 
-        let state = AppStateFixture.state(
-            districts: [district], locations: [newer, older, unknown]
-        )
+        let state = AppStateFixture.state(districts: [district], locations: [newer, older, unknown])
 
         #expect(state.festivalState.floatLocations.map(\.id) == ["newer"])
         #expect(state.festivalState.edition?.year == 2026)
@@ -75,16 +73,13 @@ struct AppStateTests {
 
     @Test("選択ルートが存在しない場合はRouteStateを生成しない")
     func missingCurrentRouteDoesNotCreateRouteState() {
-        let state = AppStateFixture.state(
-            routes: [AppStateFixture.route()], currentRouteId: "unknown"
-        )
+        let state = AppStateFixture.state(routes: [AppStateFixture.route()], currentRouteId: "unknown")
         #expect(state.routeState == nil)
     }
 
     @Test("DistrictPackがない場合はDistrictStateとRouteStateを生成しない")
     func noDistrictSelectionHasNoDistrictState() {
         let state = AppStateFixture.state(selectedDistrictId: nil)
-
         #expect(state.districtState == nil)
         #expect(state.routeState == nil)
         #expect(state.festivalState.festival.id == "festival")
@@ -93,7 +88,6 @@ struct AppStateTests {
     @Test("Edition未設定かつPeriod 0件でも状態を構築できる")
     func emptyFestivalWithoutEditionKeepsEditionUnset() {
         let state = AppStateFixture.state(periods: [], selectedDistrictId: nil, hasEdition: false)
-
         #expect(state.festivalState.edition == nil)
         #expect(state.festivalState.periods.isEmpty)
     }
@@ -102,8 +96,77 @@ struct AppStateTests {
     func emptyEditionKeepsItsYear() {
         let edition = AppStateFixture.edition(year: 2027)
         let state = AppStateFixture.state(periods: [], edition: edition)
-
         #expect(state.festivalState.edition == edition)
         #expect(state.festivalState.periods.isEmpty)
+    }
+
+    @Test("資格未確認・年度なしでは広告を抑止し、確認済み資格なしでだけ許可する")
+    func onlyConfirmedNoEntitlementAllowsAdvertisements() throws {
+        var appState = AppStateFixture.state()
+        let role = UserRole.guest
+
+        #expect(appState.shouldSuppressAdvertisements(for: role))
+
+        let context = try #require(appState.sponsorshipEntitlementContext(for: role))
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        #expect(!appState.shouldSuppressAdvertisements(for: role))
+
+        appState = AppStateFixture.state(hasEdition: false)
+        #expect(appState.shouldSuppressAdvertisements(for: role))
+    }
+
+    @Test("全協賛プランと別主体の資格を安全に判定する")
+    func sponsorshipPlansSuppressOnlyTheirMatchingPrincipal() throws {
+        var appState = AppStateFixture.state()
+        let role = UserRole.advertiser("owner-a")
+        let context = try #require(appState.sponsorshipEntitlementContext(for: role))
+
+        for plan in [SponsorshipPlan.silver, .gold, .platinum] {
+            appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: plan)
+            #expect(appState.shouldSuppressAdvertisements(for: role))
+        }
+
+        #expect(appState.shouldSuppressAdvertisements(for: .advertiser("owner-b")))
+        #expect(appState.shouldSuppressAdvertisements(for: .guest))
+    }
+
+    @Test("別セッション・祭典・年度の資格を再利用しない")
+    func entitlementContextMustMatchCurrentSessionFestivalAndEdition() throws {
+        var appState = AppStateFixture.state()
+        let role = UserRole.guest
+        let context = try #require(appState.sponsorshipEntitlementContext(for: role))
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        #expect(!appState.shouldSuppressAdvertisements(for: role))
+
+        let otherSession = SponsorshipEntitlementContext(
+            sessionId: UUID(),
+            festivalId: context.festivalId,
+            editionId: context.editionId,
+            userRole: role
+        )
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: otherSession, plan: nil)
+        #expect(appState.shouldSuppressAdvertisements(for: role))
+
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(
+            context: SponsorshipEntitlementContext(
+                sessionId: context.sessionId,
+                festivalId: "another-festival",
+                editionId: context.editionId,
+                userRole: role
+            ),
+            plan: nil
+        )
+        #expect(appState.shouldSuppressAdvertisements(for: role))
+
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(
+            context: SponsorshipEntitlementContext(
+                sessionId: context.sessionId,
+                festivalId: context.festivalId,
+                editionId: "another-edition",
+                userRole: role
+            ),
+            plan: nil
+        )
+        #expect(appState.shouldSuppressAdvertisements(for: role))
     }
 }

@@ -70,7 +70,7 @@ struct PublicRouteMapView: View {
         .sheet(item: $store.detail) { detail in
             switch detail {
             case .point(let item):
-                PointView(item)
+                PointView(item, isAdSuppressed: store.isAdSuppressed)
                     .presentationDetents([.fraction(0.3), .medium, .large])
             }
         }

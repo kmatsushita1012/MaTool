@@ -20,8 +20,13 @@ extension DependencyValues {
 }
 
 protocol PublicMapAdUsecaseProtocol: Sendable {
-    func prepareSession() async
-    func handleDistrictSelectionResult(userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool) async
+    func prepareSession(isAdSuppressed: Bool) async
+    func handleDistrictSelectionResult(
+        userRole: UserRole,
+        districtId: District.ID,
+        hasDisplayableContent: Bool,
+        isAdSuppressed: Bool
+    ) async
 }
 
 struct PublicMapAdCounter: Equatable, Sendable {
@@ -80,8 +85,9 @@ actor PublicMapAdUsecase: PublicMapAdUsecaseProtocol {
     @Dependency(UserDefaltsManagerKey.self) var userDefaults
     @Dependency(\.adManager) var adManager
 
-    func prepareSession() async {
+    func prepareSession(isAdSuppressed: Bool) async {
         counter = .init()
+        guard !isAdSuppressed else { return }
         await adManager.configureIfNeeded()
         await adManager.preloadInterstitial(for: .publicMapInterstitial)
     }
@@ -89,8 +95,10 @@ actor PublicMapAdUsecase: PublicMapAdUsecaseProtocol {
     func handleDistrictSelectionResult(
         userRole: UserRole,
         districtId: District.ID,
-        hasDisplayableContent: Bool
+        hasDisplayableContent: Bool,
+        isAdSuppressed: Bool
     ) async {
+        guard !isAdSuppressed else { return }
         guard hasDisplayableContent else {
             await adManager.preloadInterstitial(for: .publicMapInterstitial)
             return

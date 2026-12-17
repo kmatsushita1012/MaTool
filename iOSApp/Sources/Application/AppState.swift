@@ -1,9 +1,22 @@
 import Foundation
 import Shared
 
+struct SponsorshipEntitlementContext: Equatable, Sendable {
+    let sessionId: UUID
+    let festivalId: Festival.ID
+    let editionId: Edition.ID
+    let userRole: UserRole
+}
+
+struct SponsorshipEntitlement: Equatable, Sendable {
+    let context: SponsorshipEntitlementContext
+    let plan: SponsorshipPlan?
+}
+
 struct FestivalState: Equatable, Sendable {
     var edition: Edition?
     var festival: Festival
+    var sponsorshipEntitlement: SponsorshipEntitlement?
     var districts: [District]
     var periods: [Period]
     var checkpoints: [Checkpoint]
@@ -13,6 +26,7 @@ struct FestivalState: Equatable, Sendable {
     init(_ pack: LaunchFestivalPack) {
         edition = pack.edition
         festival = pack.festival
+        sponsorshipEntitlement = nil
         districts = pack.districts
         periods = pack.periods
         checkpoints = pack.checkpoints
@@ -121,5 +135,51 @@ struct AppState: Equatable, Sendable {
             routeState: routeState,
             sessionId: sessionId
         )
+    }
+}
+
+extension AppState {
+    func sponsorshipEntitlementContext(for userRole: UserRole) -> SponsorshipEntitlementContext? {
+        guard let edition = festivalState.edition else { return nil }
+        return SponsorshipEntitlementContext(
+            sessionId: sessionId,
+            festivalId: festivalState.festival.id,
+            editionId: edition.id,
+            userRole: userRole
+        )
+    }
+
+    func shouldSuppressAdvertisements(for userRole: UserRole) -> Bool {
+        guard let context = sponsorshipEntitlementContext(for: userRole),
+            let entitlement = festivalState.sponsorshipEntitlement,
+            entitlement.context == context
+        else { return true }
+        return entitlement.plan != nil
+    }
+
+    mutating func clearSponsorshipEntitlement() {
+        festivalState.sponsorshipEntitlement = Optional<SponsorshipEntitlement>.none
+    }
+
+    mutating func clearSponsorshipEntitlement(ifNotMatching context: SponsorshipEntitlementContext) {
+        guard sponsorshipEntitlementContext(for: context.userRole) == context else { return }
+        guard festivalState.sponsorshipEntitlement?.context != context else { return }
+        clearSponsorshipEntitlement()
+    }
+
+    mutating func refreshSponsorshipEntitlement(
+        context: SponsorshipEntitlementContext,
+        response: SponsorshipEntitlementResponse
+    ) -> Bool {
+        guard sponsorshipEntitlementContext(for: context.userRole) == context else { return false }
+        guard response.editionId == context.editionId else {
+            clearSponsorshipEntitlement()
+            return true
+        }
+        festivalState.sponsorshipEntitlement = SponsorshipEntitlement(
+            context: context,
+            plan: response.plan
+        )
+        return true
     }
 }

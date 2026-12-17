@@ -16,4 +16,18 @@ struct PublicMapBannerAdUseCaseTests {
         await useCase.configureIfNeeded()
         #expect(await manager.calls == ["configure"])
     }
+
+    @Test("資格未確認・有効時はAdMobを表示せず、確認済み資格なしだけ許可する")
+    func gatesAdMobBySponsorshipEntitlement() async {
+        let manager = AdManagerSpy(isEnabled: true)
+        let useCase = withDependencies {
+            $0[AdManagerKey.self] = manager
+        } operation: {
+            PublicMapBannerAdUseCase()
+        }
+
+        #expect(!useCase.canShow(isAdSuppressed: true))
+        #expect(useCase.canShow(isAdSuppressed: false))
+        #expect(await manager.calls.isEmpty)
+    }
 }

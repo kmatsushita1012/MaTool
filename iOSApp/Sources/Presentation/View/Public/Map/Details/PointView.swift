@@ -10,13 +10,15 @@ import Shared
 
 struct PointView: View {
     let entry: PointEntry
+    let isAdSuppressed: Bool
 
     var title: String {
         entry.anchor?.text ?? entry.performance?.name ?? "情報なし"
     }
 
-    init(_ entry: PointEntry) {
+    init(_ entry: PointEntry, isAdSuppressed: Bool = true) {
         self.entry = entry
+        self.isAdSuppressed = isAdSuppressed
     }
 
     var body: some View {
@@ -25,7 +27,7 @@ struct PointView: View {
             if let time = entry.time {
                 BulletItem(text: time.text)
             }
-            PublicMapBannerAdSection()
+            PublicMapBannerAdSection(isAdSuppressed: isAdSuppressed)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

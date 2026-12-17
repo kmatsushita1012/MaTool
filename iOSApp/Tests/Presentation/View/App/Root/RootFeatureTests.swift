@@ -5,6 +5,35 @@ import Testing
 @testable import iOSApp
 
 struct RootFeatureTests {
+    @Test("起動後の資格確認を現行session・祭典・年度のAppStateへ反映する")
+    @MainActor
+    func refreshesSponsorshipEntitlementForCurrentContext() async {
+        let appState = Shared<AppState?>(value: AppStateFixture.state())
+        let role = UserRole.advertiser("owner")
+        let context = appState.wrappedValue!.sponsorshipEntitlementContext(for: role)!
+        let response = SponsorshipEntitlementResponse(editionId: context.editionId, plan: .gold)
+        let usecase = SponsorshipUsecaseSpy(entitlementResponse: response)
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.refreshSponsorshipEntitlement)
+        await store.receive(.sponsorshipEntitlementReceived(context, .success(response)))
+
+        #expect(appState.wrappedValue?.festivalState.sponsorshipEntitlement == SponsorshipEntitlement(
+            context: context,
+            plan: .gold
+        ))
+        #expect(await usecase.entitlementFestivalIDs == [context.festivalId])
+        await store.finish()
+    }
+
     @Test("既に商品一覧を試行したセッションでは商品取得を重複実行しない")
     @MainActor
     func launchSkipsPreviouslyAttemptedProductLoad() async {

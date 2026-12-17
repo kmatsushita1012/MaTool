@@ -78,20 +78,29 @@ actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
         let userRole: UserRole
         let districtId: District.ID
         let hasDisplayableContent: Bool
+        let isAdSuppressed: Bool
     }
 
     private(set) var sessionPreparations = 0
+    private(set) var preparationSuppressionValues: [Bool] = []
     private(set) var selections: [Selection] = []
 
-    func prepareSession() async { sessionPreparations += 1 }
+    func prepareSession(isAdSuppressed: Bool) async {
+        sessionPreparations += 1
+        preparationSuppressionValues.append(isAdSuppressed)
+    }
     func handleDistrictSelectionResult(
-        userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool
+        userRole: UserRole,
+        districtId: District.ID,
+        hasDisplayableContent: Bool,
+        isAdSuppressed: Bool
     ) async {
         selections.append(
             .init(
                 userRole: userRole,
                 districtId: districtId,
-                hasDisplayableContent: hasDisplayableContent
+                hasDisplayableContent: hasDisplayableContent,
+                isAdSuppressed: isAdSuppressed
             ))
     }
 }

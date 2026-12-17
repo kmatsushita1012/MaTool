@@ -15,11 +15,12 @@ import UIKit
 #endif
 
 struct PublicMapBannerAdSection: View {
+    let isAdSuppressed: Bool
     @Dependency(\.values) var values
     @Dependency(\.publicMapBannerAdUseCase) var adUseCase
 
     var body: some View {
-        if adUseCase.isEnabled,
+        if adUseCase.canShow(isAdSuppressed: isAdSuppressed),
             let unitID = values.publicMapBannerAdUnitId,
             !unitID.isEmpty
         {

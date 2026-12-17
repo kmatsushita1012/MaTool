@@ -98,6 +98,10 @@ struct PublicMapFeature {
             destination?.route?.selected?.period.id ?? currentPeriodId
         }
         var isLoading: Bool = false
+        var isAdSuppressed: Bool {
+            guard let appState else { return true }
+            return appState.shouldSuppressAdvertisements(for: userRole)
+        }
         @Presents var destination: Destination.State?
         @Shared var mapRegion: MKCoordinateRegion
         @Shared var toast: MapToast?
@@ -127,6 +131,7 @@ struct PublicMapFeature {
         }
 
         case onAppear
+        case sponsorshipEligibilityChanged
         case binding(BindingAction<State>)
         case contentSelected(Content)
         case routePrepared(District.ID, Route.ID?)
@@ -146,10 +151,13 @@ struct PublicMapFeature {
         Reduce { state, action in
             switch action {
             case .onAppear:
+                let appState = state.$appState
+                let userRole = state.userRole
                 let permissionEffect = Effect<Action>.run { send in
                     await mapLocationProvider.requestPermission()
                     await mapLocationProvider.startTracking()
-                    await publicMapAdUsecase.prepareSession()
+                    let isAdSuppressed = appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
+                    await publicMapAdUsecase.prepareSession(isAdSuppressed: isAdSuppressed)
                 }
                 guard case .route(let district) = state.selectedContent,
                     state.appState?.district(id: district.id) != nil,
@@ -162,6 +170,14 @@ struct PublicMapFeature {
                     permissionEffect,
                     districtLaunchEffect(district: district, periodId: state.currentPeriodId, appState: state.$appState)
                 )
+            case .sponsorshipEligibilityChanged:
+                guard !state.isAdSuppressed else { return .none }
+                return .run { [appState = state.$appState, userRole = state.userRole] _ in
+                    guard let currentAppState = appState.wrappedValue,
+                        !currentAppState.shouldSuppressAdvertisements(for: userRole)
+                    else { return }
+                    await publicMapAdUsecase.prepareSession(isAdSuppressed: false)
+                }
             case .binding:
                 return .none
             case .delegate:
@@ -224,6 +240,7 @@ struct PublicMapFeature {
                         districtId: district.id,
                         district: district,
                         routeId: routeId,
+                        userRole: state.userRole,
                         appState: state.$appState,
                         mapRegion: state.$mapRegion,
                         toast: state.$toast
@@ -232,11 +249,18 @@ struct PublicMapFeature {
                 let hasDisplayableContent = state.destination?.route?.hasDisplayableContent ?? false
                 return .send(.districtContentEvaluated(district, hasDisplayableContent))
             case .districtContentEvaluated(let district, let hasDisplayableContent):
-                return .run { [userRole = state.userRole, districtId = district.id] _ in
+                return .run {
+                    [
+                        userRole = state.userRole,
+                        districtId = district.id,
+                        appState = state.$appState,
+                    ] _ in
+                    let isAdSuppressed = appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
                     await publicMapAdUsecase.handleDistrictSelectionResult(
                         userRole: userRole,
                         districtId: districtId,
-                        hasDisplayableContent: hasDisplayableContent
+                        hasDisplayableContent: hasDisplayableContent,
+                        isAdSuppressed: isAdSuppressed
                     )
                 }
             case .errorCaught(let error):
@@ -338,6 +362,7 @@ extension PublicMapFeature.State {
                     districtId: district.id,
                     district: district,
                     routeId: routeId,
+                    userRole: userRole,
                     appState: appState,
                     mapRegion: $mapRegion,
                     toast: $toast

@@ -9,7 +9,7 @@ struct StoreAdBannerFeatureTests {
     @Test("候補なし・不正な画像URL・取得失敗は表示対象を空にする")
     @MainActor
     func unavailableCandidatesLeaveBannerHidden() async {
-        let noCandidateStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+        let noCandidateStore = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         } withDependencies: {
             $0.storeAdBannerUsecase = StoreAdBannerUsecaseSpy(candidate: nil)
@@ -23,7 +23,7 @@ struct StoreAdBannerFeatureTests {
         await noCandidateStore.finish()
 
         let invalidCandidate = makeCandidate(imagePath: "file:///tmp/banner.jpg")
-        let invalidStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+        let invalidStore = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         }
         await invalidStore.send(.loadReceived(.success(invalidCandidate))) {
@@ -33,7 +33,7 @@ struct StoreAdBannerFeatureTests {
         await invalidStore.finish()
 
         let error = AppError.be(.network("offline"))
-        let failureStore = TestStore(initialState: StoreAdBannerFeature.State(festivalId: "festival")) {
+        let failureStore = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         }
         await failureStore.send(.loadReceived(.failure(error))) {
@@ -50,7 +50,7 @@ struct StoreAdBannerFeatureTests {
         let candidate = makeCandidate()
         let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
         let clock = TestClock()
-        let store = TestStore(initialState: StoreAdBannerFeature.State(festivalId: candidate.festivalId)) {
+        let store = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         } withDependencies: {
             $0.storeAdBannerUsecase = usecase
@@ -93,7 +93,7 @@ struct StoreAdBannerFeatureTests {
         let candidate = makeCandidate()
         let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
         let clock = TestClock()
-        let store = TestStore(initialState: StoreAdBannerFeature.State(festivalId: candidate.festivalId)) {
+        let store = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         } withDependencies: {
             $0.storeAdBannerUsecase = usecase
@@ -123,7 +123,7 @@ struct StoreAdBannerFeatureTests {
     @MainActor
     func failedImageAndDismissResetBannerState() async {
         let candidate = makeCandidate()
-        let initial = StoreAdBannerFeature.State(festivalId: candidate.festivalId)
+        let initial = makeAdState()
         var loaded = initial
         loaded.candidate = candidate
         loaded.isImageLoaded = true
@@ -153,7 +153,7 @@ struct StoreAdBannerFeatureTests {
         #expect(store.state.candidate == nil)
         await store.finish()
 
-        var dismissible = initial
+        var dismissible = makeAdState()
         dismissible.candidate = candidate
         dismissible.isImageLoaded = true
         dismissible.isImageVisible = true
@@ -174,6 +174,80 @@ struct StoreAdBannerFeatureTests {
         }
         await dismissStore.finish()
     }
+
+    @Test("資格未確認中は候補を取得せず、確認済み資格なしになったら取得を開始する")
+    @MainActor
+    func waitsForEntitlementConfirmationBeforeLoadingAds() async {
+        var value = AppStateFixture.state()
+        let shared = Shared<AppState?>(value: value)
+        let candidate = makeCandidate()
+        let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
+        let store = TestStore(
+            initialState: StoreAdBannerFeature.State(festivalId: "festival", userRole: .guest, appState: shared)
+        ) {
+            StoreAdBannerFeature()
+        } withDependencies: {
+            $0.storeAdBannerUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.load) {
+            $0.hasLoaded = true
+        }
+        #expect(await usecase.requestedFestivalIDs.isEmpty)
+
+        let context = value.sponsorshipEntitlementContext(for: .guest)!
+        value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        shared.withLock { $0 = value }
+        await store.send(.sponsorshipEligibilityChanged)
+        await store.receive(.load) { $0.isLoading = true }
+        await store.receive(.loadReceived(.success(candidate))) {
+            $0.isLoading = false
+            $0.hasLoaded = true
+            $0.candidate = candidate
+        }
+
+        #expect(await usecase.requestedFestivalIDs == ["festival"])
+        await store.finish()
+    }
+
+    @Test("協賛資格へ切り替わると未表示候補を破棄し、実績を送らない")
+    @MainActor
+    func discardsUnshownCandidateWhenSponsorshipBecomesActive() async {
+        var value = AppStateFixture.state()
+        let context = value.sponsorshipEntitlementContext(for: .guest)!
+        value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        let shared = Shared<AppState?>(value: value)
+        let candidate = makeCandidate()
+        let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
+        let store = TestStore(
+            initialState: StoreAdBannerFeature.State(festivalId: "festival", userRole: .guest, appState: shared)
+        ) {
+            StoreAdBannerFeature()
+        } withDependencies: {
+            $0.storeAdBannerUsecase = usecase
+            $0.continuousClock = TestClock()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.load)
+        await store.receive(.loadReceived(.success(candidate)))
+        value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: .silver)
+        shared.withLock { $0 = value }
+        await store.send(.sponsorshipEligibilityChanged) {
+            $0.candidate = nil
+            $0.isLoading = false
+            $0.isDismissEnabled = false
+            $0.isImageLoaded = false
+            $0.isImageVisible = false
+            $0.hasStartedDisplayingImage = false
+            $0.hasLoaded = true
+        }
+
+        #expect(store.state.candidate == nil)
+        #expect(await usecase.reportedImpressions.isEmpty)
+        await store.finish()
+    }
 }
 
 private func makeCandidate(imagePath: String = "https://images.example/banner.jpg") -> AdCandidate {
@@ -186,5 +260,18 @@ private func makeCandidate(imagePath: String = "https://images.example/banner.jp
         updatedAt: Date(timeIntervalSince1970: 1_700_000_000),
         impressionId: "impression",
         impressionToken: "token"
+    )
+}
+
+private func makeAdState() -> StoreAdBannerFeature.State {
+    var appState = AppStateFixture.state()
+    let role = UserRole.guest
+    if let context = appState.sponsorshipEntitlementContext(for: role) {
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+    }
+    return StoreAdBannerFeature.State(
+        festivalId: "festival",
+        userRole: role,
+        appState: Shared(value: appState)
     )
 }
