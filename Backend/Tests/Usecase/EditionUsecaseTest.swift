@@ -247,6 +247,7 @@ struct EditionUsecaseTest {
         var sourceSponsorships: [Sponsorship] = []
         var purchaseRecords: [PurchaseRecord] = []
         var verifiedPurchases: [String: VerifiedPurchase] = [:]
+        var activeSubscriptionPurchases: [String: [VerifiedPurchase]] = [:]
 
         for index in 0..<21 {
             let ownerId = "advertiser-\(index)"
@@ -264,39 +265,46 @@ struct EditionUsecaseTest {
                 isConsumable: false
             )
             verifiedPurchases[transactionId] = verified
-            purchaseRecords.append(PurchaseRecord(
-                transactionId: transactionId,
-                originalTransactionId: verified.originalTransactionId,
-                ownerId: ownerId,
-                appAccountToken: token,
-                festivalId: festival.id,
-                editionId: previous.id,
-                productId: verified.productId,
-                plan: .platinum,
-                purchasedAt: purchasedAt,
-                expiresAt: expiresAt,
-                environment: "Sandbox"
-            ))
-            sourceSponsorships.append(Sponsorship(
-                id: "qualification-\(index)",
-                editionId: previous.id,
-                ownerId: ownerId,
-                name: "Advertiser \(index)",
-                plan: .platinum,
-                grantedAt: purchasedAt,
-                sourceTransactionIds: [transactionId]
-            ))
+            activeSubscriptionPurchases[verified.originalTransactionId] = [verified]
+            purchaseRecords.append(
+                PurchaseRecord(
+                    transactionId: transactionId,
+                    originalTransactionId: verified.originalTransactionId,
+                    ownerId: ownerId,
+                    appAccountToken: token,
+                    festivalId: festival.id,
+                    editionId: previous.id,
+                    productId: verified.productId,
+                    plan: .platinum,
+                    purchasedAt: purchasedAt,
+                    expiresAt: expiresAt,
+                    environment: "Sandbox"
+                ))
+            sourceSponsorships.append(
+                Sponsorship(
+                    id: "qualification-\(index)",
+                    editionId: previous.id,
+                    ownerId: ownerId,
+                    name: "Advertiser \(index)",
+                    plan: .platinum,
+                    grantedAt: purchasedAt,
+                    sourceTransactionIds: [transactionId]
+                ))
         }
 
         var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
         let activeRepository = ActiveEditionRepositorySpy(
             getHandler: { _ in currentActive },
-            putHandler: { currentActive = $0; return $0 }
+            putHandler: {
+                currentActive = $0; return $0
+            }
         )
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: sourceSponsorships)
+        let seedPurchase = try #require(verifiedPurchases.values.first)
         let appStore = AppStoreClientSpy(
-            purchase: verifiedPurchases.values.first!,
+            purchase: seedPurchase,
             currentPurchases: verifiedPurchases,
+            activeSubscriptionPurchases: activeSubscriptionPurchases,
             notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
         )
         let subject = make(
@@ -335,7 +343,9 @@ struct EditionUsecaseTest {
         var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
         let activeRepository = ActiveEditionRepositorySpy(
             getHandler: { _ in currentActive },
-            putHandler: { currentActive = $0; return $0 }
+            putHandler: {
+                currentActive = $0; return $0
+            }
         )
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [purchase.sponsorship])
         let mismatchedPurchase = VerifiedPurchase(
@@ -354,7 +364,7 @@ struct EditionUsecaseTest {
             current: mismatchedPurchase,
             notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
         )
-        await appStore.setCurrentPurchaseFailure()
+        await appStore.setActiveSubscriptionFailure()
         let subject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
             editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
@@ -366,15 +376,17 @@ struct EditionUsecaseTest {
         )
 
         await #expect(throws: TestError.intentional) {
-            _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+            _ = try await subject.putActive(
+                festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
         }
         #expect(activeRepository.putCallCount == 0)
         #expect(currentActive?.editionId == previous.id)
         #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
 
-        await appStore.setCurrentPurchaseFailure(false)
+        await appStore.setActiveSubscriptionFailure(false)
         await #expect(throws: Error.internalServerError("Apple の現在の契約情報が保存済み購入記録と一致しません。")) {
-            _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+            _ = try await subject.putActive(
+                festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
         }
         #expect(activeRepository.putCallCount == 0)
         #expect(currentActive?.editionId == previous.id)
@@ -385,6 +397,57 @@ struct EditionUsecaseTest {
         #expect(activeRepository.putCallCount == 1)
         #expect(carried.count == 1)
         #expect(carried.first?.sourceTransactionIds == [purchase.record.transactionId])
+    }
+
+    @Test("更新通知前でもAppleの現行年額契約を照会して資格を引き継ぐ")
+    func putActiveCarriesAnnualRenewalBeforeNotificationIsStored() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
+        let source = annualPurchase(
+            transactionId: "annual-expired-transaction",
+            originalTransactionId: "annual-subscription-series",
+            ownerId: "advertiser-1",
+            edition: previous,
+            expiresAt: Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
+        )
+        let renewed = VerifiedPurchase(
+            transactionId: "annual-renewed-transaction",
+            originalTransactionId: source.record.originalTransactionId,
+            appAccountToken: source.verified.appAccountToken,
+            productId: source.record.productId,
+            purchasedAt: Date.now.addingTimeInterval(-10 * 24 * 60 * 60),
+            expiresAt: Date.now.addingTimeInterval(355 * 24 * 60 * 60),
+            environment: source.record.environment,
+            revocationDate: nil,
+            isConsumable: false
+        )
+        let activeRepository = ActiveEditionRepositorySpy(getHandler: { _ in
+            ActiveEdition(festivalId: festival.id, editionId: previous.id)
+        })
+        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
+        let appStore = AppStoreClientSpy(
+            purchase: source.verified,
+            activeSubscriptionPurchases: [source.record.originalTransactionId: [renewed]],
+            notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
+        )
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
+            activeEditionRepository: activeRepository,
+            sponsorshipRepository: sponsorshipRepository,
+            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
+            appStoreClient: appStore,
+            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
+        )
+
+        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+
+        let carried = try #require(try await sponsorshipRepository.query(editionId: next.id).first)
+        #expect(await appStore.activeSubscriptionCallCount == 1)
+        #expect(await appStore.activeSubscriptionRequestedSeries == [source.record.originalTransactionId])
+        #expect(await appStore.currentPurchaseCallCount == 0)
+        #expect(carried.sourceTransactionIds == [source.record.transactionId])
     }
 
     @Test("期限切れ年額契約を引き継がず、旧年度資格は変更しない")
@@ -470,7 +533,9 @@ struct EditionUsecaseTest {
             editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
             activeEditionRepository: ActiveEditionRepositorySpy(
                 getHandler: { _ in currentActive },
-                putHandler: { currentActive = $0; return $0 }
+                putHandler: {
+                    currentActive = $0; return $0
+                }
             ),
             sponsorshipRepository: sponsorshipRepository,
             purchaseRepository: PurchaseRepositorySpy(records: [record]),
@@ -482,7 +547,7 @@ struct EditionUsecaseTest {
 
         #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
         #expect((try await sponsorshipRepository.query(editionId: previous.id)) == [source])
-        #expect(await appStore.currentPurchaseCallCount == 0)
+        #expect(await appStore.activeSubscriptionCallCount == 0)
         #expect(currentActive?.editionId == next.id)
     }
 
@@ -532,7 +597,9 @@ struct EditionUsecaseTest {
             editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
             activeEditionRepository: ActiveEditionRepositorySpy(
                 getHandler: { _ in currentActive },
-                putHandler: { currentActive = $0; return $0 }
+                putHandler: {
+                    currentActive = $0; return $0
+                }
             ),
             sponsorshipRepository: sponsorships,
             purchaseRepository: PurchaseRepositorySpy(records: [record]),
@@ -636,7 +703,9 @@ struct EditionUsecaseTest {
         var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
         let activeRepository = ActiveEditionRepositorySpy(
             getHandler: { _ in currentActive },
-            putHandler: { currentActive = $0; return $0 }
+            putHandler: {
+                currentActive = $0; return $0
+            }
         )
         let impressionRepository = ImpressionRepositorySpy(deletionFailures: [previous.id])
         let subject = make(
@@ -650,7 +719,8 @@ struct EditionUsecaseTest {
         )
 
         await #expect(throws: TestError.intentional) {
-            _ = try await subject.putActive(festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
+            _ = try await subject.putActive(
+                festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
         }
         #expect(currentActive?.editionId == target.id)
         #expect(await impressionRepository.deletedEditionIDs == [previous.id])
@@ -686,7 +756,9 @@ struct EditionUsecaseTest {
             ownerId: "advertiser-recent",
             banner: try storeImageURL(storeId: "store-recent", festivalId: festival.id, variant: .banner)
         )
-        let otherFestivalStore = makeStore(id: "store-other", festivalId: "festival-other", ownerId: "advertiser-1", banner: "https://cdn.example/other.jpg")
+        let otherFestivalStore = makeStore(
+            id: "store-other", festivalId: "festival-other", ownerId: "advertiser-1",
+            banner: "https://cdn.example/other.jpg")
         let oldPayment = PurchaseHistoryItem(
             transactionId: "purchase-old", productId: "sponsorship.gold.single",
             purchasedAt: Date.now.addingTimeInterval(-2 * 365 * 24 * 60 * 60),
@@ -727,15 +799,23 @@ struct EditionUsecaseTest {
         _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
 
         let deletedKeys = await imageStorage.deletionKeys
-        #expect(Set(deletedKeys) == [
-            try ImageObjectKey(target: .init(type: .store, id: firstStore.id, variant: .banner), festivalId: festival.id).permanent,
-            try ImageObjectKey(target: .init(type: .store, id: firstStore.id, variant: .interstitial), festivalId: festival.id).permanent,
-            try ImageObjectKey(target: .init(type: .store, id: secondStore.id, variant: .banner), festivalId: festival.id).permanent
-        ])
+        #expect(
+            Set(deletedKeys) == [
+                try ImageObjectKey(
+                    target: .init(type: .store, id: firstStore.id, variant: .banner), festivalId: festival.id
+                ).permanent,
+                try ImageObjectKey(
+                    target: .init(type: .store, id: firstStore.id, variant: .interstitial), festivalId: festival.id
+                ).permanent,
+                try ImageObjectKey(
+                    target: .init(type: .store, id: secondStore.id, variant: .banner), festivalId: festival.id
+                ).permanent
+            ])
         #expect(await stores.snapshot(id: firstStore.id)?.bannerImagePath == nil)
         #expect(await stores.snapshot(id: firstStore.id)?.interstitialImagePath == nil)
         #expect(await stores.snapshot(id: secondStore.id)?.bannerImagePath == nil)
-        #expect(await stores.snapshot(id: recentlyChargedStore.id)?.bannerImagePath == recentlyChargedStore.bannerImagePath)
+        #expect(
+            await stores.snapshot(id: recentlyChargedStore.id)?.bannerImagePath == recentlyChargedStore.bannerImagePath)
         #expect(await stores.snapshot(id: otherFestivalStore.id)?.bannerImagePath == otherFestivalStore.bannerImagePath)
     }
 
@@ -748,7 +828,8 @@ struct EditionUsecaseTest {
         let store = makeStore(id: "store-1", festivalId: festival.id, ownerId: "advertiser-1", banner: imagePath)
         let stores = StoreRepositorySpy(store: store)
         let imageStorage = ImageStorageClientSpy()
-        let purchase = annualPurchase(transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
+        let purchase = annualPurchase(
+            transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
         let subject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
             editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
@@ -783,7 +864,8 @@ struct EditionUsecaseTest {
         )
         let stores = StoreRepositorySpy(store: store)
         let imageStorage = ImageStorageClientSpy()
-        let purchase = annualPurchase(transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
+        let purchase = annualPurchase(
+            transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
         let oldPayment = PurchaseHistoryItem(
             transactionId: "purchase-old",
             productId: "sponsorship.gold.single",
@@ -828,7 +910,8 @@ struct EditionUsecaseTest {
             festivalId: festival.id,
             editionId: previous.id
         )
-        let purchase = annualPurchase(transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
+        let purchase = annualPurchase(
+            transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
         let stores = StoreRepositorySpy(store: store)
         let imageStorage = ImageStorageClientSpy()
         let subject = make(
@@ -855,13 +938,16 @@ struct EditionUsecaseTest {
         let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
         let imagePath = try storeImageURL(storeId: "store-1", festivalId: festival.id, variant: .banner)
         let store = makeStore(id: "store-1", festivalId: festival.id, ownerId: "advertiser-1", banner: imagePath)
-        let key = try ImageObjectKey(target: .init(type: .store, id: store.id, variant: .banner), festivalId: festival.id).permanent
+        let key = try ImageObjectKey(
+            target: .init(type: .store, id: store.id, variant: .banner), festivalId: festival.id
+        ).permanent
         let history = PurchaseHistoryItem(
             transactionId: "purchase-old", productId: "sponsorship.gold.single",
             purchasedAt: Date.now.addingTimeInterval(-2 * 365 * 24 * 60 * 60),
             plan: .gold, festivalId: festival.id, editionId: previous.id
         )
-        let purchase = annualPurchase(transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
+        let purchase = annualPurchase(
+            transactionId: "unused", originalTransactionId: "unused-series", ownerId: "unused", edition: previous)
         let stores = StoreRepositorySpy(store: store)
         let imageStorage = ImageStorageClientSpy(deletionFailures: [key])
         let subject = make(
@@ -878,7 +964,8 @@ struct EditionUsecaseTest {
         )
 
         await #expect(throws: Error.internalServerError("テスト用のS3削除エラー")) {
-            _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+            _ = try await subject.putActive(
+                festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
         }
         #expect(await stores.snapshot(id: store.id)?.bannerImagePath == store.bannerImagePath)
 

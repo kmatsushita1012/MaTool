@@ -17,6 +17,7 @@ extension DependencyValues {
 protocol AppStoreClientProtocol: Sendable {
     func verifyPurchase(signedTransactionInfo: String) async throws -> VerifiedPurchase
     func currentPurchase(transactionId: String, environment: String) async throws -> VerifiedPurchase
+    func activeSubscriptions(originalTransactionId: String, environment: String) async throws -> [VerifiedPurchase]
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification
 }
 
@@ -114,6 +115,55 @@ struct AppStoreClient: AppStoreClientProtocol {
             throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
         }
         return purchase
+    }
+
+    func activeSubscriptions(originalTransactionId: String, environment: String) async throws -> [VerifiedPurchase] {
+        let config = advertisingEnvironment
+        guard environment == config.appStoreEnvironment.rawValue else {
+            throw Error.badRequest("購入取引の環境が一致しません。")
+        }
+        let apiClient = try makeAppStoreServerAPIClient(environment: config.appStoreEnvironment, config: config)
+        let result = await apiClient.getAllSubscriptionStatuses(
+            anyTransactionId: originalTransactionId,
+            status: [.active]
+        )
+        guard case .success(let response) = result,
+            response.environment?.rawValue == environment,
+            response.bundleId == config.appStoreBundleId,
+            config.appStoreAppId.map({ response.appAppleId == $0 }) ?? true
+        else {
+            throw Error.internalServerError("Apple から現在の契約状態を取得できませんでした。")
+        }
+
+        let verifier = try makeVerifier()
+        var purchases: [VerifiedPurchase] = []
+        for subscriptionGroup in response.data ?? [] {
+            for lastTransaction in subscriptionGroup.lastTransactions ?? [] {
+                guard lastTransaction.originalTransactionId == originalTransactionId else { continue }
+                guard lastTransaction.status == .active,
+                    let signedTransactionInfo = lastTransaction.signedTransactionInfo
+                else {
+                    throw Error.internalServerError("Apple の現在の契約状態を検証できませんでした。")
+                }
+
+                let decoded: JWSTransactionDecodedPayload
+                switch await verifier.verifyAndDecodeTransaction(signedTransaction: signedTransactionInfo) {
+                case .valid(let transaction): decoded = transaction
+                case .invalid:
+                    throw Error.internalServerError("Apple の現在の購入情報を検証できませんでした。")
+                }
+                let purchase = try verifiedPurchase(from: decoded)
+                guard purchase.originalTransactionId == originalTransactionId,
+                    purchase.environment == environment,
+                    decoded.type == .autoRenewableSubscription,
+                    decoded.quantity == 1
+                else {
+                    throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
+                }
+                purchases.append(purchase)
+            }
+        }
+        return purchases
     }
 
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification {

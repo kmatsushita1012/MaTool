@@ -121,8 +121,9 @@ struct EditionUsecase: EditionUsecaseProtocol {
         let previousActiveEdition = try await activeEditionRepository.get(festivalId: festivalId)
         if let previousActiveEdition {
             guard previousActiveEdition.festivalId == festivalId,
-                  let previous = try await editionRepository.get(id: previousActiveEdition.editionId),
-                  previous.festivalId == festivalId else {
+                let previous = try await editionRepository.get(id: previousActiveEdition.editionId),
+                previous.festivalId == festivalId
+            else {
                 throw Error.internalServerError("有効Editionの参照が不正です。")
             }
             if previous.id != edition.id {
@@ -144,22 +145,28 @@ struct EditionUsecase: EditionUsecaseProtocol {
         }
     }
 
-    private func carryForwardAnnualSponsorships(from sourceEdition: Edition, to targetEdition: Edition, at now: Date) async throws {
+    private func carryForwardAnnualSponsorships(from sourceEdition: Edition, to targetEdition: Edition, at now: Date)
+        async throws
+    {
         let sourceSponsorships = try await sponsorshipRepository.query(editionId: sourceEdition.id)
         let targetSponsorships = try await sponsorshipRepository.query(editionId: targetEdition.id)
         var candidates: [SponsorshipCarryForwardKey: SponsorshipCarryForward] = [:]
 
         for source in sourceSponsorships where source.revokedAt == nil {
-            guard (source.plan == .silver && source.ownerId == nil)
-                || (source.plan != .silver && source.ownerId != nil) else { continue }
-            let transactionIds = try await activeAnnualTransactions(for: source, festivalId: sourceEdition.festivalId, at: now)
+            guard
+                (source.plan == .silver && source.ownerId == nil)
+                    || (source.plan != .silver && source.ownerId != nil)
+            else { continue }
+            let transactionIds = try await activeAnnualTransactions(
+                for: source, festivalId: sourceEdition.festivalId, at: now)
             for transactionId in transactionIds {
                 guard let record = try await purchaseRepository.get(transactionId: transactionId) else { continue }
-                let key: SponsorshipCarryForwardKey = if let ownerId = source.ownerId {
-                    .advertiser(ownerId)
-                } else {
-                    .silver(record.originalTransactionId)
-                }
+                let key: SponsorshipCarryForwardKey =
+                    if let ownerId = source.ownerId {
+                        .advertiser(ownerId)
+                    } else {
+                        .silver(record.originalTransactionId)
+                    }
                 var candidate = candidates[key] ?? SponsorshipCarryForward(source: source, transactionIds: [])
                 candidate.transactionIds.insert(transactionId)
                 candidates[key] = candidate
@@ -183,37 +190,47 @@ struct EditionUsecase: EditionUsecaseProtocol {
         }
     }
 
-    private func activeAnnualTransactions(for sponsorship: Sponsorship, festivalId: Festival.ID, at now: Date) async throws -> Set<String> {
+    private func activeAnnualTransactions(for sponsorship: Sponsorship, festivalId: Festival.ID, at now: Date)
+        async throws -> Set<String>
+    {
         var recordsBySeries: [String: PurchaseRecord] = [:]
         for transactionId in sponsorship.sourceTransactionIds {
             guard let record = try await purchaseRepository.get(transactionId: transactionId),
-                  let product = advertisingEnvironment.sponsorshipProducts[record.productId],
-                  product.plan == sponsorship.plan,
-                  product.kind == .annual,
-                  record.festivalId == festivalId,
-                  record.editionId == sponsorship.editionId,
-                  record.ownerId == sponsorship.ownerId,
-                  record.plan == sponsorship.plan,
-                  record.refundStatus == .active else { continue }
+                let product = advertisingEnvironment.sponsorshipProducts[record.productId],
+                product.plan == sponsorship.plan,
+                product.kind == .annual,
+                record.festivalId == festivalId,
+                record.editionId == sponsorship.editionId,
+                record.ownerId == sponsorship.ownerId,
+                record.plan == sponsorship.plan,
+                record.refundStatus == .active
+            else { continue }
             if let prior = recordsBySeries[record.originalTransactionId],
-               (prior.expiresAt ?? prior.purchasedAt) >= (record.expiresAt ?? record.purchasedAt) { continue }
+                (prior.expiresAt ?? prior.purchasedAt) >= (record.expiresAt ?? record.purchasedAt)
+            {
+                continue
+            }
             recordsBySeries[record.originalTransactionId] = record
         }
 
         var active: Set<String> = []
         for record in recordsBySeries.values {
-            let current = try await appStoreClient.currentPurchase(
-                transactionId: record.transactionId,
+            let currentPurchases = try await appStoreClient.activeSubscriptions(
+                originalTransactionId: record.originalTransactionId,
                 environment: record.environment
             )
-            guard current.transactionId == record.transactionId,
-                  current.originalTransactionId == record.originalTransactionId,
-                  current.productId == record.productId,
-                  current.environment == record.environment,
-                  current.appAccountToken == record.appAccountToken,
-                  current.purchasedAt == record.purchasedAt,
-                  let expiresAt = current.expiresAt,
-                  current.expiresAt == record.expiresAt else {
+            guard
+                let current = currentPurchases.first(where: {
+                    $0.originalTransactionId == record.originalTransactionId
+                })
+            else { continue }
+            guard current.productId == record.productId,
+                current.environment == record.environment,
+                current.appAccountToken == record.appAccountToken,
+                current.purchasedAt >= record.purchasedAt,
+                !current.isConsumable,
+                let expiresAt = current.expiresAt
+            else {
                 throw Error.internalServerError("Apple の現在の契約情報が保存済み購入記録と一致しません。")
             }
             guard current.revocationDate == nil, expiresAt > now else { continue }
@@ -224,18 +241,22 @@ struct EditionUsecase: EditionUsecaseProtocol {
 
     private func removeExpiredStoreImages(festivalId: Festival.ID, edition: Edition, at now: Date) async throws {
         let stores = try await storeRepository.stores(in: festivalId)
-        let qualifiedOwnerIds = Set(try await sponsorshipRepository.query(editionId: edition.id)
-            .filter { $0.revokedAt == nil }
-            .compactMap(\.ownerId))
+        let qualifiedOwnerIds = Set(
+            try await sponsorshipRepository.query(editionId: edition.id)
+                .filter { $0.revokedAt == nil }
+                .compactMap(\.ownerId))
 
         for ownerId in Set(stores.map(\.ownerId)).subtracting(qualifiedOwnerIds) {
             let history = try await purchaseRepository.advertiserHistory(ownerId: ownerId)
-            guard let lastFestivalCharge = history
-                .filter({ $0.festivalId == festivalId })
-                .map(\.purchasedAt)
-                .max(),
+            guard
+                let lastFestivalCharge =
+                    history
+                    .filter({ $0.festivalId == festivalId })
+                    .map(\.purchasedAt)
+                    .max(),
                 let expirationDate = Self.oneYearAfter(lastFestivalCharge),
-                expirationDate <= now else { continue }
+                expirationDate <= now
+            else { continue }
 
             for initialStore in stores where initialStore.ownerId == ownerId {
                 try await removeImagesIfStillUnqualified(
@@ -254,13 +275,14 @@ struct EditionUsecase: EditionUsecaseProtocol {
     ) async throws {
         let currentQualifications = try await sponsorshipRepository.query(editionId: editionId)
         guard !currentQualifications.contains(where: { $0.ownerId == initialStore.ownerId && $0.revokedAt == nil }),
-              var store = try await storeRepository.get(
+            var store = try await storeRepository.get(
                 id: initialStore.id,
                 festivalId: festivalId,
                 consistentRead: true
-              ),
-              store.ownerId == initialStore.ownerId,
-              store.festivalId == festivalId else { return }
+            ),
+            store.ownerId == initialStore.ownerId,
+            store.festivalId == festivalId
+        else { return }
 
         if let imagePath = store.bannerImagePath {
             let key = try ImageObjectKey(
@@ -278,14 +300,15 @@ struct EditionUsecase: EditionUsecaseProtocol {
         if let imagePath = store.interstitialImagePath {
             let latestQualifications = try await sponsorshipRepository.query(editionId: editionId)
             guard !latestQualifications.contains(where: { $0.ownerId == store.ownerId && $0.revokedAt == nil }),
-                  let latestStore = try await storeRepository.get(
+                let latestStore = try await storeRepository.get(
                     id: store.id,
                     festivalId: festivalId,
                     consistentRead: true
-                  ),
-                  latestStore.ownerId == store.ownerId,
-                  latestStore.festivalId == festivalId,
-                  latestStore.interstitialImagePath == imagePath else { return }
+                ),
+                latestStore.ownerId == store.ownerId,
+                latestStore.festivalId == festivalId,
+                latestStore.interstitialImagePath == imagePath
+            else { return }
             let key = try ImageObjectKey(
                 target: .init(type: .store, id: store.id, variant: .interstitial),
                 festivalId: festivalId
@@ -302,7 +325,8 @@ struct EditionUsecase: EditionUsecaseProtocol {
 
     private static func imagePath(_ path: String, references key: String) -> Bool {
         guard let components = URLComponents(string: path),
-              components.scheme?.lowercased() == "https" else { return false }
+            components.scheme?.lowercased() == "https"
+        else { return false }
         let encodedSuffix = "/\(key)"
         let decodedSuffix = "/\(key.removingPercentEncoding ?? key)"
         return components.percentEncodedPath.hasSuffix(encodedSuffix)
@@ -311,7 +335,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
 
     private static func oneYearAfter(_ date: Date) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = .gmt
         return calendar.date(byAdding: .year, value: 1, to: date)
     }
 
@@ -401,7 +425,9 @@ private enum SponsorshipCarryForwardKey: Hashable {
         case let .advertiser(ownerId):
             target.ownerId == ownerId
         case .silver:
-            target.ownerId == nil && (target.id == source.id || !target.sourceTransactionIds.isDisjoint(with: source.sourceTransactionIds))
+            target.ownerId == nil
+                && (target.id == source.id
+                    || !target.sourceTransactionIds.isDisjoint(with: source.sourceTransactionIds))
         }
     }
 }
