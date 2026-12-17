@@ -176,6 +176,22 @@ struct SettingsFeatureTests {
         await store.finish()
     }
 
+    @Test("協賛者一覧を協賛Sectionから開く")
+    @MainActor
+    func sponsorshipCreditsDestination() async {
+        let store = TestStore(initialState: makeState()) {
+            SettingsFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.sponsorshipCreditsTapped)
+
+        #expect(store.state.destination?.sponsorshipCredits != nil)
+        await store.finish()
+    }
+
     @Test("サインアウト完了結果はローディングを解除し、失敗時は詳細エラーを表示する")
     @MainActor
     func signOutResultsPreserveFailureDetails() async {

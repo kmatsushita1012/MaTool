@@ -122,13 +122,48 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
 
 actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     private(set) var productLoadCount = 0
+    private(set) var publicSponsorshipLoads: [Festival.ID] = []
+    private let publicSponsorships: SponsorshipCreditsResponse?
+    private let publicSponsorshipsFailure: AppError?
+    private let publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)?
+    private var caches: [Festival.ID: SponsorshipCreditsCache] = [:]
+
+    init(
+        publicSponsorships: SponsorshipCreditsResponse? = nil,
+        publicSponsorshipsFailure: AppError? = nil,
+        publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)? = nil,
+        caches: [Festival.ID: SponsorshipCreditsCache] = [:]
+    ) {
+        self.publicSponsorships = publicSponsorships
+        self.publicSponsorshipsFailure = publicSponsorshipsFailure
+        self.publicSponsorshipsProvider = publicSponsorshipsProvider
+        self.caches = caches
+    }
 
     func loadProducts() async throws -> [SponsorshipProduct] {
         productLoadCount += 1
         return []
     }
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
-        throw SpyInvocationError.unexpected("loadPublicSponsorships")
+        publicSponsorshipLoads.append(festivalId)
+        if let publicSponsorshipsFailure { throw publicSponsorshipsFailure }
+        if let publicSponsorshipsProvider { return try await publicSponsorshipsProvider(festivalId) }
+        return publicSponsorships ?? SponsorshipCreditsResponse(
+            festivalId: festivalId,
+            editionId: "edition",
+            credits: []
+        )
+    }
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache? {
+        caches[festivalId]
+    }
+    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws {
+        caches[cache.festivalId] = cache
+    }
+    func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async {
+        if caches[festivalId]?.editionId == editionId {
+            caches[festivalId] = nil
+        }
     }
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship] {
         throw SpyInvocationError.unexpected("loadAdvertiserSponsorships")
@@ -158,4 +193,27 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         throw SpyInvocationError.unexpected("restorePurchases")
     }
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft] { [] }
+}
+
+actor SponsorshipCreditsResponseGate {
+    private var pending: [Festival.ID: CheckedContinuation<SponsorshipCreditsResponse, Never>] = [:]
+    private var startWaiters: [Festival.ID: [CheckedContinuation<Void, Never>]] = [:]
+
+    func response(for festivalId: Festival.ID) async -> SponsorshipCreditsResponse {
+        await withCheckedContinuation { continuation in
+            pending[festivalId] = continuation
+            startWaiters.removeValue(forKey: festivalId)?.forEach { $0.resume() }
+        }
+    }
+
+    func waitUntilRequested(_ festivalId: Festival.ID) async {
+        guard pending[festivalId] == nil else { return }
+        await withCheckedContinuation { continuation in
+            startWaiters[festivalId, default: []].append(continuation)
+        }
+    }
+
+    func resolve(_ response: SponsorshipCreditsResponse, for festivalId: Festival.ID) {
+        pending.removeValue(forKey: festivalId)?.resume(returning: response)
+    }
 }

@@ -113,7 +113,7 @@ public struct RootSceneView: View {
                         }
                     }
                 } else {
-                    LoadingView()
+                    LoadingView(sponsorshipCredits: store.loadingSponsorshipCredits)
                 }
             case .onboarding:
                 if let onboardingStore = store.scope(state: \.onboarding, action: \.onboarding) {
@@ -130,7 +130,7 @@ public struct RootSceneView: View {
                     LoadingView()
                 }
             case .loading:
-                LoadingView()
+                LoadingView(sponsorshipCredits: store.loadingSponsorshipCredits)
                     .preferredColorScheme(.light)
             case .error(let message):
                 errorView(message)

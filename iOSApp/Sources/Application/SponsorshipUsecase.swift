@@ -44,6 +44,9 @@ enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
 protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache?
+    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws
+    func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship]
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem]
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole)
@@ -70,6 +73,18 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         try await dataFetcher.fetchPublicSponsorships(festivalId: festivalId)
+    }
+
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache? {
+        try userDefaultsManager.loadSponsorshipCreditsCache(festivalId: festivalId)
+    }
+
+    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws {
+        try userDefaultsManager.saveSponsorshipCreditsCache(cache)
+    }
+
+    func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async {
+        userDefaultsManager.deleteSponsorshipCreditsCache(festivalId: festivalId, editionId: editionId)
     }
 
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship] {

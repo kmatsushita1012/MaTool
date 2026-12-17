@@ -13,6 +13,7 @@ struct SettingsFeature {
     enum Destination {
         case login(LoginFeature)
         case advertiserAuth(AdvertiserAuthFeature)
+        case sponsorshipCredits(SponsorshipCreditsFeature)
     }
 
     enum Delegate: Equatable {
@@ -97,6 +98,8 @@ struct SettingsFeature {
         case advertiserLoginTapped
         case licenseTapped
         case licenseDismissed
+        case sponsorshipCreditsTapped
+        case publicSponsorshipCreditsRefreshRequested
         #if DEBUG
             case debugMenuTapped
             case debugMenu(PresentationAction<DebugMenuFeature.Action>)
@@ -161,6 +164,13 @@ struct SettingsFeature {
                 return .none
             case .licenseDismissed:
                 state.navigationDestination = nil
+                return .none
+            case .sponsorshipCreditsTapped:
+                state.destination = .sponsorshipCredits(
+                    SponsorshipCreditsFeature.State(appState: state.$appState)
+                )
+                return .none
+            case .publicSponsorshipCreditsRefreshRequested:
                 return .none
             #if DEBUG
                 case .debugMenuTapped:

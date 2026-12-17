@@ -307,6 +307,7 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     private var festivalId: String?
     private var districtId: String?
     private var alwaysPermissionRequested = false
+    private var sponsorshipCreditsCaches: [Festival.ID: SponsorshipCreditsCache] = [:]
     #if DEBUG
         private var storedDebugAPIEnvironment: DebugAPIEnvironment?
         private var storedDebugAPICustomStage: String?
@@ -326,6 +327,19 @@ class DefaultUserDefaultsSpy: UserDefalutsManagerProtocol, @unchecked Sendable {
     var calls: [String] { lock.withLock { recorded } }
     func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft] { [] }
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {}
+    func loadSponsorshipCreditsCache(festivalId: Festival.ID) throws -> SponsorshipCreditsCache? {
+        lock.withLock { sponsorshipCreditsCaches[festivalId] }
+    }
+    func saveSponsorshipCreditsCache(_ value: SponsorshipCreditsCache) throws {
+        lock.withLock { sponsorshipCreditsCaches[value.festivalId] = value }
+    }
+    func deleteSponsorshipCreditsCache(festivalId: Festival.ID, editionId: Edition.ID) {
+        lock.withLock {
+            if sponsorshipCreditsCaches[festivalId]?.editionId == editionId {
+                sponsorshipCreditsCaches[festivalId] = nil
+            }
+        }
+    }
     var defaultFestivalId: String? { lock.withLock { festivalId } }
     var defaultDistrictId: String? { lock.withLock { districtId } }
     var hasRequestedAlwaysLocationPermission: Bool { lock.withLock { alwaysPermissionRequested } }

@@ -1,9 +1,12 @@
 import Foundation
 import Dependencies
+import Shared
 
 struct UserDefaltsManager: Sendable {
     enum Key: String {
         case sponsorshipPurchaseDrafts = "sponsorshipPurchaseDrafts"
+        case sponsorshipCreditsCache = "sponsorshipCreditsCache"
+        case sponsorshipCreditsLatestEdition = "sponsorshipCreditsLatestEdition"
         case defaultFestivalId = "region"
         case defaultDistrictId = "district"
         case hasRequestedAlwaysLocationPermission = "hasRequestedAlwaysLocationPermission"
@@ -25,9 +28,24 @@ struct UserDefaltsManager: Sendable {
     }
 }
 
+struct SponsorshipCreditsCache: Codable, Equatable, Sendable {
+    let festivalId: Festival.ID
+    let editionId: Edition.ID
+    let credits: [PublicSponsorshipCredit]
+
+    init(_ response: SponsorshipCreditsResponse) {
+        festivalId = response.festivalId
+        editionId = response.editionId
+        credits = response.credits
+    }
+}
+
 protocol UserDefalutsManagerProtocol: Sendable {
     func loadSponsorshipPurchaseDrafts() throws -> [SponsorshipPurchaseDraft]
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws
+    func loadSponsorshipCreditsCache(festivalId: Festival.ID) throws -> SponsorshipCreditsCache?
+    func saveSponsorshipCreditsCache(_ value: SponsorshipCreditsCache) throws
+    func deleteSponsorshipCreditsCache(festivalId: Festival.ID, editionId: Edition.ID)
     var defaultFestivalId: String? { get }
     var defaultDistrictId: String? { get }
     var hasRequestedAlwaysLocationPermission: Bool { get }
@@ -51,6 +69,30 @@ extension UserDefaltsManager: UserDefalutsManagerProtocol {
     }
     func saveSponsorshipPurchaseDrafts(_ value: [SponsorshipPurchaseDraft]) throws {
         defaults.set(try JSONEncoder().encode(value), forKey: Key.sponsorshipPurchaseDrafts.rawValue)
+    }
+    func loadSponsorshipCreditsCache(festivalId: Festival.ID) throws -> SponsorshipCreditsCache? {
+        guard let editionId = defaults.string(forKey: sponsorshipCreditsLatestEditionKey(festivalId: festivalId))
+        else { return nil }
+        let key = sponsorshipCreditsCacheKey(festivalId: festivalId, editionId: editionId)
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return try JSONDecoder().decode(SponsorshipCreditsCache.self, from: data)
+    }
+    func saveSponsorshipCreditsCache(_ value: SponsorshipCreditsCache) throws {
+        defaults.set(
+            try JSONEncoder().encode(value),
+            forKey: sponsorshipCreditsCacheKey(festivalId: value.festivalId, editionId: value.editionId)
+        )
+        defaults.set(
+            value.editionId,
+            forKey: sponsorshipCreditsLatestEditionKey(festivalId: value.festivalId)
+        )
+    }
+    func deleteSponsorshipCreditsCache(festivalId: Festival.ID, editionId: Edition.ID) {
+        defaults.removeObject(forKey: sponsorshipCreditsCacheKey(festivalId: festivalId, editionId: editionId))
+        let latestEditionKey = sponsorshipCreditsLatestEditionKey(festivalId: festivalId)
+        if defaults.string(forKey: latestEditionKey) == editionId {
+            defaults.removeObject(forKey: latestEditionKey)
+        }
     }
     var defaultFestivalId: String? {
         defaults.string(forKey: Key.defaultFestivalId.rawValue)
@@ -96,6 +138,14 @@ extension UserDefaltsManager: UserDefalutsManagerProtocol {
             defaults.set(value, forKey: Key.debugAPICustomStage.rawValue)
         }
     #endif
+}
+
+private func sponsorshipCreditsCacheKey(festivalId: Festival.ID, editionId: Edition.ID) -> String {
+    "\(UserDefaltsManager.Key.sponsorshipCreditsCache.rawValue).\(festivalId).\(editionId)"
+}
+
+private func sponsorshipCreditsLatestEditionKey(festivalId: Festival.ID) -> String {
+    "\(UserDefaltsManager.Key.sponsorshipCreditsLatestEdition.rawValue).\(festivalId)"
 }
 
 enum UserDefaltsManagerKey: DependencyKey {
