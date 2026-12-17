@@ -450,6 +450,53 @@ struct EditionUsecaseTest {
         #expect(carried.sourceTransactionIds == [source.record.transactionId])
     }
 
+    @Test("Billing Grace Periodの年額資格は猶予期限まで引き継ぐ")
+    func putActiveCarriesAnnualQualificationDuringBillingGracePeriod() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
+        let source = annualPurchase(
+            transactionId: "annual-grace-transaction",
+            originalTransactionId: "annual-grace-series",
+            ownerId: "advertiser-1",
+            edition: previous,
+            expiresAt: Date.now.addingTimeInterval(-60)
+        )
+        let gracePeriodPurchase = VerifiedPurchase(
+            transactionId: source.verified.transactionId,
+            originalTransactionId: source.record.originalTransactionId,
+            appAccountToken: source.verified.appAccountToken,
+            productId: source.record.productId,
+            purchasedAt: source.record.purchasedAt,
+            expiresAt: source.record.expiresAt,
+            entitlementExpiresAt: Date.now.addingTimeInterval(60 * 60),
+            environment: source.record.environment,
+            revocationDate: nil,
+            isConsumable: false
+        )
+        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
+            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: previous.id)
+            }),
+            sponsorshipRepository: sponsorshipRepository,
+            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
+            appStoreClient: AppStoreClientSpy(
+                purchase: source.verified,
+                activeSubscriptionPurchases: [source.record.originalTransactionId: [gracePeriodPurchase]],
+                notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
+            ),
+            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
+        )
+
+        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+
+        let carried = try #require(try await sponsorshipRepository.query(editionId: next.id).first)
+        #expect(carried.sourceTransactionIds == [source.record.transactionId])
+    }
+
     @Test("期限切れ年額契約を引き継がず、旧年度資格は変更しない")
     func putActiveDoesNotCarryExpiredAnnualQualification() async throws {
         let festival = Festival.mock(id: "festival-1")
@@ -625,6 +672,7 @@ struct EditionUsecaseTest {
         let festival = Festival.mock(id: "festival-1")
         let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
         let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
+        let following = Edition(id: "edition-2028", festivalId: festival.id, year: 2028)
         let purchasedAt = Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
         let expiresAt = Date.now.addingTimeInterval(60 * 24 * 60 * 60)
         let token = UUID()
@@ -657,7 +705,7 @@ struct EditionUsecaseTest {
             editionId: previous.id,
             ownerId: "advertiser-1",
             name: "Previous name",
-            plan: .gold,
+            plan: .platinum,
             grantedAt: purchasedAt,
             sourceTransactionIds: [record.transactionId]
         )
@@ -671,12 +719,18 @@ struct EditionUsecaseTest {
             sourceTransactionIds: ["existing-transaction"]
         )
         let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source, existing])
+        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
         let subject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
-                ActiveEdition(festivalId: festival.id, editionId: previous.id)
+            editionRepository: EditionRepositorySpy(getHandler: { id in
+                [previous, next, following].first { $0.id == id }
             }),
+            activeEditionRepository: ActiveEditionRepositorySpy(
+                getHandler: { _ in currentActive },
+                putHandler: {
+                    currentActive = $0; return $0
+                }
+            ),
             sponsorshipRepository: sponsorshipRepository,
             purchaseRepository: PurchaseRepositorySpy(records: [record]),
             appStoreClient: appStoreClient(for: verified),
@@ -691,6 +745,12 @@ struct EditionUsecaseTest {
         #expect(carried.name == existing.name)
         #expect(carried.grantedAt == existing.grantedAt)
         #expect(carried.sourceTransactionIds == ["existing-transaction", record.transactionId])
+
+        _ = try await subject.putActive(
+            festivalId: festival.id, editionId: following.id, user: .headquarter(festival.id))
+        let carriedAgain = try #require(try await sponsorshipRepository.query(editionId: following.id).first)
+        #expect(carriedAgain.plan == .gold)
+        #expect(carriedAgain.sourceTransactionIds == [record.transactionId])
     }
 
     @Test("年度切替後の旧Edition Impression削除は同じ年度の再実行で復旧できる")

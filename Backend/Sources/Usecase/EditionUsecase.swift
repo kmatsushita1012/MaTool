@@ -161,13 +161,17 @@ struct EditionUsecase: EditionUsecaseProtocol {
                 for: source, festivalId: sourceEdition.festivalId, at: now)
             for transactionId in transactionIds {
                 guard let record = try await purchaseRepository.get(transactionId: transactionId) else { continue }
+                guard let plan = record.plan else { continue }
                 let key: SponsorshipCarryForwardKey =
                     if let ownerId = source.ownerId {
                         .advertiser(ownerId)
                     } else {
                         .silver(record.originalTransactionId)
                     }
-                var candidate = candidates[key] ?? SponsorshipCarryForward(source: source, transactionIds: [])
+                var candidate =
+                    candidates[key]
+                    ?? SponsorshipCarryForward(source: source, plan: plan, transactionIds: [])
+                candidate.plan = Self.higherPlan(candidate.plan, plan)
                 candidate.transactionIds.insert(transactionId)
                 candidates[key] = candidate
             }
@@ -180,7 +184,7 @@ struct EditionUsecase: EditionUsecaseProtocol {
                 editionId: targetEdition.id,
                 ownerId: candidate.source.ownerId,
                 name: existing?.name ?? candidate.source.name,
-                plan: existing.map { Self.higherPlan($0.plan, candidate.source.plan) } ?? candidate.source.plan,
+                plan: existing.map { Self.higherPlan($0.plan, candidate.plan) } ?? candidate.plan,
                 grantedAt: existing?.grantedAt ?? candidate.source.grantedAt,
                 revokedAt: nil,
                 sourceTransactionIds: (existing?.sourceTransactionIds ?? []).union(candidate.transactionIds),
@@ -197,12 +201,11 @@ struct EditionUsecase: EditionUsecaseProtocol {
         for transactionId in sponsorship.sourceTransactionIds {
             guard let record = try await purchaseRepository.get(transactionId: transactionId),
                 let product = advertisingEnvironment.sponsorshipProducts[record.productId],
-                product.plan == sponsorship.plan,
+                let plan = record.plan,
+                product.plan == plan,
                 product.kind == .annual,
                 record.festivalId == festivalId,
-                record.editionId == sponsorship.editionId,
                 record.ownerId == sponsorship.ownerId,
-                record.plan == sponsorship.plan,
                 record.refundStatus == .active
             else { continue }
             if let prior = recordsBySeries[record.originalTransactionId],
@@ -229,11 +232,11 @@ struct EditionUsecase: EditionUsecaseProtocol {
                 current.appAccountToken == record.appAccountToken,
                 current.purchasedAt >= record.purchasedAt,
                 !current.isConsumable,
-                let expiresAt = current.expiresAt
+                let entitlementExpiresAt = current.entitlementExpiresAt ?? current.expiresAt
             else {
                 throw Error.internalServerError("Apple の現在の契約情報が保存済み購入記録と一致しません。")
             }
-            guard current.revocationDate == nil, expiresAt > now else { continue }
+            guard current.revocationDate == nil, entitlementExpiresAt > now else { continue }
             active.insert(record.transactionId)
         }
         return active
@@ -434,5 +437,6 @@ private enum SponsorshipCarryForwardKey: Hashable {
 
 private struct SponsorshipCarryForward {
     let source: Sponsorship
+    var plan: SponsorshipPlan
     var transactionIds: Set<String>
 }
