@@ -271,6 +271,14 @@ extension AppStateTests {
         #expect(state.festivalState.floatLocations == [existingNewer, otherCandidate])
 
         state.festivalState.replaceFloatLocations(with: [firstLatest, unknown])
-        #expect(state.festivalState.floatLocations == [firstLatest])
+        #expect(state.festivalState.floatLocations == [existingNewer])
+
+        let newest = FloatLocation(
+            id: "newest", districtId: district.id,
+            coordinate: Coordinate(latitude: 43, longitude: 147),
+            timestamp: Date(timeIntervalSince1970: 300)
+        )
+        state.festivalState.replaceFloatLocations(with: [newest])
+        #expect(state.festivalState.floatLocations == [newest])
     }
 }
