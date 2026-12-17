@@ -19,7 +19,7 @@ struct EditionController: EditionControllerProtocol {
     func query(request: Request, next: Handler) async throws -> Response {
         let festivalId = try request.parameter("festivalId", as: Festival.ID.self)
         let result = try await usecase.query(festivalId: festivalId, user: request.user ?? .guest)
-        return try .success(result)
+        return try .success(result, varyByAuthorization: true)
     }
 
     func create(request: Request, next: Handler) async throws -> Response {
@@ -33,7 +33,7 @@ struct EditionController: EditionControllerProtocol {
         let festivalId = try request.parameter("festivalId", as: Festival.ID.self)
         let year = try request.parameter("year", as: Int.self)
         let result = try await usecase.get(festivalId: festivalId, year: year, user: request.user ?? .guest)
-        return try .success(result)
+        return try .success(result, varyByAuthorization: true)
     }
 
     func put(request: Request, next: Handler) async throws -> Response {

@@ -16,10 +16,17 @@ enum LocationUsecaseKey: DependencyKey {
 
 // MARK: - LocationUsecaseProtocol
 protocol LocationUsecaseProtocol: Sendable {
-    func query(by festivalId: String, user: UserRole, now: Date) async throws -> [FloatLocation]
-    func get(districtId: String, user: UserRole, now: Date) async throws -> FloatLocation?
+    func query(by festivalId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<
+        [FloatLocation]
+    >
+    func get(districtId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<FloatLocation?>
     func put(_ location: FloatLocation, user: UserRole) async throws -> FloatLocation
     func delete(districtId: District.ID, user: UserRole) async throws
+}
+
+struct LocationVisibilityResult<Value: Sendable>: Sendable {
+    let value: Value
+    let nextVisibilityTransition: Date?
 }
 
 // MARK: - LocationUsecase
@@ -31,42 +38,51 @@ struct LocationUsecase: LocationUsecaseProtocol {
     @Dependency(ActiveEditionRepositoryKey.self) var activeEditionRepository
     @Dependency(EditionRepositoryKey.self) var editionRepository
 
-    func query(by festivalId: String, user: UserRole, now: Date) async throws -> [FloatLocation] {
+    func query(by festivalId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<
+        [FloatLocation]
+    > {
         let periods = try await fetchPeriodsForLocationVisibility(festivalId: festivalId)
+        let nextVisibilityTransition = LocationPublicAccess.nextVisibilityTransition(after: now, periods: periods)
 
         if LocationPublicAccess.isPublic(now: now, periods: periods) {
-            return try await locationRepository.query(by: festivalId)
+            let locations = try await locationRepository.query(by: festivalId)
+            return .init(value: locations, nextVisibilityTransition: nextVisibilityTransition)
         }
 
         if case let .district(districtId) = user {
             guard let location = try await locationRepository.get(festivalId: festivalId, districtId: districtId) else {
-                return []
+                return .init(value: [], nextVisibilityTransition: nextVisibilityTransition)
             }
             let district = try await districtRepository.get(id: districtId)
-            guard case .district = districtRoleOrGuest(user, district: district) else { return [] }
-            return [location]
+            guard case .district = districtRoleOrGuest(user, district: district) else {
+                return .init(value: [], nextVisibilityTransition: nextVisibilityTransition)
+            }
+            return .init(value: [location], nextVisibilityTransition: nextVisibilityTransition)
         }
 
-        return []
+        return .init(value: [], nextVisibilityTransition: nextVisibilityTransition)
     }
 
-    func get(districtId: String, user: UserRole, now: Date) async throws -> FloatLocation? {
+    func get(districtId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<FloatLocation?> {
         guard let district = try await districtRepository.get(id: districtId) else {
             throw Error.notFound("指定された地区が見つかりません")
         }
 
         let periods = try await fetchPeriodsForLocationVisibility(festivalId: district.festivalId)
+        let nextVisibilityTransition = LocationPublicAccess.nextVisibilityTransition(after: now, periods: periods)
         let isPublic = LocationPublicAccess.isPublic(now: now, periods: periods)
         let districtUser = districtRoleOrGuest(user, district: district)
         let canViewOutside = LocationPublicAccess.canViewOutsidePublicHours(user: districtUser, districtId: district.id)
 
-        guard isPublic || canViewOutside else { return nil }
+        guard isPublic || canViewOutside else {
+            return .init(value: nil, nextVisibilityTransition: nextVisibilityTransition)
+        }
 
         guard let location = try await locationRepository.get(festivalId: district.festivalId, districtId: district.id)
         else {
             throw Error.notFound("位置情報が見つかりません")
         }
-        return location
+        return .init(value: location, nextVisibilityTransition: nextVisibilityTransition)
     }
 
     func put(_ location: FloatLocation, user: UserRole) async throws -> FloatLocation {

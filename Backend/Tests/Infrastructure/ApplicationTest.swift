@@ -22,6 +22,7 @@ struct ApplicationTest {
         let response = await app.handle(.make(method: .get, path: "/festivals/festival-1/stores"))
 
         #expect(response.statusCode == 404)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(await middlewareCalls.value == 1)
         #expect(await endpointCalls.value == 0)
     }

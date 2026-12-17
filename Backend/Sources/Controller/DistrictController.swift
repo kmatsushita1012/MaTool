@@ -39,14 +39,18 @@ struct DistrictController: DistrictControllerProtocol {
     func get(_ request: Request, next: Handler) async throws -> Response {
         let id = try request.parameter("districtId", as: String.self)
         let result = try await usecase.get(id)
-        return try .success(result)
+        return try .success(result, cachePolicy: .privateCache(maxAge: ResponseCachePolicy.catalogMaxAge))
     }
 
     func query(_ request: Request, next: Handler) async throws -> Response {
         let regionId = try request.parameter("festivalId", as: String.self)
         let user = request.user ?? .guest
         let result = try await usecase.query(by: regionId, user: user)
-        return try .success(result)
+        let cachePolicy: ResponseCachePolicy =
+            request.isAnonymous
+            ? .privateCache(maxAge: ResponseCachePolicy.districtListMaxAge)
+            : .noStore
+        return try .success(result, cachePolicy: cachePolicy, varyByAuthorization: true)
     }
 
     func post(_ request: Request, next: Handler) async throws -> Response {

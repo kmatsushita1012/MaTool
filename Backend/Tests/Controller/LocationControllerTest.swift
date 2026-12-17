@@ -11,7 +11,7 @@ struct LocationControllerTest {
         var lastCalledDistrictId: String?
         let mock = LocationUsecaseMock(getHandler: { districtId, _, _ in
             lastCalledDistrictId = districtId
-            return location
+            return LocationVisibilityResult(value: location, nextVisibilityTransition: nil)
         })
         let subject = make(usecase: mock)
 
@@ -21,6 +21,8 @@ struct LocationControllerTest {
         let actual = try FloatLocation?.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=60")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == location)
         #expect(lastCalledDistrictId == "district-1")
     }
@@ -31,7 +33,7 @@ struct LocationControllerTest {
         var lastCalledFestivalId: String?
         let mock = LocationUsecaseMock(queryHandler: { festivalId, _, _ in
             lastCalledFestivalId = festivalId
-            return expected
+            return LocationVisibilityResult(value: expected, nextVisibilityTransition: nil)
         })
         let subject = make(usecase: mock)
 
@@ -41,8 +43,31 @@ struct LocationControllerTest {
         let actual = try [FloatLocation].from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=60")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == expected)
         #expect(lastCalledFestivalId == "festival-1")
+    }
+
+    @Test("認証付きの位置情報は保存しない")
+    func get_認証付きは非保存() async throws {
+        let location = FloatLocation.mock(id: "loc-1", districtId: "district-1")
+        let mock = LocationUsecaseMock(getHandler: { _, _, _ in
+            LocationVisibilityResult(value: location, nextVisibilityTransition: Date().addingTimeInterval(5))
+        })
+        let subject = make(usecase: mock)
+        var request = Application.Request.make(
+            method: .get,
+            path: "/districts/district-1/locations",
+            headers: ["Authorization": "Bearer token"],
+            parameters: ["districtId": "district-1"]
+        )
+        request.user = .district("district-1")
+
+        let response = try await subject.get(request, next: next)
+
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
     }
 
     @Test

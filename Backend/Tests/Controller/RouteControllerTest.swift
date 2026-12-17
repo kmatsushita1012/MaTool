@@ -51,6 +51,8 @@ struct RouteControllerTest {
         let actual = try RoutePack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == pack)
         #expect(lastCalledId == "route-1")
         #expect(lastCalledUser == .district("district-1"))
@@ -84,6 +86,8 @@ struct RouteControllerTest {
         let actual = try [Route].from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == routes)
         #expect(lastCalledDistrictId == "district-1")
         #expect(lastCalledUser == .district("district-1"))
@@ -94,6 +98,19 @@ struct RouteControllerTest {
             #expect(Bool(false))
         }
         #expect(mock.queryCallCount == 1)
+    }
+
+    @Test("ゲストの公開ルート詳細は1時間キャッシュできAuthorizationで分離する")
+    func get_guestResponseUsesRouteCachePolicy() async throws {
+        let pack = RoutePack.mock(route: .mock(id: "route-1", districtId: "district-1"))
+        let subject = make(usecase: RouteUsecaseMock(getHandler: { _, _ in pack }))
+        let request = Application.Request.make(
+            method: .get, path: "/routes/route-1", parameters: ["routeId": "route-1"])
+
+        let response = try await subject.get(request, next: next)
+
+        #expect(response.headers["Cache-Control"] == "private, max-age=3600")
+        #expect(response.headers["Vary"] == "Authorization")
     }
 
     @Test
