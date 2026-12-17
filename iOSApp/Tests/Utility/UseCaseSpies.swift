@@ -104,7 +104,14 @@ actor RouteLoadUseCaseSpy: LoadRouteStateUseCaseProtocol {
             response = responses[routeId]
         }
 
-        return latestRouteId == routeId ? response : nil
+        guard latestRouteId == routeId, let response else { return nil }
+        appState.withLock { current in
+            guard var updated = current else { return }
+            updated.districtState?.upsertRoute(response.route)
+            updated.routeState = RouteState(response)
+            current = updated
+        }
+        return response
     }
 
     func waitForRequest(_ routeId: Route.ID) async {

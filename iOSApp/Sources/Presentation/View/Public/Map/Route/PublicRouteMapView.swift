@@ -76,12 +76,8 @@ struct PublicRouteMapView: View {
         }
         .onAppear {
             store.send(.onAppear)
-            updateReplay()
         }
-        .onChange(of: store.selected) { _ in updateReplay() }
-        .onChange(of: store.replay) { _ in updateReplay() }
-        .onChange(of: store.points) { _ in updateReplay() }
-        .onChange(of: store.isRouteLoading) { _ in updateReplay() }
+        .onChange(of: store.replay) { updateReplay() }
     }
 
 }
