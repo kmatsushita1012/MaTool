@@ -105,8 +105,9 @@ Backend はレイヤードアーキテクチャを採用します。共有モデ
 エラー本文には `message` と `localizedDescription` が入ります。
 `Date` は iOS と Backend の双方で Unix 秒として送受信します。
 
-HTTPClient は公開 GET で HTTP キャッシュの指示に従い、認証付き GET とキャッシュ無効指定では
-再取得・保存禁止を要求します。更新成功後は既存の URL キャッシュを無効化します。
+API ごとの `Cache-Control`、認証別の保存方針、位置情報の公開境界は
+[HTTP キャッシュ方針](http-cache-policy.md)を参照してください。HTTPClient は認証付き GET と明示更新で
+URLCache を迂回し、書込み成功後は対象URLのキャッシュだけを無効化します。
 
 ## ローカル設定
 

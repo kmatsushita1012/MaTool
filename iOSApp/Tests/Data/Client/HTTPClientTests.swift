@@ -45,24 +45,21 @@ struct HTTPClientTests {
         #expect(request.value(forHTTPHeaderField: "Cache-Control") == "no-cache, no-store")
     }
 
-    @Test("更新成功後は既存キャッシュを無効化する")
-    func 更新後の無効化() async throws {
+    @Test("更新成功後は対象URLだけを無効化する")
+    func 更新後の対象URLだけを無効化() async throws {
         let (client, cache) = makeClient()
-        let url = try #require(URL(string: "https://cache-regression.test/routes/route-1"))
-        let cachedRequest = URLRequest(url: url)
-        let response = try #require(
-            HTTPURLResponse(
-                url: url,
-                statusCode: 200,
-                httpVersion: "HTTP/1.1",
-                headerFields: ["Cache-Control": "public, max-age=3600"]
-            ))
-        cache.storeCachedResponse(CachedURLResponse(response: response, data: Data("{}".utf8)), for: cachedRequest)
-        #expect(cache.cachedResponse(for: cachedRequest) != nil)
+        let target = try seedCache(cache, path: "/routes/route-1")
+        let unrelated = try seedCache(cache, path: "/routes/route-2")
+        let collection = try seedCache(cache, path: "/v2/districts/district-1/routes?year=2026")
+        #expect(cache.cachedResponse(for: target) != nil)
+        #expect(cache.cachedResponse(for: unrelated) != nil)
+        #expect(cache.cachedResponse(for: collection) != nil)
 
         let _: Payload = try await client.put(path: "/routes/route-1", body: Payload(value: "updated"))
 
-        #expect(cache.cachedResponse(for: cachedRequest) == nil)
+        #expect(cache.cachedResponse(for: target) == nil)
+        #expect(cache.cachedResponse(for: unrelated) != nil)
+        #expect(cache.cachedResponse(for: collection) != nil)
     }
 
     @Test("APIのDateはUnix秒で送受信する")
@@ -206,6 +203,20 @@ struct HTTPClientTests {
         }
         return (client, cache)
     }
+
+    private func seedCache(_ cache: URLCache, path: String) throws -> URLRequest {
+        let url = try #require(URL(string: "https://cache-regression.test\(path)"))
+        let request = URLRequest(url: url)
+        let response = try #require(
+            HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Cache-Control": "private, max-age=3600", "Vary": "Authorization"]
+            ))
+        cache.storeCachedResponse(CachedURLResponse(response: response, data: Data("{}".utf8)), for: request)
+        return request
+    }
 }
 
 private final class CacheTestURLProtocol: URLProtocol {
@@ -276,7 +287,7 @@ private final class CacheTestURLProtocol: URLProtocol {
                 url: url,
                 statusCode: statusCode,
                 httpVersion: "HTTP/1.1",
-                headerFields: ["Cache-Control": "public, max-age=3600"]
+                headerFields: ["Cache-Control": "private, max-age=3600", "Vary": "Authorization"]
             )
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))

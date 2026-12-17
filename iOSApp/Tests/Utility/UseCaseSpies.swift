@@ -412,6 +412,7 @@ actor ConfirmUpdateEmailUseCaseSpy: ConfirmUpdateEmailUseCaseProtocol {
 
 actor FetchLocationUseCaseSpy: FetchLocationUseCaseProtocol {
     private(set) var festivalIDs: [Festival.ID] = []
+    private(set) var refreshedFestivalIDs: [Festival.ID] = []
     private let result: Result<[FloatLocation], AppError>
 
     init(result: Result<[FloatLocation], AppError>) { self.result = result }
@@ -420,6 +421,11 @@ actor FetchLocationUseCaseSpy: FetchLocationUseCaseProtocol {
         festivalId: Festival.ID, appState: Shared<AppState?>
     ) async throws -> [FloatLocation] {
         festivalIDs.append(festivalId)
+        return try result.get()
+    }
+
+    func refresh(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation] {
+        refreshedFestivalIDs.append(festivalId)
         return try result.get()
     }
 }

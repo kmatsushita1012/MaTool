@@ -209,7 +209,7 @@ actor HTTPClient: HTTPClientProtocol {
         }
 
         if let http, (200...399).contains(http.statusCode), method != "GET", method != "HEAD" {
-            invalidateCache()
+            invalidateCache(for: url)
         }
 
         let response: Response = try await decodeResponse(from: data)
@@ -299,7 +299,7 @@ actor HTTPClient: HTTPClientProtocol {
                 data: data
             )
         }
-        invalidateCache()
+        invalidateCache(for: url)
     }
 
     private func makeHTTPError(statusCode: Int?, data: Data) -> AppError {
@@ -423,8 +423,8 @@ actor HTTPClient: HTTPClientProtocol {
         return (data, response as? HTTPURLResponse)
     }
 
-    private func invalidateCache() {
-        session.configuration.urlCache?.removeAllCachedResponses()
+    private func invalidateCache(for url: URL) {
+        session.configuration.urlCache?.removeCachedResponse(for: URLRequest(url: url))
     }
 
     static func withDefaultTimeout(base: String) -> HTTPClient {

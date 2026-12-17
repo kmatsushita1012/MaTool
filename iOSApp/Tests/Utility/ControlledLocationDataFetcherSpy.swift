@@ -43,6 +43,18 @@ actor ControlledLocationDataFetcherSpy: LocationDataFetcherProtocol {
         }
     }
 
+    func refreshAll(festivalId: Festival.ID) async throws -> [FloatLocation] {
+        let index = startedFetchCount
+        startedFetchCount += 1
+        operations.append("refreshAll:\(festivalId)")
+        let readyWaiters = fetchCountWaiters.filter { $0.0 <= startedFetchCount }
+        fetchCountWaiters.removeAll { $0.0 <= startedFetchCount }
+        readyWaiters.forEach { $0.1.resume() }
+        return try await withCheckedThrowingContinuation { continuation in
+            fetchContinuations[index] = continuation
+        }
+    }
+
     func fetch(districtId: District.ID) async throws -> FloatLocation? {
         operations.append("fetch:\(districtId)")
         return nil
