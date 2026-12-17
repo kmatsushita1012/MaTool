@@ -108,7 +108,7 @@ struct PublicRouteFeatureTests {
             points: [], passages: []
         )
 
-        await store.send(.routeLoaded(routeId: "another-route", result: .success(pack)))
+        await store.send(.routeLoaded(routeId: "another-route", requestGeneration: 0, result: .success(pack)))
         #expect(store.state.selectedRouteId == "route")
         #expect(store.state.isRouteLoading)
         #expect(!store.state.isReplayEnable)
@@ -126,7 +126,7 @@ struct PublicRouteFeatureTests {
             $0.installPublicRouteTestDependencies()
         }
 
-        await store.send(.routeLoaded(routeId: "route", result: .success(nil))) {
+        await store.send(.routeLoaded(routeId: "route", requestGeneration: 0, result: .success(nil))) {
             $0.isRouteLoading = false
             $0.replay = .stop
         }
@@ -218,6 +218,7 @@ struct PublicRouteFeatureTests {
         await store.send(
             .routeLoaded(
                 routeId: route.id,
+                requestGeneration: 0,
                 result: .success(RoutePack(route: route, points: [], passages: []))
             )
         ) {
@@ -432,7 +433,7 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
         let error = AppError.be(.network("offline"))
 
-        await store.send(.routeLoaded(routeId: "route", result: .failure(error)))
+        await store.send(.routeLoaded(routeId: "route", requestGeneration: 0, result: .failure(error)))
         #expect(!store.state.isRouteLoading)
         #expect(store.state.replay == .stop)
         #expect(!store.state.isReplayEnable)
@@ -464,7 +465,11 @@ struct PublicRouteFeatureTests {
         }
         store.exhaustivity = .off
 
-        await store.send(.routeLoaded(routeId: route.id, result: .failure(.be(.network("offline")))))
+        await store.send(.routeLoaded(
+            routeId: route.id,
+            requestGeneration: 0,
+            result: .failure(.be(.network("offline")))
+        ))
         #expect(!store.state.isRouteLoading)
         #expect(!store.state.isReplayEnable)
         await store.send(.toastDismissed)
@@ -473,7 +478,7 @@ struct PublicRouteFeatureTests {
         #expect(store.state.isRouteLoading)
         #expect(store.state.replay == .stop)
         #expect(!store.state.isReplayEnable)
-        await store.receive(.routeLoaded(routeId: route.id, result: .success(pack)))
+        await store.receive(.routeLoaded(routeId: route.id, requestGeneration: 1, result: .success(pack)))
         #expect(store.state.replay == .initial(route.id))
         #expect(store.state.isReplayEnable)
         await store.send(.replayTapped)
@@ -496,7 +501,7 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.selected(entry))
-        await store.receive(.routeLoaded(routeId: entry.id, result: .success(nil)))
+        await store.receive(.routeLoaded(routeId: entry.id, requestGeneration: 1, result: .success(nil)))
         #expect(store.state.selectedRouteId == entry.id)
         #expect(store.state.replay == .stop)
         #expect(!store.state.isRouteLoading)
@@ -517,7 +522,7 @@ struct PublicRouteFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.onAppear)
-        await store.receive(.routeLoaded(routeId: "route", result: .success(nil)))
+        await store.receive(.routeLoaded(routeId: "route", requestGeneration: 1, result: .success(nil)))
         #expect(!store.state.isRouteLoading)
         #expect(await spy.routeIDs == ["route"])
         await store.finish()
@@ -556,7 +561,7 @@ struct PublicRouteFeatureTests {
         #expect(!store.state.isReplayEnable)
 
         await spy.complete(routeB.id, with: packB)
-        await store.receive(.routeLoaded(routeId: routeB.id, result: .success(packB)))
+        await store.receive(.routeLoaded(routeId: routeB.id, requestGeneration: 1, result: .success(packB)))
         #expect(!store.state.isRouteLoading)
         #expect(store.state.replay == .initial(routeB.id))
         #expect(store.state.points.map(\.id) == [pointB.id])
@@ -607,26 +612,96 @@ struct PublicRouteFeatureTests {
         await store.send(.replayTapped)
         #expect(store.state.replay == .stop)
 
+        let error = AppError.be(.network("offline"))
         await spy.complete(routeA.id, with: packA)
-        await store.receive(.routeLoaded(routeId: routeA.id, result: .success(nil)))
+        await spy.fail(routeB.id, with: error)
         #expect(store.state.selectedRouteId == routeC.id)
         #expect(store.state.isRouteLoading)
         #expect(store.state.replay == .stop)
-
-        let error = AppError.be(.network("offline"))
-        await spy.fail(routeB.id, with: error)
-        await store.receive(.routeLoaded(routeId: routeB.id, result: .failure(error)))
-        #expect(store.state.selectedRouteId == routeC.id)
-        #expect(store.state.isRouteLoading)
         #expect(store.state.toast == nil)
 
         await spy.complete(routeC.id, with: packC)
-        await store.receive(.routeLoaded(routeId: routeC.id, result: .success(packC)))
+        await store.receive(.routeLoaded(routeId: routeC.id, requestGeneration: 3, result: .success(packC)))
         #expect(store.state.replay == .initial(routeC.id))
         #expect(store.state.isReplayEnable)
         await store.send(.replayTapped)
         #expect(store.state.replay == .start)
         await store.finish()
+    }
+
+    @Test("A・B・Aの古い取得応答で最新Aのロード状態とReplayを変えない")
+    @MainActor
+    func lateRepeatedRouteResponseDoesNotReplaceLatestRequest() async throws {
+        let routeA = AppStateFixture.route(id: "route-a")
+        let routeB = AppStateFixture.route(id: "route-b")
+        let pointA = point(id: "point-a", routeId: routeA.id)
+        let packA = RoutePack(route: routeA, points: [pointA], passages: [])
+        let initialState = makeState(routeId: nil, routes: [routeA, routeB])
+        let entryA = try #require(initialState.routes.first { $0.id == routeA.id })
+        let entryB = try #require(initialState.routes.first { $0.id == routeB.id })
+        let spy = RouteLoadUseCaseSpy(isDeferred: true)
+        let store = TestStore(initialState: initialState) {
+            PublicRouteFeature()
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+            $0[LoadRouteStateUseCaseKey.self] = spy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.selected(entryA))
+        await spy.waitForRequest(routeA.id, occurrence: 1)
+        let firstAGeneration = store.state.routeLoadGeneration
+        await store.send(.selected(entryB))
+        await spy.waitForRequest(routeB.id)
+        let bGeneration = store.state.routeLoadGeneration
+        await store.send(.selected(entryA))
+        await spy.waitForRequest(routeA.id, occurrence: 2)
+        let latestAGeneration = store.state.routeLoadGeneration
+        #expect(firstAGeneration != bGeneration)
+        #expect(bGeneration != latestAGeneration)
+        #expect(store.state.selectedRouteId == routeA.id)
+        #expect(store.state.isRouteLoading)
+        #expect(store.state.replay == .stop)
+
+        await store.send(.routeLoaded(
+            routeId: routeA.id,
+            requestGeneration: firstAGeneration,
+            result: .success(nil)
+        ))
+        #expect(store.state.isRouteLoading)
+        #expect(store.state.replay == .stop)
+
+        await spy.complete(routeA.id, occurrence: 2, with: packA)
+        await store.receive(.routeLoaded(
+            routeId: routeA.id,
+            requestGeneration: latestAGeneration,
+            result: .success(packA)
+        ))
+        #expect(!store.state.isRouteLoading)
+        #expect(store.state.replay == .initial(routeA.id))
+        #expect(store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .start)
+
+        await store.send(.routeLoaded(
+            routeId: routeA.id,
+            requestGeneration: firstAGeneration,
+            result: .success(nil)
+        ))
+        await store.send(.routeLoaded(
+            routeId: routeB.id,
+            requestGeneration: bGeneration,
+            result: .failure(.be(.network("offline")))
+        ))
+        #expect(!store.state.isRouteLoading)
+        #expect(store.state.replay == .start)
+
+        await spy.complete(routeA.id, occurrence: 1, with: packA)
+        await spy.fail(routeB.id, with: .be(.network("offline")))
+        await store.finish()
+        #expect(!store.state.isRouteLoading)
+        #expect(store.state.replay == .start)
+        #expect(store.state.toast == nil)
     }
 
     @Test("現在地取得APIが失敗した時は元のエラーを示し表示座標を維持する")

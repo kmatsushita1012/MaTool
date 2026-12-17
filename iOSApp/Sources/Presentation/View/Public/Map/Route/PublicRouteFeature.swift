@@ -16,6 +16,7 @@ struct PublicRouteFeature {
 
     private enum CancelID {
         case toastDismissal
+        case routeLoad
     }
 
     @CasePathable
@@ -41,6 +42,7 @@ struct PublicRouteFeature {
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
+        @ObservationStateIgnored var routeLoadGeneration = 0
         var appStateDistrict: District? {
             appState?.district(id: districtId)
         }
@@ -78,7 +80,7 @@ struct PublicRouteFeature {
         case onAppear
         case binding(BindingAction<State>)
         case selected(RouteEntry)
-        case routeLoaded(routeId: Route.ID, result: AppResult<RoutePack?>)
+        case routeLoaded(routeId: Route.ID, requestGeneration: Int, result: AppResult<RoutePack?>)
         case pointTapped(PointEntry)
         case locationTapped(FloatEntry)
         case userFocusTapped
@@ -110,9 +112,14 @@ struct PublicRouteFeature {
                     effects.append(toastDismissEffect())
                 }
                 if let routeId = state.selectedRouteId {
+                    state.routeLoadGeneration += 1
                     state.isRouteLoading = true
                     state.replay = .stop
-                    effects.append(loadRouteEffect(routeId: routeId, appState: state.$appState))
+                    effects.append(loadRouteEffect(
+                        routeId: routeId,
+                        requestGeneration: state.routeLoadGeneration,
+                        appState: state.$appState
+                    ))
                 }
                 if let adBanner = state.adBanner,
                     !adBanner.isLoading,
@@ -126,15 +133,22 @@ struct PublicRouteFeature {
             case .selected(let entry):
                 state.$toast.withLock { $0 = nil }
                 state.selectedRouteId = entry.id
+                state.routeLoadGeneration += 1
                 state.replay = .stop
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 state.isRouteLoading = true
                 return .merge(
                     .cancel(id: CancelID.toastDismissal),
-                    loadRouteEffect(routeId: entry.id, appState: state.$appState)
+                    loadRouteEffect(
+                        routeId: entry.id,
+                        requestGeneration: state.routeLoadGeneration,
+                        appState: state.$appState
+                    )
                 )
-            case .routeLoaded(let routeId, .success(let pack)):
-                guard routeId == state.selectedRouteId else { return .none }
+            case .routeLoaded(let routeId, let requestGeneration, .success(let pack)):
+                guard requestGeneration == state.routeLoadGeneration,
+                    routeId == state.selectedRouteId
+                else { return .none }
                 state.isRouteLoading = false
                 guard let pack, pack.route.id == routeId else {
                     state.replay = .stop
@@ -143,8 +157,10 @@ struct PublicRouteFeature {
                 state.replay = .initial(routeId)
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 return .none
-            case .routeLoaded(let routeId, .failure(let error)):
-                guard routeId == state.selectedRouteId else { return .none }
+            case .routeLoaded(let routeId, let requestGeneration, .failure(let error)):
+                guard requestGeneration == state.routeLoadGeneration,
+                    routeId == state.selectedRouteId
+                else { return .none }
                 state.isRouteLoading = false
                 state.replay = .stop
                 state.$toast.withLock { $0 = .error(error.message, title: "ルートを取得できませんでした") }
@@ -214,10 +230,15 @@ struct PublicRouteFeature {
         .cancellable(id: CancelID.toastDismissal, cancelInFlight: true)
     }
 
-    private func loadRouteEffect(routeId: Route.ID, appState: Shared<AppState?>) -> Effect<Action> {
-        .task({ .routeLoaded(routeId: routeId, result: $0) }) {
+    private func loadRouteEffect(
+        routeId: Route.ID,
+        requestGeneration: Int,
+        appState: Shared<AppState?>
+    ) -> Effect<Action> {
+        .task({ .routeLoaded(routeId: routeId, requestGeneration: requestGeneration, result: $0) }) {
             try await loadRouteStateUseCase(routeId: routeId, appState: appState)
         }
+        .cancellable(id: CancelID.routeLoad, cancelInFlight: true)
     }
 }
 
