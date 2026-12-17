@@ -76,6 +76,20 @@ struct ConstantValuesTests {
     }
 
     #if DEBUG
+        @Test("空のxcconfig値は未設定として扱う")
+        func emptyXCConfigValuesAreAbsent() {
+            let content = [
+                "FESTIVAL_ADMIN_ID =",
+                "FESTIVAL_ADMIN_PASSWORD =   ",
+                "DISTRICT_ADMIN_ID = district-id"
+            ].joined(separator: "\n")
+
+            #expect(optionalXCConfigValue(in: content, for: "FESTIVAL_ADMIN_ID") == nil)
+            #expect(optionalXCConfigValue(in: content, for: "FESTIVAL_ADMIN_PASSWORD") == nil)
+            #expect(optionalXCConfigValue(in: content, for: "DISTRICT_ADMIN_ID") == "district-id")
+            #expect(optionalXCConfigValue(in: content, for: "ADVERTISER_ID") == nil)
+        }
+
         @Test("デバッグログインはIDとパスワードがそろった権限だけを表示する")
         func debugLoginRolesRequireCompleteCredentials() {
             let credentials = DebugLoginCredentials(

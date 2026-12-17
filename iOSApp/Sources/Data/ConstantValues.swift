@@ -7,6 +7,21 @@
 import Dependencies
 import Foundation
 
+func optionalXCConfigValue(in content: String, for key: String) -> String? {
+    let prefix = "\(key) ="
+    guard
+        let line = content.components(separatedBy: .newlines).first(where: {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix(prefix)
+        }),
+        let separator = line.firstIndex(of: "=")
+    else {
+        return nil
+    }
+
+    let value = line[line.index(after: separator)...].trimmingCharacters(in: .whitespacesAndNewlines)
+    return value.isEmpty ? nil : value
+}
+
 #if DEBUG
     struct DebugLoginCredentials: Equatable, Sendable {
         enum Role: CaseIterable, Equatable, Identifiable, Sendable {
@@ -210,18 +225,7 @@ extension ConstantValues: DependencyKey {
             return nil
         }
 
-        let prefix = "\(key) ="
-        let lines = content.components(separatedBy: .newlines)
-        guard
-            let line = lines.first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(prefix) }),
-            let rawValue = line.split(separator: "=", maxSplits: 1).last?.trimmingCharacters(
-                in: .whitespacesAndNewlines),
-            !rawValue.isEmpty
-        else {
-            return nil
-        }
-
-        return rawValue
+        return optionalXCConfigValue(in: content, for: key)
     }
 
     #if DEBUG
