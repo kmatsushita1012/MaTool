@@ -22,6 +22,9 @@ struct AdvertiserAuthFeature {
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case signInTapped
+        #if DEBUG
+            case debugSignInTapped
+        #endif
         case signUpTapped
         case resetPasswordTapped
         case received(AppResult<UserRole>)
@@ -29,6 +32,9 @@ struct AdvertiserAuthFeature {
     }
 
     @Dependency(\.advertiserAuthUsecase) private var advertiserAuthUsecase
+    #if DEBUG
+        @Dependency(\.debugLoginCredentials) private var debugLoginCredentials
+    #endif
 
     var body: some ReducerOf<Self> {
         BindingReducer()
@@ -42,11 +48,18 @@ struct AdvertiserAuthFeature {
                 guard !state.isLoading else { return .none }
                 state.isLoading = true
                 state.errorMessage = nil
-                let email = state.email
-                let password = state.password
-                return .task(Action.received) {
-                    try await advertiserAuthUsecase.signIn(email: email, password: password)
-                }
+                return signInEffect(email: state.email, password: state.password)
+
+            #if DEBUG
+                case .debugSignInTapped:
+                    guard
+                        !state.isLoading,
+                        let account = debugLoginCredentials.account(for: .advertiser)
+                    else { return .none }
+                    state.isLoading = true
+                    state.errorMessage = nil
+                    return signInEffect(email: account.id, password: account.password)
+            #endif
 
             case .signUpTapped:
                 state.destination = .signUp(AdvertiserSignUpFeature.State())
@@ -75,6 +88,12 @@ struct AdvertiserAuthFeature {
             }
         }
         .ifLet(\.$destination, action: \.destination)
+    }
+
+    private func signInEffect(email: String, password: String) -> Effect<Action> {
+        .task(Action.received) {
+            try await advertiserAuthUsecase.signIn(email: email, password: password)
+        }
     }
 }
 

@@ -12,9 +12,12 @@ import UIKit
 struct LoginScreen: View {
     @SwiftUI.Bindable var store: StoreOf<LoginFeature>
     @Dependency(\.values.contactURL) private var contactURLString
+    #if DEBUG
+        @Dependency(\.debugLoginCredentials) private var debugLoginCredentials
+    #endif
 
     var body: some View {
-        LoginContentView(
+        var contentView = LoginContentView(
             id: $store.id,
             password: $store.password,
             contactURL: URL(string: contactURLString),
@@ -24,18 +27,26 @@ struct LoginScreen: View {
             onSignInTapped: { store.send(.signInTapped) },
             onCreateAccountTapped: nil
         )
-        .fullScreenCover(item: $store.scope(state: \.destination?.confirmSignIn, action: \.destination.confirmSignIn)) {
-            store in
-            NavigationStack {
-                ConfirmSignInView(store: store)
+        #if DEBUG
+            contentView.debugLoginRoles = debugLoginCredentials.availableRoles
+            contentView.onDebugLoginSelected = { store.send(.debugLoginSelected($0)) }
+        #endif
+        return
+            contentView
+            .fullScreenCover(
+                item: $store.scope(state: \.destination?.confirmSignIn, action: \.destination.confirmSignIn)
+            ) { store in
+                NavigationStack {
+                    ConfirmSignInView(store: store)
+                }
             }
-        }
-        .fullScreenCover(item: $store.scope(state: \.destination?.resetPassword, action: \.destination.resetPassword)) {
-            store in
-            NavigationStack {
-                ResetPasswordView(store: store)
+            .fullScreenCover(
+                item: $store.scope(state: \.destination?.resetPassword, action: \.destination.resetPassword)
+            ) { store in
+                NavigationStack {
+                    ResetPasswordView(store: store)
+                }
             }
-        }
     }
 }
 
@@ -47,6 +58,10 @@ struct LoginContentView: View {
     let contactURL: URL?
     let errorMessage: String?
     let isLoading: Bool
+    #if DEBUG
+        var debugLoginRoles: [DebugLoginCredentials.Role] = []
+        var onDebugLoginSelected: (DebugLoginCredentials.Role) -> Void = { _ in }
+    #endif
     var identifierKind: LoginIdentifierKind = .username
     let onResetPasswordTapped: () -> Void
     let onSignInTapped: () -> Void
@@ -85,6 +100,23 @@ struct LoginContentView: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .loadingIndicator(isLoading: isLoading)
+
+            #if DEBUG
+                if !debugLoginRoles.isEmpty {
+                    Menu {
+                        ForEach(debugLoginRoles) { role in
+                            Button(role.title) {
+                                onDebugLoginSelected(role)
+                                focusedField = nil
+                            }
+                        }
+                    } label: {
+                        Label("デバッグログイン", systemImage: "ladybug")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(isLoading)
+                }
+            #endif
 
             Button("パスワードを忘れた場合") {
                 onResetPasswordTapped()
@@ -143,6 +175,18 @@ enum LoginIdentifierKind {
         }
     }
 }
+
+#if DEBUG
+    private extension DebugLoginCredentials.Role {
+        var title: String {
+            switch self {
+            case .headquarter: "本部管理者"
+            case .district: "町管理者"
+            case .advertiser: "広告主"
+            }
+        }
+    }
+#endif
 
 #Preview {
     LoginContentView(
