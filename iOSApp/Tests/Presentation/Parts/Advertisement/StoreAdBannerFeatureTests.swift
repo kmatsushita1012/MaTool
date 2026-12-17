@@ -177,7 +177,7 @@ struct StoreAdBannerFeatureTests {
 
     @Test("資格未確認中は候補を取得せず、確認済み資格なしになったら取得を開始する")
     @MainActor
-    func waitsForEntitlementConfirmationBeforeLoadingAds() async {
+    func waitsForEntitlementConfirmationBeforeLoadingAds() async throws {
         var value = AppStateFixture.state()
         let shared = Shared<AppState?>(value: value)
         let candidate = makeCandidate()
@@ -196,7 +196,7 @@ struct StoreAdBannerFeatureTests {
         }
         #expect(await usecase.requestedFestivalIDs.isEmpty)
 
-        let context = value.sponsorshipEntitlementContext(for: .guest)!
+        let context = try #require(value.sponsorshipEntitlementContext(for: .guest))
         value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
         shared.withLock { $0 = value }
         await store.send(.sponsorshipEligibilityChanged)
@@ -213,9 +213,9 @@ struct StoreAdBannerFeatureTests {
 
     @Test("協賛資格へ切り替わると未表示候補を破棄し、実績を送らない")
     @MainActor
-    func discardsUnshownCandidateWhenSponsorshipBecomesActive() async {
+    func discardsUnshownCandidateWhenSponsorshipBecomesActive() async throws {
         var value = AppStateFixture.state()
-        let context = value.sponsorshipEntitlementContext(for: .guest)!
+        let context = try #require(value.sponsorshipEntitlementContext(for: .guest))
         value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
         let shared = Shared<AppState?>(value: value)
         let candidate = makeCandidate()

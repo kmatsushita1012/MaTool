@@ -7,10 +7,11 @@ import Testing
 struct RootFeatureTests {
     @Test("起動後の資格確認を現行session・祭典・年度のAppStateへ反映する")
     @MainActor
-    func refreshesSponsorshipEntitlementForCurrentContext() async {
+    func refreshesSponsorshipEntitlementForCurrentContext() async throws {
         let appState = Shared<AppState?>(value: AppStateFixture.state())
         let role = UserRole.advertiser("owner")
-        let context = appState.wrappedValue!.sponsorshipEntitlementContext(for: role)!
+        let currentAppState = try #require(appState.wrappedValue)
+        let context = try #require(currentAppState.sponsorshipEntitlementContext(for: role))
         let response = SponsorshipEntitlementResponse(editionId: context.editionId, plan: .gold)
         let usecase = SponsorshipUsecaseSpy(entitlementResponse: response)
         var initial = RootFeature.State(appState: appState)
@@ -26,10 +27,12 @@ struct RootFeatureTests {
         await store.send(.refreshSponsorshipEntitlement)
         await store.receive(.sponsorshipEntitlementReceived(context, .success(response)))
 
-        #expect(appState.wrappedValue?.festivalState.sponsorshipEntitlement == SponsorshipEntitlement(
-            context: context,
-            plan: .gold
-        ))
+        #expect(
+            appState.wrappedValue?.festivalState.sponsorshipEntitlement
+                == SponsorshipEntitlement(
+                    context: context,
+                    plan: .gold
+                ))
         #expect(await usecase.entitlementFestivalIDs == [context.festivalId])
         await store.finish()
     }
