@@ -35,6 +35,7 @@ struct PublicRouteFeatureTests {
         #expect(!PublicRouteFeature.Replay.stop.isRunning)
         #expect(!PublicRouteFeature.Replay.initial(nil).isRunning)
         #expect(!PublicRouteFeature.Replay.initial("route").isRunning)
+        #expect(!PublicRouteFeature.Replay.ready("route").isRunning)
     }
 
     @Test("再生・停止・シーク操作は再生状態に応じて正しく遷移する")
@@ -59,9 +60,14 @@ struct PublicRouteFeatureTests {
         await store.send(.didSeek(0.5))
         #expect(store.state.replay == .seek(0.5))
         await store.send(.replayTapped)
-        #expect(store.state.replay == .stop)
+        #expect(store.state.replay == .ready("route"))
+        #expect(store.state.isReplayEnable)
         await store.send(.didSeek(0.1))
+        #expect(store.state.replay == .ready("route"))
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .start)
         await store.send(.replayEnded)
+        #expect(store.state.replay == .ready("route"))
         await store.finish()
     }
 
@@ -440,6 +446,90 @@ struct PublicRouteFeatureTests {
         #expect(store.state.toast != nil)
         await store.send(.toastDismissed)
         #expect(store.state.toast == nil)
+        await store.finish()
+    }
+
+    @Test("同じ経路の再取得失敗後は旧Pointが残っていてもReplayを開始できない")
+    @MainActor
+    func failedSameRouteReloadCannotUseCachedPoints() async throws {
+        let route = AppStateFixture.route(id: "route")
+        let oldPoint = point(id: "old-point", routeId: route.id)
+        let initialState = makeState(
+            routeId: route.id,
+            routes: [route],
+            points: [oldPoint],
+            appStateRouteId: route.id
+        )
+        let entry = try #require(initialState.selected)
+        let spy = RouteLoadUseCaseSpy(isDeferred: true)
+        let store = TestStore(initialState: initialState) {
+            PublicRouteFeature()
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+            $0[LoadRouteStateUseCaseKey.self] = spy
+        }
+        store.exhaustivity = .off
+
+        #expect(store.state.isReplayEnable)
+        await store.send(.selected(entry))
+        await spy.waitForRequest(route.id)
+        #expect(store.state.points.map(\.id) == [oldPoint.id])
+        #expect(!store.state.isReplayEnable)
+
+        let error = AppError.be(.network("offline"))
+        await spy.fail(route.id, with: error)
+        await store.receive(
+            .routeLoaded(
+                routeId: route.id,
+                requestGeneration: 1,
+                result: .failure(error)
+            ))
+
+        #expect(store.state.points.map(\.id) == [oldPoint.id])
+        #expect(store.state.replay == .stop)
+        #expect(!store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .stop)
+        await store.finish()
+    }
+
+    @Test("同じ経路の再取得がsuccess(nil)なら旧PointでReplayを開始できない")
+    @MainActor
+    func emptySameRouteReloadCannotUseCachedPoints() async throws {
+        let route = AppStateFixture.route(id: "route")
+        let oldPoint = point(id: "old-point", routeId: route.id)
+        let initialState = makeState(
+            routeId: route.id,
+            routes: [route],
+            points: [oldPoint],
+            appStateRouteId: route.id
+        )
+        let entry = try #require(initialState.selected)
+        let spy = RouteLoadUseCaseSpy(isDeferred: true)
+        let store = TestStore(initialState: initialState) {
+            PublicRouteFeature()
+        } withDependencies: {
+            $0.installPublicRouteTestDependencies()
+            $0[LoadRouteStateUseCaseKey.self] = spy
+        }
+        store.exhaustivity = .off
+
+        #expect(store.state.isReplayEnable)
+        await store.send(.selected(entry))
+        await spy.waitForRequest(route.id)
+        await spy.complete(route.id, with: nil)
+        await store.receive(
+            .routeLoaded(
+                routeId: route.id,
+                requestGeneration: 1,
+                result: .success(nil)
+            ))
+
+        #expect(store.state.points.map(\.id) == [oldPoint.id])
+        #expect(store.state.replay == .stop)
+        #expect(!store.state.isReplayEnable)
+        await store.send(.replayTapped)
+        #expect(store.state.replay == .stop)
         await store.finish()
     }
 

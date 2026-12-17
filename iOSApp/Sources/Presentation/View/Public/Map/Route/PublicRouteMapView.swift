@@ -208,8 +208,10 @@ extension PublicRouteMapView {
             replayController.start()
         case let .seek(progress):
             replayController.seek(to: progress)
-        case .stop:
+        case .ready:
             replayController.stop()
+        case .stop:
+            replayController.prepare(coordinates: nil)
         }
     }
 }

@@ -27,6 +27,7 @@ struct PublicRouteFeature {
     @CasePathable
     enum Replay: Equatable {
         case initial(Route.ID?)
+        case ready(Route.ID)
         case start
         case seek(Double)
         case stop
@@ -180,7 +181,11 @@ struct PublicRouteFeature {
                 return toastDismissEffect()
             case .replayTapped:
                 if state.replay.isRunning {
-                    state.replay = .stop
+                    if let routeId = state.selectedRouteId {
+                        state.replay = .ready(routeId)
+                    } else {
+                        state.replay = .stop
+                    }
                 } else if state.isReplayEnable {
                     state.replay = .start
                 }
@@ -212,7 +217,10 @@ struct PublicRouteFeature {
                 }
                 return .none
             case .replayEnded:
-                state.replay = .stop
+                guard state.replay.isRunning, let routeId = state.selectedRouteId else {
+                    return .none
+                }
+                state.replay = .ready(routeId)
                 return .none
             case .adBanner:
                 return .none
@@ -287,7 +295,10 @@ extension PublicRouteFeature.State {
     }
 
     var isReplayEnable: Bool {
-        guard selected != nil, !isRouteLoading
+        guard let selectedRouteId,
+            selected != nil,
+            !isRouteLoading,
+            replay.isPrepared(for: selectedRouteId)
         else { return false }
         return !points.isEmpty
     }
@@ -312,11 +323,24 @@ extension PublicRouteFeature.State {
 }
 
 extension PublicRouteFeature.Replay {
+    func isPrepared(for routeId: Route.ID) -> Bool {
+        switch self {
+        case let .initial(preparedRouteId):
+            preparedRouteId == routeId
+        case let .ready(preparedRouteId):
+            preparedRouteId == routeId
+        case .start, .seek:
+            true
+        case .stop:
+            false
+        }
+    }
+
     var isRunning: Bool {
         switch self {
         case .start, .seek:
             return true
-        case .stop, .initial:
+        case .stop, .initial, .ready:
             return false
         }
     }
