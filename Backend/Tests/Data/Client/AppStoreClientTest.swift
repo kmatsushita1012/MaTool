@@ -43,6 +43,29 @@ struct AppStoreClientTest {
         #expect(!AppStoreSignedDataHeaderValidator.isSafe("\(oversizedHeader).payload.signature"))
     }
 
+    @Test("JWTヘッダーの深くネストした配列・オブジェクトはJWTKitの解析前に拒否する")
+    func rejectsDeeplyNestedJSONContainersBeforeJWTKitParsing() async {
+        let nestingDepth = AppStoreSignedDataHeaderValidator.maximumJSONNestingDepth
+        let nestedArray =
+            String(repeating: "[", count: nestingDepth) + "null"
+            + String(repeating: "]", count: nestingDepth)
+        let nestedObject =
+            String(repeating: "{\"x\":", count: nestingDepth) + "null"
+            + String(repeating: "}", count: nestingDepth)
+        let headers = [
+            "{\"alg\":\"ES256\",\"x\":\(nestedArray)}",
+            "{\"alg\":\"ES256\",\"x\":\(nestedObject)}"
+        ]
+
+        for headerJSON in headers {
+            let signedData = makeSignedData(headerJSON: headerJSON)
+            #expect(!AppStoreSignedDataHeaderValidator.isSafe(signedData))
+            await #expect(throws: Error.badRequest("Apple の購入署名の形式が不正です。")) {
+                try await AppStoreClient().verifyPurchase(signedTransactionInfo: signedData)
+            }
+        }
+    }
+
     @Test("検証済み取引は系列・期限を保持しappAccountTokenなしのSilverを表せる")
     func verifiedPurchaseSupportsAnonymousSubscription() {
         let expiresAt = Date(timeIntervalSince1970: 2_000)
@@ -72,5 +95,14 @@ struct AppStoreClientTest {
 
         #expect(types == [.subscribed, .didRenew, .refund, .refundReversed])
         #expect(types.allSatisfy { $0 != .other })
+    }
+
+    private func makeSignedData(headerJSON: String) -> String {
+        let encodedHeader = Data(headerJSON.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return "\(encodedHeader).eyJzdWIiOiIxMjMifQ.signature"
     }
 }

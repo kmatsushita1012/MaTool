@@ -266,6 +266,7 @@ struct AppStoreClient: AppStoreClientProtocol {
 
 enum AppStoreSignedDataHeaderValidator {
     static let maximumEncodedHeaderLength = 64 * 1024
+    static let maximumJSONNestingDepth = 32
 
     static func isSafe(_ signedData: String) -> Bool {
         let segments = signedData.split(separator: ".", omittingEmptySubsequences: false)
@@ -289,7 +290,7 @@ enum AppStoreSignedDataHeaderValidator {
             return false
         }
 
-        return !containsJSONNumber(headerJSON)
+        return hasSafeJSONStructure(headerJSON)
     }
 
     private static func isBase64URLCharacter(_ byte: UInt8) -> Bool {
@@ -297,12 +298,14 @@ enum AppStoreSignedDataHeaderValidator {
             || (0x30...0x39).contains(byte) || byte == 0x2D || byte == 0x5F
     }
 
-    private static func containsJSONNumber(_ data: Data) -> Bool {
+    private static func hasSafeJSONStructure(_ data: Data) -> Bool {
         var isInsideString = false
         var isEscaped = false
+        var openContainers: [UInt8] = []
 
         // JWTKit 5.2.0 converts integral header numbers from Double to Int without a range check.
         // App Store signed-data headers use string metadata, so reject JSON numbers before its parser.
+        // Bound container depth before JWTKit recursively decodes the header.
         for byte in data {
             if isInsideString {
                 if isEscaped {
@@ -315,11 +318,21 @@ enum AppStoreSignedDataHeaderValidator {
             } else if byte == 0x22 {
                 isInsideString = true
             } else if byte == 0x2D || (0x30...0x39).contains(byte) {
-                return true
+                return false
+            } else if byte == 0x7B || byte == 0x5B {
+                guard openContainers.count < maximumJSONNestingDepth else { return false }
+                openContainers.append(byte)
+            } else if byte == 0x7D || byte == 0x5D {
+                guard let openingContainer = openContainers.popLast(),
+                    (openingContainer == 0x7B && byte == 0x7D)
+                        || (openingContainer == 0x5B && byte == 0x5D)
+                else {
+                    return false
+                }
             }
         }
 
-        return isInsideString || isEscaped
+        return !isInsideString && !isEscaped && openContainers.isEmpty
     }
 }
 
