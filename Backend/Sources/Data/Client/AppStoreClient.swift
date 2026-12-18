@@ -73,6 +73,9 @@ struct AppStoreClient: AppStoreClientProtocol {
     @Dependency(\.advertisingEnvironment) private var advertisingEnvironment
 
     func verifyPurchase(signedTransactionInfo: String) async throws -> VerifiedPurchase {
+        guard AppStoreSignedDataHeaderValidator.isSafe(signedTransactionInfo) else {
+            throw Error.badRequest("Apple の購入署名の形式が不正です。")
+        }
         let verifier = try makeVerifier()
         let decoded: JWSTransactionDecodedPayload
         switch await verifier.verifyAndDecodeTransaction(signedTransaction: signedTransactionInfo) {
@@ -98,6 +101,9 @@ struct AppStoreClient: AppStoreClientProtocol {
         else {
             throw Error.internalServerError("Apple から現在の購入状態を取得できませんでした。")
         }
+        guard AppStoreSignedDataHeaderValidator.isSafe(signedTransactionInfo) else {
+            throw Error.internalServerError("Apple の現在の購入情報の形式が不正です。")
+        }
 
         let verifier = try makeVerifier()
         let decoded: JWSTransactionDecodedPayload
@@ -117,6 +123,9 @@ struct AppStoreClient: AppStoreClientProtocol {
     }
 
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification {
+        guard AppStoreSignedDataHeaderValidator.isSafe(signedPayload) else {
+            throw Error.badRequest("Apple の通知署名の形式が不正です。")
+        }
         let verifier = try makeVerifier()
         let notification: ResponseBodyV2DecodedPayload
         switch await verifier.verifyAndDecodeNotification(signedPayload: signedPayload) {
@@ -148,6 +157,9 @@ struct AppStoreClient: AppStoreClientProtocol {
 
         guard let signedTransaction = notification.data?.signedTransactionInfo else {
             throw Error.badRequest("Apple 通知に取引情報がありません。")
+        }
+        guard AppStoreSignedDataHeaderValidator.isSafe(signedTransaction) else {
+            throw Error.badRequest("Apple 通知内の取引署名の形式が不正です。")
         }
         let purchase: VerifiedPurchase
         switch await verifier.verifyAndDecodeTransaction(signedTransaction: signedTransaction) {
@@ -249,6 +261,65 @@ struct AppStoreClient: AppStoreClientProtocol {
                 || (product.kind == .annual && transaction.type == .autoRenewableSubscription)
         }
         return config.productCredits[productId] != nil && transaction.type == .consumable
+    }
+}
+
+enum AppStoreSignedDataHeaderValidator {
+    static let maximumEncodedHeaderLength = 64 * 1024
+
+    static func isSafe(_ signedData: String) -> Bool {
+        let segments = signedData.split(separator: ".", omittingEmptySubsequences: false)
+        guard segments.count == 3,
+            let encodedHeader = segments.first,
+            !encodedHeader.isEmpty,
+            encodedHeader.utf8.count <= maximumEncodedHeaderLength,
+            encodedHeader.utf8.allSatisfy(isBase64URLCharacter)
+        else {
+            return false
+        }
+
+        let base64Header = String(encodedHeader)
+            .replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let paddingCount = (4 - base64Header.utf8.count % 4) % 4
+        guard paddingCount != 3,
+            let headerJSON = Data(base64Encoded: base64Header + String(repeating: "=", count: paddingCount)),
+            !headerJSON.isEmpty
+        else {
+            return false
+        }
+
+        return !containsJSONNumber(headerJSON)
+    }
+
+    private static func isBase64URLCharacter(_ byte: UInt8) -> Bool {
+        (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
+            || (0x30...0x39).contains(byte) || byte == 0x2D || byte == 0x5F
+    }
+
+    private static func containsJSONNumber(_ data: Data) -> Bool {
+        var isInsideString = false
+        var isEscaped = false
+
+        // JWTKit 5.2.0 converts integral header numbers from Double to Int without a range check.
+        // App Store signed-data headers use string metadata, so reject JSON numbers before its parser.
+        for byte in data {
+            if isInsideString {
+                if isEscaped {
+                    isEscaped = false
+                } else if byte == 0x5C {
+                    isEscaped = true
+                } else if byte == 0x22 {
+                    isInsideString = false
+                }
+            } else if byte == 0x22 {
+                isInsideString = true
+            } else if byte == 0x2D || (0x30...0x39).contains(byte) {
+                return true
+            }
+        }
+
+        return isInsideString || isEscaped
     }
 }
 
