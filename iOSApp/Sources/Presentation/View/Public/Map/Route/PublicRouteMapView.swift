@@ -11,11 +11,19 @@ import Shared
 
 struct PublicRouteMapView: View {
     @SwiftUI.Bindable var store: StoreOf<PublicRouteFeature>
+    let isPublicMapBannerAdEnabled: Bool
+    let publicMapBannerAdUnitID: String
     @StateObject var replayController: ReplayController
     @Namespace private var namespace
 
-    init(store: StoreOf<PublicRouteFeature>) {
+    init(
+        store: StoreOf<PublicRouteFeature>,
+        isPublicMapBannerAdEnabled: Bool,
+        publicMapBannerAdUnitID: String
+    ) {
         self.store = store
+        self.isPublicMapBannerAdEnabled = isPublicMapBannerAdEnabled
+        self.publicMapBannerAdUnitID = publicMapBannerAdUnitID
         _replayController = StateObject(
             wrappedValue: ReplayController(
                 name: store.district.name,
@@ -70,8 +78,12 @@ struct PublicRouteMapView: View {
         .sheet(item: $store.detail) { detail in
             switch detail {
             case .point(let item):
-                PointView(item, isAdSuppressed: store.isAdSuppressed)
-                    .presentationDetents([.fraction(0.3), .medium, .large])
+                PointView(
+                    item,
+                    isPublicMapBannerAdEnabled: isPublicMapBannerAdEnabled,
+                    publicMapBannerAdUnitID: publicMapBannerAdUnitID
+                )
+                .presentationDetents([.fraction(0.3), .medium, .large])
             }
         }
         .onAppear {

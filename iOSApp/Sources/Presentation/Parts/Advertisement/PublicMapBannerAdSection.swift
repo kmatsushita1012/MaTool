@@ -5,7 +5,6 @@
 //  Created by Codex on 2026/06/30.
 //
 
-import Dependencies
 import OSLog
 import SwiftUI
 import UIKit
@@ -15,18 +14,14 @@ import UIKit
 #endif
 
 struct PublicMapBannerAdSection: View {
-    let isAdSuppressed: Bool
-    @Dependency(\.values) var values
-    @Dependency(\.publicMapBannerAdUseCase) var adUseCase
+    let isEnabled: Bool
+    let unitID: String
 
     var body: some View {
-        if adUseCase.canShow(isAdSuppressed: isAdSuppressed),
-            let unitID = values.publicMapBannerAdUnitId,
-            !unitID.isEmpty
-        {
+        if isEnabled, !unitID.isEmpty {
             #if canImport(GoogleMobileAds)
                 let adSize = AdMobBannerView.currentAdSize
-                AdMobBannerView(unitID: unitID, adSize: adSize, adUseCase: adUseCase)
+                AdMobBannerView(unitID: unitID, adSize: adSize)
                     .frame(width: adSize.size.width, height: adSize.size.height)
                     .frame(maxWidth: .infinity)
             #endif
@@ -37,7 +32,6 @@ struct PublicMapBannerAdSection: View {
 private struct AdMobBannerView: UIViewRepresentable {
     let unitID: String
     let adSize: AdSize
-    let adUseCase: any PublicMapBannerAdUseCaseProtocol
 
     private static let logger = Logger(subsystem: "com.studiomk.MaTool", category: "AdMob")
 
@@ -61,7 +55,7 @@ private struct AdMobBannerView: UIViewRepresentable {
                 bannerView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
             ])
             context.coordinator.bannerView = bannerView
-            context.coordinator.loadIfPossible(adUseCase: adUseCase)
+            context.coordinator.loadIfPossible()
             return container
         #else
             return UIView(frame: .zero)
@@ -71,7 +65,7 @@ private struct AdMobBannerView: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {
         #if canImport(GoogleMobileAds)
             context.coordinator.bannerView?.adSize = adSize
-            context.coordinator.loadIfPossible(adUseCase: adUseCase)
+            context.coordinator.loadIfPossible()
         #endif
     }
 
@@ -85,7 +79,7 @@ private struct AdMobBannerView: UIViewRepresentable {
             private var didLoadRequest = false
 
             @MainActor
-            func loadIfPossible(adUseCase: any PublicMapBannerAdUseCaseProtocol) {
+            func loadIfPossible() {
                 guard !didLoadRequest,
                     let bannerView,
                     let rootViewController = UIApplication.shared.topViewController()
@@ -93,7 +87,6 @@ private struct AdMobBannerView: UIViewRepresentable {
                     return
                 }
 
-                adUseCase.configureIfNeeded()
                 bannerView.rootViewController = rootViewController
                 bannerView.load(Request())
                 didLoadRequest = true

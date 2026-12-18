@@ -280,9 +280,8 @@ extension PublicRouteFeature.State {
         self._mapRegion = mapRegion
         self._toast = toast
         self.replay = .initial(routeId)
-        if let festivalId = appState.wrappedValue?.festivalState.festival.id {
+        if appState.wrappedValue != nil {
             self.adBanner = StoreAdBannerFeature.State(
-                festivalId: festivalId,
                 userRole: userRole,
                 appState: appState
             )

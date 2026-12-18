@@ -206,12 +206,19 @@ struct RootFeature {
             case .sceneBecameActive, .refreshSponsorshipEntitlement:
                 guard let context = state.sponsorshipEntitlementContext else {
                     state.$appState.withLock { appState in appState?.clearSponsorshipEntitlement() }
-                    return .cancel(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh)
+                    let mapEffect: Effect<Action> =
+                        state.map == nil
+                        ? .none
+                        : .send(.map(.sponsorshipEligibilityChanged))
+                    return .merge(
+                        .cancel(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh),
+                        mapEffect
+                    )
                 }
                 state.$appState.withLock { appState in
                     appState?.clearSponsorshipEntitlement(ifNotMatching: context)
                 }
-                return .run { [sponsorshipUsecase] send in
+                let refreshEffect = Effect<Action>.run { [sponsorshipUsecase] send in
                     do {
                         let response = try await sponsorshipUsecase.fetchCurrentEntitlement(
                             festivalId: context.festivalId
@@ -222,13 +229,21 @@ struct RootFeature {
                     }
                 }
                 .cancellable(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh, cancelInFlight: true)
+                guard state.map != nil else { return refreshEffect }
+                return .merge(refreshEffect, .send(.map(.sponsorshipEligibilityChanged)))
 
             case .sponsorshipEntitlementReceived(let context, .success(let response)):
                 guard state.sponsorshipEntitlementContext == context else { return .none }
+                var didUpdateEntitlement = false
                 state.$appState.withLock { appState in
-                    _ = appState?.refreshSponsorshipEntitlement(context: context, response: response)
+                    didUpdateEntitlement =
+                        appState?.refreshSponsorshipEntitlement(
+                            context: context,
+                            response: response
+                        ) ?? false
                 }
-                return .none
+                guard didUpdateEntitlement, state.map != nil else { return .none }
+                return .send(.map(.sponsorshipEligibilityChanged))
 
             case .sponsorshipEntitlementReceived(_, .failure):
                 return .none
@@ -589,6 +604,12 @@ struct RootFeature {
         .ifLet(\.$destination, action: \.destination)
         .ifLet(\.$sheet, action: \.sheet)
         .ifLet(\.$alert, action: \.alert)
+        .onChange(of: \.sponsorshipEntitlementContext) { oldContext, newContext in
+            Reduce { _, _ in
+                guard oldContext != newContext else { return .none }
+                return .send(.refreshSponsorshipEntitlement)
+            }
+        }
     }
 
     private func currentUserRole(_ launchState: LaunchState) -> UserRole? {

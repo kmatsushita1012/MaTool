@@ -98,6 +98,8 @@ struct PublicMapFeature {
             destination?.route?.selected?.period.id ?? currentPeriodId
         }
         var isLoading: Bool = false
+        var publicMapBannerAdUnitID = ""
+        var isPublicMapBannerAdEnabled = false
         var isAdSuppressed: Bool {
             guard let appState else { return true }
             return appState.shouldSuppressAdvertisements(for: userRole)
@@ -146,11 +148,20 @@ struct PublicMapFeature {
     @Dependency(\.mapLocationProvider) var mapLocationProvider
     @Dependency(LoadDistrictStateUseCaseKey.self) var loadDistrictStateUseCase
     @Dependency(\.publicMapAdUsecase) var publicMapAdUsecase
+    @Dependency(\.publicMapBannerAdUseCase) private var publicMapBannerAdUseCase
+    @Dependency(\.values) private var values
 
     var body: some ReducerOf<PublicMapFeature> {
         Reduce { state, action in
             switch action {
             case .onAppear:
+                state.publicMapBannerAdUnitID = values.publicMapBannerAdUnitId ?? ""
+                state.isPublicMapBannerAdEnabled =
+                    !state.publicMapBannerAdUnitID.isEmpty
+                    && publicMapBannerAdUseCase.canShow(isAdSuppressed: state.isAdSuppressed)
+                if state.isPublicMapBannerAdEnabled {
+                    publicMapBannerAdUseCase.configureIfNeeded()
+                }
                 let appState = state.$appState
                 let userRole = state.userRole
                 let permissionEffect = Effect<Action>.run { send in
@@ -172,12 +183,27 @@ struct PublicMapFeature {
                     districtLaunchEffect(district: district, periodId: state.currentPeriodId, appState: state.$appState)
                 )
             case .sponsorshipEligibilityChanged:
-                guard !state.isAdSuppressed else { return .none }
-                return .run { [appState = state.$appState, userRole = state.userRole] _ in
-                    await publicMapAdUsecase.prepareSession(isAdSuppressed: {
-                        appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
-                    })
+                state.isPublicMapBannerAdEnabled =
+                    !state.publicMapBannerAdUnitID.isEmpty
+                    && publicMapBannerAdUseCase.canShow(isAdSuppressed: state.isAdSuppressed)
+                if state.isPublicMapBannerAdEnabled {
+                    publicMapBannerAdUseCase.configureIfNeeded()
                 }
+                var effects: [Effect<Action>] = [
+                    .run { [appState = state.$appState, userRole = state.userRole] _ in
+                        await publicMapAdUsecase.prepareSession(isAdSuppressed: {
+                            appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
+                        })
+                    }
+                ]
+                if state.destination?.route != nil {
+                    effects.append(
+                        .send(
+                            .destination(
+                                .presented(.route(.adBanner(.sponsorshipEligibilityChanged)))))
+                    )
+                }
+                return .merge(effects)
             case .binding:
                 return .none
             case .delegate:

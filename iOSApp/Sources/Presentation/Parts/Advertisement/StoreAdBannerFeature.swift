@@ -12,7 +12,6 @@ private let storeAdBannerLogger = Logger(
 struct StoreAdBannerFeature {
     @ObservableState
     struct State: Equatable {
-        let festivalId: Festival.ID
         let userRole: UserRole
         @Shared var appState: AppState?
         var candidate: AdCandidate?
@@ -24,18 +23,11 @@ struct StoreAdBannerFeature {
         var hasStartedDisplayingImage = false
 
         var isAdSuppressed: Bool {
-            guard let appState,
-                appState.festivalState.festival.id == festivalId
-            else { return true }
+            guard let appState else { return true }
             return appState.shouldSuppressAdvertisements(for: userRole)
         }
 
-        init(
-            festivalId: Festival.ID,
-            userRole: UserRole = .guest,
-            appState: Shared<AppState?> = Shared(value: nil)
-        ) {
-            self.festivalId = festivalId
+        init(userRole: UserRole, appState: Shared<AppState?>) {
             self.userRole = userRole
             self._appState = appState
         }
@@ -45,7 +37,7 @@ struct StoreAdBannerFeature {
     enum Action: Equatable {
         case load
         case sponsorshipEligibilityChanged
-        case loadReceived(AppResult<AdCandidate?>)
+        case loadReceived(festivalId: Festival.ID, result: AppResult<AdCandidate?>)
         case imageLoaded(String)
         case imageAppeared(String)
         case imageFailed(String)
@@ -67,7 +59,9 @@ struct StoreAdBannerFeature {
                 state.isImageLoaded = false
                 state.isImageVisible = false
                 state.hasStartedDisplayingImage = false
-                guard !state.isAdSuppressed else {
+                guard let festivalId = state.appState?.festivalState.festival.id,
+                    !state.isAdSuppressed
+                else {
                     state.isLoading = false
                     state.hasLoaded = true
                     return .merge(
@@ -77,10 +71,9 @@ struct StoreAdBannerFeature {
                 }
                 state.isLoading = true
                 state.hasLoaded = false
-                let festivalId = state.festivalId
                 return .merge(
                     .cancel(id: TaskID.dismissButtonTimer),
-                    .task(Action.loadReceived) {
+                    .task({ .loadReceived(festivalId: festivalId, result: $0) }) {
                         try await storeAdBannerUsecase.nextBanner(festivalId: festivalId)
                     }
                     .cancellable(id: TaskID.load, cancelInFlight: true)
@@ -89,7 +82,8 @@ struct StoreAdBannerFeature {
             case .sponsorshipEligibilityChanged:
                 return updateForEligibility(state: &state)
 
-            case .loadReceived(.success(let candidate)):
+            case .loadReceived(let festivalId, .success(let candidate)):
+                guard state.appState?.festivalState.festival.id == festivalId else { return .none }
                 state.isLoading = false
                 state.hasLoaded = true
                 guard !state.isAdSuppressed else {
@@ -98,7 +92,6 @@ struct StoreAdBannerFeature {
                 }
                 guard let candidate else {
                     state.candidate = nil
-                    let festivalId = state.festivalId
                     storeAdBannerLogger.info(
                         "No eligible banner candidate was returned for festivalId=\(festivalId, privacy: .public)")
                     return .none
@@ -117,7 +110,8 @@ struct StoreAdBannerFeature {
                 )
                 return .none
 
-            case .loadReceived(.failure):
+            case .loadReceived(let festivalId, .failure):
+                guard state.appState?.festivalState.festival.id == festivalId else { return .none }
                 state.isLoading = false
                 state.hasLoaded = true
                 state.candidate = nil

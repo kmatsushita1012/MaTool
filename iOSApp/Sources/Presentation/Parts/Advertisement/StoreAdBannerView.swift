@@ -44,8 +44,5 @@ struct StoreAdBannerView: View {
             }
         }
         .padding(.horizontal)
-        .onChange(of: store.isAdSuppressed) { _, _ in
-            store.send(.sponsorshipEligibilityChanged)
-        }
     }
 }

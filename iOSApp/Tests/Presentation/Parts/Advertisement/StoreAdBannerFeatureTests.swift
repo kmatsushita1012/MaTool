@@ -15,7 +15,9 @@ struct StoreAdBannerFeatureTests {
             $0.storeAdBannerUsecase = StoreAdBannerUsecaseSpy(candidate: nil)
         }
         await noCandidateStore.send(.load) { $0.isLoading = true }
-        await noCandidateStore.receive(.loadReceived(.success(nil))) {
+        await noCandidateStore.receive(
+            .loadReceived(festivalId: "festival", result: .success(nil))
+        ) {
             $0.isLoading = false
             $0.hasLoaded = true
         }
@@ -26,7 +28,9 @@ struct StoreAdBannerFeatureTests {
         let invalidStore = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         }
-        await invalidStore.send(.loadReceived(.success(invalidCandidate))) {
+        await invalidStore.send(
+            .loadReceived(festivalId: "festival", result: .success(invalidCandidate))
+        ) {
             $0.hasLoaded = true
         }
         #expect(invalidStore.state.candidate == nil)
@@ -36,7 +40,9 @@ struct StoreAdBannerFeatureTests {
         let failureStore = TestStore(initialState: makeAdState()) {
             StoreAdBannerFeature()
         }
-        await failureStore.send(.loadReceived(.failure(error))) {
+        await failureStore.send(
+            .loadReceived(festivalId: "festival", result: .failure(error))
+        ) {
             $0.hasLoaded = true
         }
         #expect(failureStore.state.candidate == nil)
@@ -61,7 +67,9 @@ struct StoreAdBannerFeatureTests {
         await store.send(.load) {
             $0.isLoading = true
         }
-        await store.receive(.loadReceived(.success(candidate))) {
+        await store.receive(
+            .loadReceived(festivalId: "festival", result: .success(candidate))
+        ) {
             $0.isLoading = false
             $0.hasLoaded = true
             $0.candidate = candidate
@@ -104,7 +112,9 @@ struct StoreAdBannerFeatureTests {
         await store.send(.load) {
             $0.isLoading = true
         }
-        await store.receive(.loadReceived(.success(candidate))) {
+        await store.receive(
+            .loadReceived(festivalId: "festival", result: .success(candidate))
+        ) {
             $0.isLoading = false
             $0.hasLoaded = true
             $0.candidate = candidate
@@ -183,7 +193,7 @@ struct StoreAdBannerFeatureTests {
         let candidate = makeCandidate()
         let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
         let store = TestStore(
-            initialState: StoreAdBannerFeature.State(festivalId: "festival", userRole: .guest, appState: shared)
+            initialState: StoreAdBannerFeature.State(userRole: .guest, appState: shared)
         ) {
             StoreAdBannerFeature()
         } withDependencies: {
@@ -201,7 +211,9 @@ struct StoreAdBannerFeatureTests {
         shared.withLock { $0 = value }
         await store.send(.sponsorshipEligibilityChanged)
         await store.receive(.load) { $0.isLoading = true }
-        await store.receive(.loadReceived(.success(candidate))) {
+        await store.receive(
+            .loadReceived(festivalId: "festival", result: .success(candidate))
+        ) {
             $0.isLoading = false
             $0.hasLoaded = true
             $0.candidate = candidate
@@ -221,7 +233,7 @@ struct StoreAdBannerFeatureTests {
         let candidate = makeCandidate()
         let usecase = StoreAdBannerUsecaseSpy(candidate: candidate)
         let store = TestStore(
-            initialState: StoreAdBannerFeature.State(festivalId: "festival", userRole: .guest, appState: shared)
+            initialState: StoreAdBannerFeature.State(userRole: .guest, appState: shared)
         ) {
             StoreAdBannerFeature()
         } withDependencies: {
@@ -231,7 +243,9 @@ struct StoreAdBannerFeatureTests {
         store.exhaustivity = .off
 
         await store.send(.load)
-        await store.receive(.loadReceived(.success(candidate)))
+        await store.receive(
+            .loadReceived(festivalId: "festival", result: .success(candidate))
+        )
         value.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: .silver)
         shared.withLock { $0 = value }
         await store.send(.sponsorshipEligibilityChanged) {
@@ -246,6 +260,33 @@ struct StoreAdBannerFeatureTests {
 
         #expect(store.state.candidate == nil)
         #expect(await usecase.reportedImpressions.isEmpty)
+        await store.finish()
+    }
+
+    @Test("祭典切替後に旧祭典の取得結果が届いても表示候補にしない")
+    @MainActor
+    func ignoresBannerResultFromPreviousFestival() async {
+        let shared = Shared<AppState?>(value: AppStateFixture.state())
+        let store = TestStore(
+            initialState: StoreAdBannerFeature.State(userRole: .guest, appState: shared)
+        ) {
+            StoreAdBannerFeature()
+        }
+        store.exhaustivity = .off
+
+        shared.withLock { appState in
+            appState?.festivalState.festival = Festival(
+                id: "next-festival",
+                name: "Next Festival",
+                subname: "Next Festival",
+                base: Coordinate(latitude: 35, longitude: 139)
+            )
+        }
+        let candidate = makeCandidate()
+        await store.send(.loadReceived(festivalId: "festival", result: .success(candidate)))
+
+        #expect(store.state.candidate == nil)
+        #expect(!store.state.hasLoaded)
         await store.finish()
     }
 }
@@ -270,7 +311,6 @@ private func makeAdState() -> StoreAdBannerFeature.State {
         appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
     }
     return StoreAdBannerFeature.State(
-        festivalId: "festival",
         userRole: role,
         appState: Shared(value: appState)
     )

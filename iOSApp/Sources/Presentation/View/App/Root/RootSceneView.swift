@@ -154,9 +154,6 @@ public struct RootSceneView: View {
                 store.send(.sceneBecameActive)
             }
         }
-        .onChange(of: store.sponsorshipEntitlementContext) { _, _ in
-            store.send(.refreshSponsorshipEntitlement)
-        }
     }
 
     @ViewBuilder
