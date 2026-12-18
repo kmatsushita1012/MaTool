@@ -74,4 +74,57 @@ struct ConstantValuesTests {
         #expect(second.storeCreditProductId500 == "credit-500")
         #expect(second.storeCreditProductId1000 == "credit-1000")
     }
+
+    #if DEBUG
+        @Test("空のxcconfig値は未設定として扱う")
+        func emptyXCConfigValuesAreAbsent() {
+            let content = [
+                "FESTIVAL_ADMIN_ID =",
+                "FESTIVAL_ADMIN_PASSWORD =   ",
+                "DISTRICT_ADMIN_ID = district-id"
+            ].joined(separator: "\n")
+
+            #expect(optionalXCConfigValue(in: content, for: "FESTIVAL_ADMIN_ID") == nil)
+            #expect(optionalXCConfigValue(in: content, for: "FESTIVAL_ADMIN_PASSWORD") == nil)
+            #expect(optionalXCConfigValue(in: content, for: "DISTRICT_ADMIN_ID") == "district-id")
+            #expect(optionalXCConfigValue(in: content, for: "ADVERTISER_ID") == nil)
+        }
+
+        @Test("デバッグログインはIDとパスワードがそろった権限だけを表示する")
+        func debugLoginRolesRequireCompleteCredentials() {
+            let credentials = DebugLoginCredentials(
+                festivalAdminID: "festival-id",
+                festivalAdminPassword: "festival-password",
+                districtAdminID: "district-id",
+                districtAdminPassword: "",
+                advertiserID: nil,
+                advertiserPassword: "advertiser-password"
+            )
+
+            #expect(credentials.availableRoles == [.headquarter])
+            #expect(credentials.account(for: .district) == nil)
+            #expect(credentials.account(for: .advertiser) == nil)
+        }
+
+        @Test("各デバッグログイン権限は対応する認証情報を返す")
+        func debugLoginRolesReturnMatchingCredentials() {
+            let credentials = DebugLoginCredentials(
+                festivalAdminID: "festival-id",
+                festivalAdminPassword: "festival-password",
+                districtAdminID: "district-id",
+                districtAdminPassword: "district-password",
+                advertiserID: "advertiser@example.com",
+                advertiserPassword: "advertiser-password"
+            )
+
+            #expect(credentials.availableRoles == [.headquarter, .district, .advertiser])
+            #expect(credentials.account(for: .headquarter) == .init(id: "festival-id", password: "festival-password"))
+            #expect(credentials.account(for: .district) == .init(id: "district-id", password: "district-password"))
+            #expect(
+                credentials.account(for: .advertiser)
+                    == .init(id: "advertiser@example.com", password: "advertiser-password")
+            )
+            #expect(DebugLoginCredentials.empty.availableRoles.isEmpty)
+        }
+    #endif
 }

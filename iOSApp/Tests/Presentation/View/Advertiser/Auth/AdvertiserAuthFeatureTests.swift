@@ -71,4 +71,33 @@ struct AdvertiserAuthFeatureTests {
         }
         await store.finish()
     }
+
+    #if DEBUG
+        @Test("広告主デバッグログインは入力欄を使わず既存認証を実行する")
+        @MainActor
+        func debugSignInUsesAdvertiserAuthWithoutFillingFields() async {
+            let spy = AdvertiserAuthUsecaseSpy()
+            let credentials = DebugLoginCredentials(
+                advertiserID: "advertiser@example.com",
+                advertiserPassword: "test-password"
+            )
+            let store = TestStore(initialState: AdvertiserAuthFeature.State()) {
+                AdvertiserAuthFeature()
+            } withDependencies: {
+                $0.advertiserAuthUsecase = spy
+                $0.debugLoginCredentials = credentials
+            }
+
+            await store.send(.debugSignInTapped) {
+                $0.isLoading = true
+            }
+            await store.receive(.received(.success(.advertiser("owner")))) {
+                $0.isLoading = false
+            }
+            #expect(store.state.email.isEmpty)
+            #expect(store.state.password.isEmpty)
+            #expect(await spy.calls() == [.signIn("advertiser@example.com", "test-password")])
+            await store.finish()
+        }
+    #endif
 }

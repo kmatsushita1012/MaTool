@@ -64,3 +64,4 @@ xcrun simctl launch "${SIM_UDID}" StudioMK.FesTracking
 
 [permissions.project.filesystem.":workspace_roots"]
 "**/.env" = "deny"
+"**/.xcconfig" = "deny"

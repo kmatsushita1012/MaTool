@@ -26,6 +26,33 @@ struct SettingsFeatureTests {
             }
             await store.finish()
         }
+
+        @Test("広告主デバッグログインは既存の広告主認証Featureを起動する")
+        @MainActor
+        func advertiserDebugLoginStartsAdvertiserAuth() async {
+            let spy = AdvertiserAuthUsecaseSpy()
+            let credentials = DebugLoginCredentials(
+                advertiserID: "advertiser@example.com",
+                advertiserPassword: "test-password"
+            )
+            let store = TestStore(initialState: makeState()) {
+                SettingsFeature()
+            } withDependencies: {
+                $0.installTestSpies()
+                $0.advertiserAuthUsecase = spy
+                $0.debugLoginCredentials = credentials
+            }
+            store.exhaustivity = .off
+
+            await store.send(.loginTapped)
+            await store.send(.destination(.presented(.login(.debugLoginSelected(.advertiser)))))
+            #expect(store.state.destination?.advertiserAuth != nil)
+            await store.receive(.destination(.presented(.advertiserAuth(.debugSignInTapped))))
+            #expect(store.state.destination?.advertiserAuth?.email.isEmpty == true)
+            #expect(store.state.destination?.advertiserAuth?.password.isEmpty == true)
+            #expect(await spy.calls() == [.signIn("advertiser@example.com", "test-password")])
+            await store.finish()
+        }
     #endif
 
     @Test("町Pickerはorderの昇順で並ぶ")

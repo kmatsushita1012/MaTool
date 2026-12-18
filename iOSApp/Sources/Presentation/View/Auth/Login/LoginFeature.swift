@@ -44,6 +44,9 @@ struct LoginFeature {
         case binding(BindingAction<State>)
         case dismissTapped
         case signInTapped
+        #if DEBUG
+            case debugLoginSelected(DebugLoginCredentials.Role)
+        #endif
         case received(AppResult<SignInState>)
         case resetPasswordTapped
         case destination(PresentationAction<Destination.Action>)
@@ -51,6 +54,9 @@ struct LoginFeature {
 
     @Dependency(SignInUseCaseKey.self) var signInUseCase
     @Dependency(\.dismiss) var dismiss
+    #if DEBUG
+        @Dependency(\.debugLoginCredentials) private var debugLoginCredentials
+    #endif
 
     var body: some ReducerOf<LoginFeature> {
         BindingReducer()
@@ -62,11 +68,17 @@ struct LoginFeature {
                 guard !state.isLoading else { return .none }
                 loginLogger.info("signInTapped: starting sign-in effect")
                 state.isLoading = true
-                return .task(Action.received) {
-                    [id = state.id, password = state.password, appState = state.$appState] in
-                    try await signInUseCase(username: id, password: password, appState: appState)
-                }
-                .cancellable(id: LoginCancellationID.signIn, cancelInFlight: true)
+                return signInEffect(username: state.id, password: state.password, appState: state.$appState)
+            #if DEBUG
+                case .debugLoginSelected(let role):
+                    guard
+                        !state.isLoading,
+                        role != .advertiser,
+                        let account = debugLoginCredentials.account(for: role)
+                    else { return .none }
+                    state.isLoading = true
+                    return signInEffect(username: account.id, password: account.password, appState: state.$appState)
+            #endif
             case .dismissTapped:
                 return .dismiss
             case .resetPasswordTapped:
@@ -105,6 +117,13 @@ struct LoginFeature {
             }
         }
         .ifLet(\.$destination, action: \.destination)
+    }
+
+    private func signInEffect(username: String, password: String, appState: Shared<AppState?>) -> Effect<Action> {
+        .task(Action.received) {
+            try await signInUseCase(username: username, password: password, appState: appState)
+        }
+        .cancellable(id: LoginCancellationID.signIn, cancelInFlight: true)
     }
 }
 
