@@ -23,6 +23,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential \
             cmake \
+            curl \
             python3 \
             libssl-dev \
             libxml2-dev \
