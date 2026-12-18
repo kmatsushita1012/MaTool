@@ -213,6 +213,9 @@ actor HTTPClient: HTTPClientProtocol {
         }
 
         let response: Response = try await decodeResponse(from: data)
+        if method == "GET", !isCache {
+            invalidateCache(for: url)
+        }
         return response
     }
 
