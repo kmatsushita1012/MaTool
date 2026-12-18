@@ -148,11 +148,12 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         publicSponsorshipLoads.append(festivalId)
         if let publicSponsorshipsFailure { throw publicSponsorshipsFailure }
         if let publicSponsorshipsProvider { return try await publicSponsorshipsProvider(festivalId) }
-        return publicSponsorships ?? SponsorshipCreditsResponse(
-            festivalId: festivalId,
-            editionId: "edition",
-            credits: []
-        )
+        return publicSponsorships
+            ?? SponsorshipCreditsResponse(
+                festivalId: festivalId,
+                editionId: "edition",
+                credits: []
+            )
     }
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
         caches[festivalId]

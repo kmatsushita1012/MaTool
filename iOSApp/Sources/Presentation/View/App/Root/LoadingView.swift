@@ -66,7 +66,8 @@ struct SponsorshipCreditsGridLayout: Layout {
             rowHeight(in: subviews, at: row, columnWidth: columnWidth)
         }
         let rowCount = rowHeights.count
-        let height = rowHeights.prefix(rowCount).reduce(CGFloat.zero, +)
+        let height =
+            rowHeights.prefix(rowCount).reduce(CGFloat.zero, +)
             + CGFloat(max(rowCount - 1, 0)) * verticalSpacing
 
         return CGSize(width: width, height: height)
@@ -139,7 +140,8 @@ struct SponsorshipCreditsGridLayout: Layout {
     private func rowHeight(in subviews: Subviews, at row: Int, columnWidth: CGFloat) -> CGFloat {
         let leftHeight = subviews[row * 2].sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height
         let rightIndex = row * 2 + 1
-        let rightHeight = rightIndex < subviews.count
+        let rightHeight =
+            rightIndex < subviews.count
             ? subviews[rightIndex].sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height
             : 0
         return max(leftHeight, rightHeight)
