@@ -16,6 +16,7 @@ struct PublicRouteFeature {
 
     private enum CancelID {
         case toastDismissal
+        case routeLoad
     }
 
     @CasePathable
@@ -26,6 +27,7 @@ struct PublicRouteFeature {
     @CasePathable
     enum Replay: Equatable {
         case initial(Route.ID?)
+        case ready(Route.ID)
         case start
         case seek(Double)
         case stop
@@ -41,6 +43,7 @@ struct PublicRouteFeature {
         let districtId: District.ID
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
+        @ObservationStateIgnored var routeLoadGeneration = 0
         var appStateDistrict: District? {
             appState?.district(id: districtId)
         }
@@ -78,7 +81,7 @@ struct PublicRouteFeature {
         case onAppear
         case binding(BindingAction<State>)
         case selected(RouteEntry)
-        case routeLoaded(AppResult<RoutePack?>)
+        case routeLoaded(routeId: Route.ID, requestGeneration: Int, result: AppResult<RoutePack?>)
         case pointTapped(PointEntry)
         case locationTapped(FloatEntry)
         case userFocusTapped
@@ -110,8 +113,15 @@ struct PublicRouteFeature {
                     effects.append(toastDismissEffect())
                 }
                 if let routeId = state.selectedRouteId {
+                    state.routeLoadGeneration += 1
                     state.isRouteLoading = true
-                    effects.append(loadRouteEffect(routeId: routeId, appState: state.$appState))
+                    state.replay = .stop
+                    effects.append(
+                        loadRouteEffect(
+                            routeId: routeId,
+                            requestGeneration: state.routeLoadGeneration,
+                            appState: state.$appState
+                        ))
                 }
                 if let adBanner = state.adBanner,
                     !adBanner.isLoading,
@@ -125,21 +135,36 @@ struct PublicRouteFeature {
             case .selected(let entry):
                 state.$toast.withLock { $0 = nil }
                 state.selectedRouteId = entry.id
-                state.replay = .initial(entry.id)
+                state.routeLoadGeneration += 1
+                state.replay = .stop
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 state.isRouteLoading = true
                 return .merge(
                     .cancel(id: CancelID.toastDismissal),
-                    loadRouteEffect(routeId: entry.id, appState: state.$appState)
+                    loadRouteEffect(
+                        routeId: entry.id,
+                        requestGeneration: state.routeLoadGeneration,
+                        appState: state.$appState
+                    )
                 )
-            case .routeLoaded(.success(let pack)):
+            case .routeLoaded(let routeId, let requestGeneration, .success(let pack)):
+                guard requestGeneration == state.routeLoadGeneration,
+                    routeId == state.selectedRouteId
+                else { return .none }
                 state.isRouteLoading = false
-                guard let pack else { return .none }
-                guard pack.route.id == state.selectedRouteId else { return .none }
+                guard let pack, pack.route.id == routeId else {
+                    state.replay = .stop
+                    return .none
+                }
+                state.replay = .initial(routeId)
                 state.$mapRegion.withLock { $0 = makeRegion(state.points.map(\.coordinate)) }
                 return .none
-            case .routeLoaded(.failure(let error)):
+            case .routeLoaded(let routeId, let requestGeneration, .failure(let error)):
+                guard requestGeneration == state.routeLoadGeneration,
+                    routeId == state.selectedRouteId
+                else { return .none }
                 state.isRouteLoading = false
+                state.replay = .stop
                 state.$toast.withLock { $0 = .error(error.message, title: "ルートを取得できませんでした") }
                 return toastDismissEffect()
             case .pointTapped(let value):
@@ -156,8 +181,12 @@ struct PublicRouteFeature {
                 return toastDismissEffect()
             case .replayTapped:
                 if state.replay.isRunning {
-                    state.replay = .stop
-                } else {
+                    if let routeId = state.selectedRouteId {
+                        state.replay = .ready(routeId)
+                    } else {
+                        state.replay = .stop
+                    }
+                } else if state.isReplayEnable {
                     state.replay = .start
                 }
                 return .none
@@ -188,7 +217,10 @@ struct PublicRouteFeature {
                 }
                 return .none
             case .replayEnded:
-                state.replay = .stop
+                guard state.replay.isRunning, let routeId = state.selectedRouteId else {
+                    return .none
+                }
+                state.replay = .ready(routeId)
                 return .none
             case .adBanner:
                 return .none
@@ -207,10 +239,15 @@ struct PublicRouteFeature {
         .cancellable(id: CancelID.toastDismissal, cancelInFlight: true)
     }
 
-    private func loadRouteEffect(routeId: Route.ID, appState: Shared<AppState?>) -> Effect<Action> {
-        .task(Action.routeLoaded) {
+    private func loadRouteEffect(
+        routeId: Route.ID,
+        requestGeneration: Int,
+        appState: Shared<AppState?>
+    ) -> Effect<Action> {
+        .task({ .routeLoaded(routeId: routeId, requestGeneration: requestGeneration, result: $0) }) {
             try await loadRouteStateUseCase(routeId: routeId, appState: appState)
         }
+        .cancellable(id: CancelID.routeLoad, cancelInFlight: true)
     }
 }
 
@@ -258,7 +295,12 @@ extension PublicRouteFeature.State {
     }
 
     var isReplayEnable: Bool {
-        selected != nil
+        guard let selectedRouteId,
+            selected != nil,
+            !isRouteLoading,
+            replay.isPrepared(for: selectedRouteId)
+        else { return false }
+        return !points.isEmpty
     }
 
     fileprivate func initialToast(now: Date) -> MapToast? {
@@ -281,11 +323,24 @@ extension PublicRouteFeature.State {
 }
 
 extension PublicRouteFeature.Replay {
+    func isPrepared(for routeId: Route.ID) -> Bool {
+        switch self {
+        case let .initial(preparedRouteId):
+            preparedRouteId == routeId
+        case let .ready(preparedRouteId):
+            preparedRouteId == routeId
+        case .start, .seek:
+            true
+        case .stop:
+            false
+        }
+    }
+
     var isRunning: Bool {
         switch self {
         case .start, .seek:
             return true
-        case .stop, .initial:
+        case .stop, .initial, .ready:
             return false
         }
     }

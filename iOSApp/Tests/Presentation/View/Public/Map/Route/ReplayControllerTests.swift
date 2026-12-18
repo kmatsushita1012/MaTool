@@ -108,6 +108,25 @@ struct ReplayControllerTests {
         subject.stop()
     }
 
+    @Test("一時停止中にprepareすると古いAnnotationも破棄する")
+    func preparingAfterPauseClearsOldAnnotation() {
+        let subject = ReplayController(
+            name: "district", coords: [beginning, ending],
+            stepDistance: 1_000, interval: 3600
+        )
+        subject.start()
+        subject.pause()
+        #expect(subject.annotation != nil)
+
+        subject.prepare(coordinates: nil)
+
+        #expect(subject.state == .paused)
+        #expect(subject.annotation == nil)
+        #expect(subject.seekValue == 0)
+        subject.start()
+        #expect(subject.annotation == nil)
+    }
+
     @Test("座標をnilにすると再生を始めても旧ルートが使われない")
     func clearingCoordinatesRemovesOldRoute() {
         let subject = ReplayController(name: "district", coords: [beginning])
