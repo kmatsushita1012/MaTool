@@ -45,24 +45,48 @@ struct HTTPClientTests {
         #expect(request.value(forHTTPHeaderField: "Cache-Control") == "no-cache, no-store")
     }
 
-    @Test("更新成功後は既存キャッシュを無効化する")
-    func 更新後の無効化() async throws {
+    @Test("明示更新で古い匿名キャッシュを破棄し次の通常GETで再取得する")
+    func explicitRefreshInvalidatesStaleAnonymousCache() async throws {
         let (client, cache) = makeClient()
-        let url = try #require(URL(string: "https://cache-regression.test/routes/route-1"))
-        let cachedRequest = URLRequest(url: url)
-        let response = try #require(
-            HTTPURLResponse(
-                url: url,
-                statusCode: 200,
-                httpVersion: "HTTP/1.1",
-                headerFields: ["Cache-Control": "public, max-age=3600"]
-            ))
-        cache.storeCachedResponse(CachedURLResponse(response: response, data: Data("{}".utf8)), for: cachedRequest)
-        #expect(cache.cachedResponse(for: cachedRequest) != nil)
+        CacheTestURLProtocol.setResponseValues(["A", "B", "C"], for: "/routes/route-1")
+
+        let initial: Payload = try await client.get(path: "/routes/route-1", isCache: true)
+        #expect(initial.value == "A")
+
+        let staleRequest = try seedCache(
+            cache,
+            path: "/routes/route-1",
+            data: Data("{\"value\":\"A\"}".utf8)
+        )
+        #expect(cache.cachedResponse(for: staleRequest) != nil)
+
+        let refreshed: Payload = try await client.get(path: "/routes/route-1", isCache: false)
+        #expect(refreshed.value == "B")
+        #expect(cache.cachedResponse(for: staleRequest) == nil)
+
+        let subsequent: Payload = try await client.get(path: "/routes/route-1", isCache: true)
+        #expect(subsequent.value == "C")
+        let refreshedCache = try #require(cache.cachedResponse(for: staleRequest))
+        let cachedPayload = try JSONDecoder().decode(Payload.self, from: refreshedCache.data)
+        #expect(cachedPayload == subsequent)
+        #expect(CacheTestURLProtocol.recordedRequests().count == 3)
+    }
+
+    @Test("更新成功後は対象URLだけを無効化する")
+    func 更新後の対象URLだけを無効化() async throws {
+        let (client, cache) = makeClient()
+        let target = try seedCache(cache, path: "/routes/route-1")
+        let unrelated = try seedCache(cache, path: "/routes/route-2")
+        let collection = try seedCache(cache, path: "/v2/districts/district-1/routes?year=2026")
+        #expect(cache.cachedResponse(for: target) != nil)
+        #expect(cache.cachedResponse(for: unrelated) != nil)
+        #expect(cache.cachedResponse(for: collection) != nil)
 
         let _: Payload = try await client.put(path: "/routes/route-1", body: Payload(value: "updated"))
 
-        #expect(cache.cachedResponse(for: cachedRequest) == nil)
+        #expect(cache.cachedResponse(for: target) == nil)
+        #expect(cache.cachedResponse(for: unrelated) != nil)
+        #expect(cache.cachedResponse(for: collection) != nil)
     }
 
     @Test("APIのDateはUnix秒で送受信する")
@@ -206,18 +230,55 @@ struct HTTPClientTests {
         }
         return (client, cache)
     }
+
+    private func seedCache(
+        _ cache: URLCache,
+        path: String,
+        data: Data = Data("{}".utf8)
+    ) throws -> URLRequest {
+        let url = try #require(URL(string: "https://cache-regression.test\(path)"))
+        let request = URLRequest(url: url)
+        let response = try #require(
+            HTTPURLResponse(
+                url: url,
+                statusCode: 200,
+                httpVersion: "HTTP/1.1",
+                headerFields: ["Cache-Control": "private, max-age=3600", "Vary": "Authorization"]
+            ))
+        cache.storeCachedResponse(CachedURLResponse(response: response, data: data), for: request)
+        return request
+    }
 }
 
 private final class CacheTestURLProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var requests: [URLRequest] = []
     private static var requestBodies: [Data?] = []
+    private static var responseValuesByPath: [String: [String]] = [:]
 
     static func reset() {
         lock.lock()
         defer { lock.unlock() }
         requests = []
         requestBodies = []
+        responseValuesByPath = [:]
+    }
+
+    static func setResponseValues(_ values: [String], for path: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        responseValuesByPath[path] = values
+    }
+
+    private static func responseValue(for path: String, authenticated: Bool) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        if var values = responseValuesByPath[path], !values.isEmpty {
+            let value = values.removeFirst()
+            responseValuesByPath[path] = values
+            return value
+        }
+        return authenticated ? "signed-in" : "guest"
     }
 
     static func recordedRequests() -> [URLRequest] {
@@ -257,7 +318,10 @@ private final class CacheTestURLProtocol: URLProtocol {
         } else if request.url?.path == "/locations" {
             data = Data("{\"timestamp\":1700000000}".utf8)
         } else {
-            let value = request.value(forHTTPHeaderField: "Authorization") == nil ? "guest" : "signed-in"
+            let value = Self.responseValue(
+                for: request.url?.path ?? "",
+                authenticated: request.value(forHTTPHeaderField: "Authorization") != nil
+            )
             data = Data("{\"value\":\"\(value)\"}".utf8)
         }
         let statusCode: Int
@@ -276,13 +340,16 @@ private final class CacheTestURLProtocol: URLProtocol {
                 url: url,
                 statusCode: statusCode,
                 httpVersion: "HTTP/1.1",
-                headerFields: ["Cache-Control": "public, max-age=3600"]
+                headerFields: ["Cache-Control": "private, max-age=3600", "Vary": "Authorization"]
             )
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .allowed)
+        let cacheStoragePolicy: URLCache.StoragePolicy =
+            request
+                .value(forHTTPHeaderField: "Cache-Control")?.contains("no-store") == true ? .notAllowed : .allowed
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: cacheStoragePolicy)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }

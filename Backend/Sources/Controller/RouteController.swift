@@ -34,7 +34,11 @@ struct RouteController: RouteControllerProtocol {
         let id = try request.parameter("routeId", as: String.self)
         let user = request.user ?? .guest
         let result = try await usecase.get(id: id, user: user)
-        return try .success(result)
+        let cachePolicy: ResponseCachePolicy =
+            request.isAnonymous
+            ? .privateCache(maxAge: ResponseCachePolicy.routeMaxAge)
+            : .noStore
+        return try .success(result, cachePolicy: cachePolicy, varyByAuthorization: true)
     }
 
     func query(_ request: Request, next: Handler) async throws -> Response {
@@ -55,7 +59,11 @@ struct RouteController: RouteControllerProtocol {
         }
         let user = request.user ?? .guest
         let result = try await usecase.query(by: districtId, type: type, user: user)
-        return try .success(result)
+        let cachePolicy: ResponseCachePolicy =
+            request.isAnonymous
+            ? .privateCache(maxAge: ResponseCachePolicy.routeMaxAge)
+            : .noStore
+        return try .success(result, cachePolicy: cachePolicy, varyByAuthorization: true)
     }
 
     func history(_ request: Request, next: Handler) async throws -> Response {
@@ -64,7 +72,7 @@ struct RouteController: RouteControllerProtocol {
             throw Error.badRequest("Editionの指定が必要です。")
         }
         let result = try await usecase.history(districtId: districtId, before: editionId, user: request.user ?? .guest)
-        return try .success(result)
+        return try .success(result, varyByAuthorization: true)
     }
 
     func post(_ request: Request, next: Handler) async throws -> Response {

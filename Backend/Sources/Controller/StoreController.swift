@@ -18,7 +18,7 @@ struct StoreController: StoreControllerProtocol {
 
     func owned(_ request: Request, next: Handler) async throws -> Response {
         let result = try await usecase.storesOwned(by: request.user ?? .guest)
-        return try .success(result)
+        return try .success(result, varyByAuthorization: true)
     }
 
     func create(_ request: Request, next: Handler) async throws -> Response {
@@ -31,7 +31,7 @@ struct StoreController: StoreControllerProtocol {
     func get(_ request: Request, next: Handler) async throws -> Response {
         let storeId = try request.parameter("storeId", as: String.self)
         let result = try await usecase.get(id: storeId, user: request.user ?? .guest)
-        return try .success(result)
+        return try .success(result, varyByAuthorization: true)
     }
 
     func put(_ request: Request, next: Handler) async throws -> Response {

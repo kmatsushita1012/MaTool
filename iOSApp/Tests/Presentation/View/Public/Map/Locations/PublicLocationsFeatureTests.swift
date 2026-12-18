@@ -86,7 +86,7 @@ struct PublicLocationsFeatureTests {
         #expect(abs(region.span.longitudeDelta - 4.4) < 0.000001)
         await store.finish()
     }
-    @Test("位置配信一覧の更新操作は祭典IDをUseCaseに渡して更新完了を受け取る")
+    @Test("位置配信一覧の明示更新は祭典IDを強制再取得へ渡す")
     @MainActor
     func reloadTappedCallsFetchLocationUseCase() async {
         let fixture = LocationMapFixture(locations: [
@@ -105,7 +105,7 @@ struct PublicLocationsFeatureTests {
         await store.receive(.reloadReceived(.success([])))
         #expect(store.state.mapRegion.center.latitude == 35)
         #expect(store.state.mapRegion.center.longitude == 139)
-        #expect(await spy.festivalIDs == [fixture.festival.id])
+        #expect(await spy.refreshedFestivalIDs == [fixture.festival.id])
         await store.finish()
     }
 

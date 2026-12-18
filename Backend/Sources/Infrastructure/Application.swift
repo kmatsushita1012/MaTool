@@ -130,7 +130,14 @@ final class Application: @unchecked Sendable {
 
         @Sendable func makeLayerChain(_ index: Int) -> Handler {
             guard index < layers.count else {
-                return { _ in Response(statusCode: 404, headers: [:], body: "Not Found") }
+                return {
+                    _ in
+                    Response(
+                        statusCode: 404,
+                        headers: ["Cache-Control": ResponseCachePolicy.noStore.cacheControl],
+                        body: "Not Found"
+                    )
+                }
             }
 
             let layer = layers[index]

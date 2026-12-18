@@ -25,6 +25,8 @@ struct EditionControllerTest {
         let response = try await subject.query(request: request, next: next)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(try EditionListResponse.from(response.body) == expected)
         #expect(receivedFestivalId == "festival-1")
         #expect(receivedUser == .headquarter("festival-1"))
@@ -51,6 +53,7 @@ struct EditionControllerTest {
         let response = try await subject.create(request: request, next: next)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(try EditionPack.from(response.body) == expected)
         #expect(receivedYear == 2027)
     }

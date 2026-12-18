@@ -28,7 +28,10 @@ struct LocationUsecaseTest {
 
         let result = try await subject.query(by: festivalId, user: UserRole.guest, now: now)
 
-        #expect(result == [location])
+        #expect(result.value == [location])
+        #expect(
+            result.nextVisibilityTransition
+                == LocationPublicAccess.publicRange(for: period.date, periods: [period])?.upperBound)
         #expect(repository.queryCallCount == 1)
     }
 
@@ -45,7 +48,7 @@ struct LocationUsecaseTest {
 
         let result = try await subject.query(by: "festival-1", user: .guest, now: now)
 
-        #expect(result.isEmpty)
+        #expect(result.value.isEmpty)
         #expect(repository.queryCallCount == 0)
     }
 
@@ -62,7 +65,7 @@ struct LocationUsecaseTest {
 
         let result = try await subject.query(by: "festival-1", user: .district("district-1"), now: now)
 
-        #expect(result == [location])
+        #expect(result.value == [location])
         #expect(repository.getCallCount == 1)
     }
 
@@ -81,7 +84,7 @@ struct LocationUsecaseTest {
 
         let result = try await subject.query(by: district.festivalId, user: .district(district.id), now: now)
 
-        #expect(result.isEmpty)
+        #expect(result.value.isEmpty)
         #expect(repository.getCallCount == 1)
         #expect(districtRepository.getCallCount == 1)
     }
@@ -102,7 +105,7 @@ struct LocationUsecaseTest {
 
         let result = try await subject.get(districtId: district.id, user: .guest, now: now)
 
-        #expect(result == nil)
+        #expect(result.value == nil)
         #expect(repository.getCallCount == 0)
     }
 

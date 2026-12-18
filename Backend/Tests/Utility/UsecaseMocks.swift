@@ -175,8 +175,8 @@ final class RouteUsecaseMock: RouteUsecaseProtocol, @unchecked Sendable {
 
 final class LocationUsecaseMock: LocationUsecaseProtocol, @unchecked Sendable {
     init(
-        queryHandler: ((String, UserRole, Date) throws -> [FloatLocation])? = nil,
-        getHandler: ((String, UserRole, Date) throws -> FloatLocation?)? = nil,
+        queryHandler: ((String, UserRole, Date) throws -> LocationVisibilityResult<[FloatLocation]>)? = nil,
+        getHandler: ((String, UserRole, Date) throws -> LocationVisibilityResult<FloatLocation?>)? = nil,
         putHandler: ((FloatLocation, UserRole) throws -> FloatLocation)? = nil,
         deleteHandler: ((String, UserRole) throws -> Void)? = nil
     ) {
@@ -187,16 +187,18 @@ final class LocationUsecaseMock: LocationUsecaseProtocol, @unchecked Sendable {
     }
 
     private(set) var queryCallCount = 0
-    private let queryHandler: ((String, UserRole, Date) throws -> [FloatLocation])?
-    func query(by festivalId: String, user: UserRole, now: Date) async throws -> [FloatLocation] {
+    private let queryHandler: ((String, UserRole, Date) throws -> LocationVisibilityResult<[FloatLocation]>)?
+    func query(by festivalId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<
+        [FloatLocation]
+    > {
         queryCallCount += 1
         guard let queryHandler else { throw TestError.unimplemented }
         return try queryHandler(festivalId, user, now)
     }
 
     private(set) var getCallCount = 0
-    private let getHandler: ((String, UserRole, Date) throws -> FloatLocation?)?
-    func get(districtId: String, user: UserRole, now: Date) async throws -> FloatLocation? {
+    private let getHandler: ((String, UserRole, Date) throws -> LocationVisibilityResult<FloatLocation?>)?
+    func get(districtId: String, user: UserRole, now: Date) async throws -> LocationVisibilityResult<FloatLocation?> {
         getCallCount += 1
         guard let getHandler else { throw TestError.unimplemented }
         return try getHandler(districtId, user, now)

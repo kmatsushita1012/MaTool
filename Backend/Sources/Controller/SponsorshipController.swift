@@ -31,10 +31,10 @@ struct SponsorshipController: SponsorshipControllerProtocol {
     }
 
     func advertiserSponsorships(_ request: Request, next: Handler) async throws -> Response {
-        try .privateSuccess(await usecase.advertiserSponsorships(user: request.user ?? .guest))
+        try .success(await usecase.advertiserSponsorships(user: request.user ?? .guest), varyByAuthorization: true)
     }
 
     func advertiserPurchases(_ request: Request, next: Handler) async throws -> Response {
-        try .privateSuccess(await usecase.advertiserPurchases(user: request.user ?? .guest))
+        try .success(await usecase.advertiserPurchases(user: request.user ?? .guest), varyByAuthorization: true)
     }
 }

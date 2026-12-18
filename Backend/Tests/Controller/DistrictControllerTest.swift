@@ -20,6 +20,7 @@ struct DistrictControllerTest {
         let actual = try DistrictPack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=43200")
         #expect(actual == expected)
         #expect(lastCalledId == "district-1")
     }
@@ -42,6 +43,8 @@ struct DistrictControllerTest {
         let actual = try [District].from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=3600")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == expected)
         #expect(lastCalledFestivalId == "festival-1")
         #expect(lastCalledUser == .guest)

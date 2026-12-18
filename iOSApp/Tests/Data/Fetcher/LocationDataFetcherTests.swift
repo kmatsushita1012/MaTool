@@ -5,8 +5,8 @@ import Testing
 @testable import iOSApp
 
 struct LocationDataFetcherTests {
-    @Test("現在地一覧は祭典スコープで非キャッシュのGETを行う")
-    func fetchLocationsDisablesCaching() async throws {
+    @Test("現在地一覧はHTTPのキャッシュ規則に従うGETを行う")
+    func fetchLocationsUsesProtocolCaching() async throws {
         let location = FloatLocation(
             id: "loc", districtId: "district",
             coordinate: Coordinate(latitude: 35, longitude: 139),
@@ -25,7 +25,24 @@ struct LocationDataFetcherTests {
         let request = try #require(await spy.calls().first)
         #expect(request.path == "/festivals/festival/locations")
         #expect(request.method == "GET")
-        #expect(request.isCache == false)
+        #expect(request.isCache)
+    }
+
+    @Test("現在地一覧の明示更新はキャッシュを迂回する")
+    func refreshLocationsDisablesCaching() async throws {
+        let spy = RecordingHTTPClientSpy(responseJSON: "[]")
+        let result = try await withDependencies {
+            $0.installTestSpies()
+            $0[HTTPClientKey.self] = spy
+            $0.authProvider = tokenProvidingAuthProvider()
+        } operation: {
+            try await LocationDataFetcher().refreshAll(festivalId: "festival")
+        }
+
+        #expect(result.isEmpty)
+        let request = try #require(await spy.calls().first)
+        #expect(request.path == "/festivals/festival/locations")
+        #expect(!request.isCache)
     }
 
     @Test("地区の位置情報を取得し、存在しない場合のnilも保持する")
@@ -43,7 +60,7 @@ struct LocationDataFetcherTests {
         #expect(result == nil)
         let request = try #require(await spy.calls().first)
         #expect(request.path == "/districts/district/locations")
-        #expect(request.isCache == false)
+        #expect(request.isCache)
     }
 
     @Test("位置更新はPUT本文・トークンを使用し、削除はDELETEを使用する")
