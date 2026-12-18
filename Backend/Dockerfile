@@ -1,7 +1,7 @@
 # ============================
 # Stage 1: Build Swift Lambda binary (AL2023)
 # ============================
-FROM swift:6.3.3-amazonlinux2023 AS dependencies
+FROM swift:6.4.4-amazonlinux2023@sha256:b253a10eacfb53fd9edc8a029b8dae0afa5f18d896aac1f83c30ffbe6087942c AS dependencies
 
 # 必要なツールとライブラリをインストール
 RUN dnf update -y && \
@@ -18,17 +18,6 @@ RUN dnf update -y && \
     && dnf clean all
 
 WORKDIR /workspace
-
-# SQLite ソースを取得して snapshot 有効でビルド
-RUN curl -L -O https://www.sqlite.org/2026/sqlite-autoconf-3510200.tar.gz && \
-    tar xzf sqlite-autoconf-3510200.tar.gz && \
-    cd sqlite-autoconf-3510200 && \
-    CFLAGS="-DSQLITE_ENABLE_SNAPSHOT" ./configure --prefix=/usr/local --disable-shared && \
-    make && make install
-
-# パスにインストールディレクトリを追加
-ENV PATH="/usr/local/bin:${PATH}"
-ENV LD_LIBRARY_PATH="/usr/local/lib"
 
 # 依存定義だけを先にコピーし、ソース変更で依存解決レイヤーを無効化しない。
 COPY Shared/Package.swift Shared/Package.resolved ./Shared/
@@ -53,13 +42,12 @@ RUN mkdir -p Backend/Sources Backend/Tests Backend/Bootstrap && \
         'import Dependencies' \
         'import AWSLambdaRuntime' \
         'import AWSLambdaEvents' \
-        'import ServiceLifecycle' \
         '@main struct DependencyPrebuild { static func main() {} }' \
         > Backend/Sources/__DependencyPrebuild.swift
 
 WORKDIR /workspace/Backend
 # Package.swiftが宣言する依存一式を、変更頻度の低いDockerレイヤーで事前ビルド。
-RUN swift build -c release --static-swift-stdlib
+RUN swift build --jobs 2 -c release --static-swift-stdlib
 
 # キャッシュには依存のビルドまでを保存し、頻繁に変わるBackend本体は含めない。
 FROM dependencies AS build
@@ -70,7 +58,7 @@ COPY Backend/Sources ./Backend/Sources
 COPY Backend/scripts/bootstrap ./Backend/scripts/bootstrap
 WORKDIR /workspace/Backend
 RUN rm Sources/__DependencyPrebuild.swift && \
-    swift build -c release --static-swift-stdlib
+    swift build --jobs 2 -c release --static-swift-stdlib
 
 RUN ls -lh .build/release/Backend
 # デバッグシンボルを削除してサイズ圧縮
@@ -89,7 +77,7 @@ RUN mkdir -p /workspace/lambda/lib && \
 # ============================
 # Stage 2: Lambda Runtime (AL2023)
 # ============================
-FROM public.ecr.aws/lambda/provided:al2023
+FROM public.ecr.aws/lambda/provided:al2023@sha256:fd2a64e55aae942494611d77d7517aa56688ce069da1bcd66c502422a733706d
 
 # Lambda 配布物一式をコピー
 COPY --from=build /workspace/lambda /var/task

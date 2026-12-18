@@ -4,6 +4,69 @@ import Testing
 @testable import Backend
 
 struct AppStoreClientTest {
+    @Test("購入JWTの巨大整数ヘッダーはJWTKitの解析前に拒否する")
+    func rejectsUnsafePurchaseHeaderBeforeJWTKitParsing() async {
+        let signedTransactionInfo = "eyJhbGciOiJIUzI1NiIsIngiOjFlMzAwfQ.eyJzdWIiOiIxMjMifQ.invalid"
+
+        await #expect(throws: Error.badRequest("Apple の購入署名の形式が不正です。")) {
+            try await AppStoreClient().verifyPurchase(signedTransactionInfo: signedTransactionInfo)
+        }
+    }
+
+    @Test("通知JWTの巨大整数ヘッダーはJWTKitの解析前に拒否する")
+    func rejectsUnsafeNotificationHeaderBeforeJWTKitParsing() async {
+        let signedPayload = "eyJhbGciOiJIUzI1NiIsIngiOjFlMzAwfQ.eyJzdWIiOiIxMjMifQ.invalid"
+
+        await #expect(throws: Error.badRequest("Apple の通知署名の形式が不正です。")) {
+            try await AppStoreClient().verifyNotification(signedPayload: signedPayload)
+        }
+    }
+
+    @Test("JWTヘッダー文字列内の数字は許可し、JSON数値は拒否する")
+    func validatesJSONNumbersOutsideHeaderStrings() throws {
+        let header = Data(#"{"alg":"ES256","kid":"key-\"123","x5c":["cert-456"]}"#.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        let validSignedData = "\(header).eyJzdWIiOiIxMjMifQ.signature"
+        let unsafeSignedData = "eyJhbGciOiJIUzI1NiIsIngiOjFlMzAwfQ.eyJzdWIiOiIxMjMifQ.invalid"
+
+        #expect(AppStoreSignedDataHeaderValidator.isSafe(validSignedData))
+        #expect(!AppStoreSignedDataHeaderValidator.isSafe(unsafeSignedData))
+    }
+
+    @Test("JWTヘッダーはコンパクト形式とサイズ上限を満たす必要がある")
+    func rejectsMalformedOrOversizedSignedDataHeader() {
+        let oversizedHeader = String(
+            repeating: "A", count: AppStoreSignedDataHeaderValidator.maximumEncodedHeaderLength + 1)
+        #expect(!AppStoreSignedDataHeaderValidator.isSafe("not-a-jws"))
+        #expect(!AppStoreSignedDataHeaderValidator.isSafe("\(oversizedHeader).payload.signature"))
+    }
+
+    @Test("JWTヘッダーの深くネストした配列・オブジェクトはJWTKitの解析前に拒否する")
+    func rejectsDeeplyNestedJSONContainersBeforeJWTKitParsing() async {
+        let nestingDepth = AppStoreSignedDataHeaderValidator.maximumJSONNestingDepth
+        let nestedArray =
+            String(repeating: "[", count: nestingDepth) + "null"
+            + String(repeating: "]", count: nestingDepth)
+        let nestedObject =
+            String(repeating: "{\"x\":", count: nestingDepth) + "null"
+            + String(repeating: "}", count: nestingDepth)
+        let headers = [
+            "{\"alg\":\"ES256\",\"x\":\(nestedArray)}",
+            "{\"alg\":\"ES256\",\"x\":\(nestedObject)}"
+        ]
+
+        for headerJSON in headers {
+            let signedData = makeSignedData(headerJSON: headerJSON)
+            #expect(!AppStoreSignedDataHeaderValidator.isSafe(signedData))
+            await #expect(throws: Error.badRequest("Apple の購入署名の形式が不正です。")) {
+                try await AppStoreClient().verifyPurchase(signedTransactionInfo: signedData)
+            }
+        }
+    }
+
     @Test("検証済み取引は系列・期限を保持しappAccountTokenなしのSilverを表せる")
     func verifiedPurchaseSupportsAnonymousSubscription() {
         let expiresAt = Date(timeIntervalSince1970: 2_000)
@@ -32,8 +95,8 @@ struct AppStoreClientTest {
         let transaction = verifiedTransaction(appAccountToken: token)
         let renewalInfo = verifiedRenewalInfo(gracePeriodExpiresAt: gracePeriodExpiresAt)
         let verifier = AppStoreSignedDataVerifierSpy(
-            transactionResults: ["transaction-jws": .valid(transaction)],
-            renewalInfoResults: ["renewal-jws": .valid(renewalInfo)]
+            transactionResults: [signedTransactionJWS: .valid(transaction)],
+            renewalInfoResults: [signedRenewalJWS: .valid(renewalInfo)]
         )
 
         let purchases = try await verifiedSubscriptions(response: statusResponse(), verifier: verifier)
@@ -44,23 +107,53 @@ struct AppStoreClientTest {
         #expect(purchase.originalTransactionId == "series-1")
         #expect(purchase.expiresAt == Date(timeIntervalSince1970: 1_000))
         #expect(purchase.entitlementExpiresAt == gracePeriodExpiresAt)
-        #expect(await verifier.signedTransactions == ["transaction-jws"])
-        #expect(await verifier.signedRenewalInfos == ["renewal-jws"])
+        #expect(await verifier.signedTransactions == [signedTransactionJWS])
+        #expect(await verifier.signedRenewalInfos == [signedRenewalJWS])
+    }
+
+    @Test("購読状態の取引ヘッダーを検証器より先に検査する")
+    func verifiedSubscriptionsRejectsUnsafeTransactionHeaderBeforeVerifier() async throws {
+        let unsafeTransactionJWS = "eyJhbGciOiJIUzI1NiIsIngiOjFlMzAwfQ.eyJzdWIiOiIxMjMifQ.invalid"
+        let verifier = AppStoreSignedDataVerifierSpy(transactionResults: [:], renewalInfoResults: [:])
+
+        await #expect(throws: Error.internalServerError("Apple の現在の購入情報の形式が不正です。")) {
+            _ = try await verifiedSubscriptions(
+                response: statusResponse(signedTransactionInfo: unsafeTransactionJWS), verifier: verifier)
+        }
+
+        #expect(await verifier.signedTransactions.isEmpty)
+    }
+
+    @Test("猶予期間ヘッダーを検証器より先に検査する")
+    func verifiedSubscriptionsRejectsUnsafeRenewalHeaderBeforeVerifier() async throws {
+        let unsafeRenewalJWS = "eyJhbGciOiJIUzI1NiIsIngiOjFlMzAwfQ.eyJzdWIiOiIxMjMifQ.invalid"
+        let verifier = AppStoreSignedDataVerifierSpy(
+            transactionResults: [signedTransactionJWS: .valid(verifiedTransaction())],
+            renewalInfoResults: [:]
+        )
+
+        await #expect(throws: Error.internalServerError("Apple の猶予期間情報の形式が不正です。")) {
+            _ = try await verifiedSubscriptions(
+                response: statusResponse(signedRenewalInfo: unsafeRenewalJWS), verifier: verifier)
+        }
+
+        #expect(await verifier.signedRenewalInfos.isEmpty)
     }
 
     @Test("Billing Grace Periodの署名検証失敗を資格付与に使わない")
     func verifiedSubscriptionsRejectsInvalidRenewalJWS() async throws {
         let verifier = AppStoreSignedDataVerifierSpy(
-            transactionResults: ["transaction-jws": .valid(verifiedTransaction())],
+            transactionResults: [signedTransactionJWS: .valid(verifiedTransaction())],
             renewalInfoResults: [:]
         )
+        let invalidRenewalJWS = makeSignedData(headerJSON: #"{"alg":"ES256","kid":"invalid"}"#)
 
         await #expect(throws: Error.internalServerError("Apple の猶予期間情報を検証できませんでした。")) {
             _ = try await verifiedSubscriptions(
-                response: statusResponse(signedRenewalInfo: "invalid-renewal-jws"), verifier: verifier)
+                response: statusResponse(signedRenewalInfo: invalidRenewalJWS), verifier: verifier)
         }
 
-        #expect(await verifier.signedRenewalInfos == ["invalid-renewal-jws"])
+        #expect(await verifier.signedRenewalInfos == [invalidRenewalJWS])
     }
 
     @Test("Billing Grace Periodの署名済み系列または環境が異なれば拒否する")
@@ -72,8 +165,8 @@ struct AppStoreClientTest {
 
         for renewal in renewals {
             let verifier = AppStoreSignedDataVerifierSpy(
-                transactionResults: ["transaction-jws": .valid(verifiedTransaction())],
-                renewalInfoResults: ["renewal-jws": .valid(renewal)]
+                transactionResults: [signedTransactionJWS: .valid(verifiedTransaction())],
+                renewalInfoResults: [signedRenewalJWS: .valid(renewal)]
             )
 
             await #expect(throws: Error.conflict("Apple の猶予期間情報が購入情報と一致しません。")) {
@@ -86,8 +179,8 @@ struct AppStoreClientTest {
     func verifiedSubscriptionsRejectsMissingGracePeriodExpiry() async throws {
         let renewalInfo = verifiedRenewalInfo(gracePeriodExpiresAt: nil)
         let verifier = AppStoreSignedDataVerifierSpy(
-            transactionResults: ["transaction-jws": .valid(verifiedTransaction())],
-            renewalInfoResults: ["renewal-jws": .valid(renewalInfo)]
+            transactionResults: [signedTransactionJWS: .valid(verifiedTransaction())],
+            renewalInfoResults: [signedRenewalJWS: .valid(renewalInfo)]
         )
 
         await #expect(throws: Error.conflict("Apple の猶予期間情報が購入情報と一致しません。")) {
@@ -113,12 +206,12 @@ struct AppStoreClientTest {
         let expiresAt = Date(timeIntervalSince1970: 3_000)
         let transaction = verifiedTransaction(expiresAt: expiresAt)
         let verifier = AppStoreSignedDataVerifierSpy(
-            transactionResults: ["transaction-jws": .valid(transaction)],
+            transactionResults: [signedTransactionJWS: .valid(transaction)],
             renewalInfoResults: [:]
         )
 
         let purchases = try await verifiedSubscriptions(
-            response: statusResponse(status: .active, signedRenewalInfo: nil), verifier: verifier)
+            response: statusResponse(status: .active, includeRenewalInfo: false), verifier: verifier)
 
         #expect(purchases.first?.expiresAt == expiresAt)
         #expect(purchases.first?.entitlementExpiresAt == expiresAt)
@@ -133,6 +226,23 @@ struct AppStoreClientTest {
 
         #expect(types == [.subscribed, .didRenew, .refund, .refundReversed])
         #expect(types.allSatisfy { $0 != .other })
+    }
+
+    private func makeSignedData(headerJSON: String) -> String {
+        let encodedHeader = Data(headerJSON.utf8)
+            .base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+        return "\(encodedHeader).eyJzdWIiOiIxMjMifQ.signature"
+    }
+
+    private var signedTransactionJWS: String {
+        makeSignedData(headerJSON: #"{"alg":"ES256","kid":"transaction"}"#)
+    }
+
+    private var signedRenewalJWS: String {
+        makeSignedData(headerJSON: #"{"alg":"ES256","kid":"renewal"}"#)
     }
 
     private func verifiedSubscriptions(
@@ -158,7 +268,9 @@ struct AppStoreClientTest {
     private func statusResponse(
         status: Status = .billingGracePeriod,
         bundleId: String = "com.example",
-        signedRenewalInfo: String? = "renewal-jws"
+        signedTransactionInfo: String? = nil,
+        signedRenewalInfo: String? = nil,
+        includeRenewalInfo: Bool = true
     ) -> StatusResponse {
         StatusResponse(
             environment: .sandbox,
@@ -171,8 +283,8 @@ struct AppStoreClientTest {
                         LastTransactionsItem(
                             status: status,
                             originalTransactionId: "series-1",
-                            signedTransactionInfo: "transaction-jws",
-                            signedRenewalInfo: signedRenewalInfo
+                            signedTransactionInfo: signedTransactionInfo ?? signedTransactionJWS,
+                            signedRenewalInfo: includeRenewalInfo ? (signedRenewalInfo ?? signedRenewalJWS) : nil
                         )
                     ]
                 )

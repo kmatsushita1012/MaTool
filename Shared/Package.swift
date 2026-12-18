@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 
 import PackageDescription
 
@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "Shared", targets: ["Shared"])
     ],
     dependencies: [
-        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0")
+        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.11.1")
     ],
     targets: [
         .target(

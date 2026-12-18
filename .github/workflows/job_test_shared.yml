@@ -8,7 +8,7 @@ jobs:
     name: Run Shared Tests
     runs-on: ubuntu-24.04
     container:
-      image: swift:6.3.3-noble
+      image: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
     defaults:
       run:
         shell: bash
@@ -56,5 +56,5 @@ jobs:
             --title Shared \
             --platform Linux \
             --device "GitHub Actions Runner" \
-            --os-version "Ubuntu 24.04 / Swift 6.3.3" \
+            --os-version "Ubuntu 24.04 / Swift 6.4.4" \
             --test-outcome "${{ steps.test.outcome }}"
