@@ -84,14 +84,19 @@ struct SponsorshipCreditsContentView: View {
                 }
             }
 
-            ForEach(SponsorshipPlan.allCasesForCredits, id: \.self) { plan in
-                let planCredits = credits.filter { $0.plan == plan }
-                if !planCredits.isEmpty {
-                    Section(plan.creditsTitle) {
-                        ForEach(planCredits) { credit in
-                            Text(credit.name)
-                        }
-                    }
+            creditsSection(for: .platinum)
+            creditsSection(for: .gold)
+            creditsSection(for: .silver)
+        }
+    }
+
+    @ViewBuilder
+    private func creditsSection(for plan: SponsorshipPlan) -> some View {
+        let planCredits = credits.filter { $0.plan == plan }
+        if !planCredits.isEmpty {
+            Section(plan.creditsTitle) {
+                ForEach(planCredits, id: \.id) { credit in
+                    Text(credit.name)
                 }
             }
         }
@@ -114,8 +119,6 @@ struct SponsorshipCreditsContentView: View {
 }
 
 private extension SponsorshipPlan {
-    static var allCasesForCredits: [Self] { [.platinum, .gold, .silver] }
-
     var creditsTitle: String {
         switch self {
         case .platinum: "Platinum"
