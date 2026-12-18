@@ -497,6 +497,52 @@ struct EditionUsecaseTest {
         #expect(carried.sourceTransactionIds == [source.record.transactionId])
     }
 
+    @Test("猶予期限を過ぎたBilling Grace Period資格は引き継がない")
+    func putActiveDoesNotCarryAnnualQualificationAfterGracePeriodExpiry() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
+        let source = annualPurchase(
+            transactionId: "annual-expired-grace-transaction",
+            originalTransactionId: "annual-expired-grace-series",
+            ownerId: "advertiser-1",
+            edition: previous,
+            expiresAt: Date.now.addingTimeInterval(-120)
+        )
+        let expiredGracePurchase = VerifiedPurchase(
+            transactionId: source.verified.transactionId,
+            originalTransactionId: source.record.originalTransactionId,
+            appAccountToken: source.verified.appAccountToken,
+            productId: source.record.productId,
+            purchasedAt: source.record.purchasedAt,
+            expiresAt: source.record.expiresAt,
+            entitlementExpiresAt: Date.now.addingTimeInterval(-60),
+            environment: source.record.environment,
+            revocationDate: nil,
+            isConsumable: false
+        )
+        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
+            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
+                ActiveEdition(festivalId: festival.id, editionId: previous.id)
+            }),
+            sponsorshipRepository: sponsorshipRepository,
+            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
+            appStoreClient: AppStoreClientSpy(
+                purchase: source.verified,
+                activeSubscriptionPurchases: [source.record.originalTransactionId: [expiredGracePurchase]],
+                notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
+            ),
+            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
+        )
+
+        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
+
+        #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
+    }
+
     @Test("期限切れ年額契約を引き継がず、旧年度資格は変更しない")
     func putActiveDoesNotCarryExpiredAnnualQualification() async throws {
         let festival = Festival.mock(id: "festival-1")

@@ -139,6 +139,31 @@ struct AppStoreClient: AppStoreClientProtocol {
         }
 
         let verifier = try makeVerifier()
+        return try await verifiedSubscriptions(
+            response: response,
+            originalTransactionId: originalTransactionId,
+            environment: environment,
+            config: config,
+            verifyTransaction: { await verifier.verifyAndDecodeTransaction(signedTransaction: $0) },
+            verifyRenewalInfo: { await verifier.verifyAndDecodeRenewalInfo(signedRenewalInfo: $0) }
+        )
+    }
+
+    func verifiedSubscriptions(
+        response: StatusResponse,
+        originalTransactionId: String,
+        environment: String,
+        config: AdvertisingEnvironment,
+        verifyTransaction: @Sendable (String) async -> VerificationResult<JWSTransactionDecodedPayload>,
+        verifyRenewalInfo: @Sendable (String) async -> VerificationResult<JWSRenewalInfoDecodedPayload>
+    ) async throws -> [VerifiedPurchase] {
+        guard response.environment?.rawValue == environment,
+            response.bundleId == config.appStoreBundleId,
+            config.appStoreAppId.map({ response.appAppleId == $0 }) ?? true
+        else {
+            throw Error.internalServerError("Apple から現在の契約状態を取得できませんでした。")
+        }
+
         var purchases: [VerifiedPurchase] = []
         for subscriptionGroup in response.data ?? [] {
             for lastTransaction in subscriptionGroup.lastTransactions ?? [] {
@@ -151,7 +176,7 @@ struct AppStoreClient: AppStoreClientProtocol {
                 }
 
                 let decoded: JWSTransactionDecodedPayload
-                switch await verifier.verifyAndDecodeTransaction(signedTransaction: signedTransactionInfo) {
+                switch await verifyTransaction(signedTransactionInfo) {
                 case .valid(let transaction): decoded = transaction
                 case .invalid:
                     throw Error.internalServerError("Apple の現在の購入情報を検証できませんでした。")
@@ -176,7 +201,7 @@ struct AppStoreClient: AppStoreClientProtocol {
                         throw Error.internalServerError("Apple の猶予期間情報を取得できませんでした。")
                     }
                     let renewalInfo: JWSRenewalInfoDecodedPayload
-                    switch await verifier.verifyAndDecodeRenewalInfo(signedRenewalInfo: signedRenewalInfo) {
+                    switch await verifyRenewalInfo(signedRenewalInfo) {
                     case .valid(let renewal): renewalInfo = renewal
                     case .invalid:
                         throw Error.internalServerError("Apple の猶予期間情報を検証できませんでした。")
