@@ -33,7 +33,7 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "AWSLambdaRuntime", package: "swift-aws-lambda-runtime"),
-                .product(name: "AWSLambdaEvents", package: "swift-aws-lambda-events"),
+                .product(name: "AWSLambdaEvents", package: "swift-aws-lambda-events")
             ],
             path: "Sources"
         ),
