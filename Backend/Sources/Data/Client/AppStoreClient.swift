@@ -17,6 +17,7 @@ extension DependencyValues {
 protocol AppStoreClientProtocol: Sendable {
     func verifyPurchase(signedTransactionInfo: String) async throws -> VerifiedPurchase
     func currentPurchase(transactionId: String, environment: String) async throws -> VerifiedPurchase
+    func activeSubscriptions(originalTransactionId: String, environment: String) async throws -> [VerifiedPurchase]
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification
 }
 
@@ -27,6 +28,7 @@ struct VerifiedPurchase: Sendable, Equatable {
     let productId: String
     let purchasedAt: Date
     let expiresAt: Date?
+    let entitlementExpiresAt: Date?
     let environment: String
     let revocationDate: Date?
     let isConsumable: Bool
@@ -38,6 +40,7 @@ struct VerifiedPurchase: Sendable, Equatable {
         productId: String,
         purchasedAt: Date,
         expiresAt: Date? = nil,
+        entitlementExpiresAt: Date? = nil,
         environment: String,
         revocationDate: Date?,
         isConsumable: Bool
@@ -48,6 +51,7 @@ struct VerifiedPurchase: Sendable, Equatable {
         self.productId = productId
         self.purchasedAt = purchasedAt
         self.expiresAt = expiresAt
+        self.entitlementExpiresAt = entitlementExpiresAt
         self.environment = environment
         self.revocationDate = revocationDate
         self.isConsumable = isConsumable
@@ -114,6 +118,120 @@ struct AppStoreClient: AppStoreClientProtocol {
             throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
         }
         return purchase
+    }
+
+    func activeSubscriptions(originalTransactionId: String, environment: String) async throws -> [VerifiedPurchase] {
+        let config = advertisingEnvironment
+        guard environment == config.appStoreEnvironment.rawValue else {
+            throw Error.badRequest("購入取引の環境が一致しません。")
+        }
+        let apiClient = try makeAppStoreServerAPIClient(environment: config.appStoreEnvironment, config: config)
+        let result = await apiClient.getAllSubscriptionStatuses(
+            anyTransactionId: originalTransactionId,
+            status: [.active, .billingGracePeriod]
+        )
+        guard case .success(let response) = result,
+            response.environment?.rawValue == environment,
+            response.bundleId == config.appStoreBundleId,
+            config.appStoreAppId.map({ response.appAppleId == $0 }) ?? true
+        else {
+            throw Error.internalServerError("Apple から現在の契約状態を取得できませんでした。")
+        }
+
+        let verifier = try makeVerifier()
+        return try await verifiedSubscriptions(
+            response: response,
+            originalTransactionId: originalTransactionId,
+            environment: environment,
+            config: config,
+            verifyTransaction: { await verifier.verifyAndDecodeTransaction(signedTransaction: $0) },
+            verifyRenewalInfo: { await verifier.verifyAndDecodeRenewalInfo(signedRenewalInfo: $0) }
+        )
+    }
+
+    func verifiedSubscriptions(
+        response: StatusResponse,
+        originalTransactionId: String,
+        environment: String,
+        config: AdvertisingEnvironment,
+        verifyTransaction: @Sendable (String) async -> VerificationResult<JWSTransactionDecodedPayload>,
+        verifyRenewalInfo: @Sendable (String) async -> VerificationResult<JWSRenewalInfoDecodedPayload>
+    ) async throws -> [VerifiedPurchase] {
+        guard response.environment?.rawValue == environment,
+            response.bundleId == config.appStoreBundleId,
+            config.appStoreAppId.map({ response.appAppleId == $0 }) ?? true
+        else {
+            throw Error.internalServerError("Apple から現在の契約状態を取得できませんでした。")
+        }
+
+        var purchases: [VerifiedPurchase] = []
+        for subscriptionGroup in response.data ?? [] {
+            for lastTransaction in subscriptionGroup.lastTransactions ?? [] {
+                guard lastTransaction.originalTransactionId == originalTransactionId else { continue }
+                guard let status = lastTransaction.status,
+                    status == .active || status == .billingGracePeriod,
+                    let signedTransactionInfo = lastTransaction.signedTransactionInfo
+                else {
+                    throw Error.internalServerError("Apple の現在の契約状態を検証できませんでした。")
+                }
+
+                let decoded: JWSTransactionDecodedPayload
+                switch await verifyTransaction(signedTransactionInfo) {
+                case .valid(let transaction): decoded = transaction
+                case .invalid:
+                    throw Error.internalServerError("Apple の現在の購入情報を検証できませんでした。")
+                }
+                let verified = try verifiedPurchase(from: decoded)
+                guard verified.originalTransactionId == originalTransactionId,
+                    verified.environment == environment,
+                    decoded.type == .autoRenewableSubscription,
+                    decoded.quantity == 1
+                else {
+                    throw Error.conflict("Apple の現在の取引情報が購入情報と一致しません。")
+                }
+                let entitlementExpiresAt: Date
+                switch status {
+                case .active:
+                    guard let expiresAt = verified.expiresAt else {
+                        throw Error.internalServerError("Apple の現在の契約期限を取得できませんでした。")
+                    }
+                    entitlementExpiresAt = expiresAt
+                case .billingGracePeriod:
+                    guard let signedRenewalInfo = lastTransaction.signedRenewalInfo else {
+                        throw Error.internalServerError("Apple の猶予期間情報を取得できませんでした。")
+                    }
+                    let renewalInfo: JWSRenewalInfoDecodedPayload
+                    switch await verifyRenewalInfo(signedRenewalInfo) {
+                    case .valid(let renewal): renewalInfo = renewal
+                    case .invalid:
+                        throw Error.internalServerError("Apple の猶予期間情報を検証できませんでした。")
+                    }
+                    guard renewalInfo.originalTransactionId == originalTransactionId,
+                        renewalInfo.environment?.rawValue == environment,
+                        let gracePeriodExpiresDate = renewalInfo.gracePeriodExpiresDate
+                    else {
+                        throw Error.conflict("Apple の猶予期間情報が購入情報と一致しません。")
+                    }
+                    entitlementExpiresAt = gracePeriodExpiresDate
+                default:
+                    throw Error.internalServerError("Apple の現在の契約状態を検証できませんでした。")
+                }
+                purchases.append(
+                    VerifiedPurchase(
+                        transactionId: verified.transactionId,
+                        originalTransactionId: verified.originalTransactionId,
+                        appAccountToken: verified.appAccountToken,
+                        productId: verified.productId,
+                        purchasedAt: verified.purchasedAt,
+                        expiresAt: verified.expiresAt,
+                        entitlementExpiresAt: entitlementExpiresAt,
+                        environment: verified.environment,
+                        revocationDate: verified.revocationDate,
+                        isConsumable: verified.isConsumable
+                    ))
+            }
+        }
+        return purchases
     }
 
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification {
