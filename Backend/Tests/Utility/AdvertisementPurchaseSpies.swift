@@ -45,7 +45,12 @@ actor StoreRepositorySpy: StoreRepositoryProtocol {
     func snapshot() -> Store? {
         storedStores.first
     }
+
+    func snapshot(id: Store.ID) -> Store? {
+        storedStores.first { $0.id == id }
+    }
 }
+
 actor CreditRepositorySpy: CreditRepositoryProtocol {
     private var account: CreditAccount?
 
@@ -75,17 +80,20 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
     private(set) var sponsorshipNotificationCalls: [PurchaseRecord] = []
     private(set) var sponsorshipNotificationSponsorshipUpdates: [Sponsorship] = []
     private var advertiserHistoryItems: [PurchaseHistoryItem] = []
+    private var advertiserHistoryByOwner: [String: [PurchaseHistoryItem]] = [:]
     private(set) var advertiserHistoryOwners: [String] = []
 
     init(
         records: [PurchaseRecord] = [],
         grantResult: Bool = true,
         advertiserHistoryItems: [PurchaseHistoryItem] = [],
+        advertiserHistoryByOwner: [String: [PurchaseHistoryItem]] = [:],
         seriesSnapshots: [[PurchaseRecord]] = []
     ) {
         self.records = Dictionary(uniqueKeysWithValues: records.map { ($0.transactionId, $0) })
         self.grantResult = grantResult
         self.advertiserHistoryItems = advertiserHistoryItems
+        self.advertiserHistoryByOwner = advertiserHistoryByOwner
         self.seriesSnapshots = seriesSnapshots
     }
 
@@ -100,7 +108,7 @@ actor PurchaseRepositorySpy: PurchaseRepositoryProtocol {
 
     func advertiserHistory(ownerId: String) async throws -> [PurchaseHistoryItem] {
         advertiserHistoryOwners.append(ownerId)
-        return advertiserHistoryItems
+        return advertiserHistoryByOwner[ownerId] ?? advertiserHistoryItems
     }
 
     func history(storeId: Store.ID) async throws -> [PurchaseHistoryItem] { [] }
@@ -200,14 +208,28 @@ actor SponsorshipRepositorySpy: SponsorshipRepositoryProtocol {
 actor AppStoreClientSpy: AppStoreClientProtocol {
     private let purchase: VerifiedPurchase
     private var current: VerifiedPurchase
+    private var currentPurchases: [String: VerifiedPurchase]
+    private var activeSubscriptionPurchases: [String: [VerifiedPurchase]]
     private var notification: VerifiedPurchaseNotification
     private var purchaseVerificationFailure = false
+    private var currentPurchaseFailure = false
+    private var activeSubscriptionFailure = false
     private(set) var currentPurchaseCallCount = 0
+    private(set) var activeSubscriptionCallCount = 0
+    private(set) var activeSubscriptionRequestedSeries: [String] = []
     private(set) var notificationVerificationCallCount = 0
 
-    init(purchase: VerifiedPurchase, current: VerifiedPurchase? = nil, notification: VerifiedPurchaseNotification) {
+    init(
+        purchase: VerifiedPurchase,
+        current: VerifiedPurchase? = nil,
+        currentPurchases: [String: VerifiedPurchase] = [:],
+        activeSubscriptionPurchases: [String: [VerifiedPurchase]] = [:],
+        notification: VerifiedPurchaseNotification
+    ) {
         self.purchase = purchase
         self.current = current ?? purchase
+        self.currentPurchases = currentPurchases
+        self.activeSubscriptionPurchases = activeSubscriptionPurchases
         self.notification = notification
     }
 
@@ -220,7 +242,15 @@ actor AppStoreClientSpy: AppStoreClientProtocol {
 
     func currentPurchase(transactionId: String, environment: String) async throws -> VerifiedPurchase {
         currentPurchaseCallCount += 1
-        return current
+        if currentPurchaseFailure { throw TestError.intentional }
+        return currentPurchases[transactionId] ?? current
+    }
+
+    func activeSubscriptions(originalTransactionId: String, environment: String) async throws -> [VerifiedPurchase] {
+        activeSubscriptionCallCount += 1
+        activeSubscriptionRequestedSeries.append(originalTransactionId)
+        if activeSubscriptionFailure { throw TestError.intentional }
+        return activeSubscriptionPurchases[originalTransactionId] ?? [currentPurchases.values.first ?? current]
     }
 
     func verifyNotification(signedPayload: String) async throws -> VerifiedPurchaseNotification {
@@ -234,6 +264,23 @@ actor AppStoreClientSpy: AppStoreClientProtocol {
 
     func setPurchaseVerificationFailure() {
         purchaseVerificationFailure = true
+    }
+
+    func setCurrentPurchaseFailure(_ value: Bool = true) {
+        currentPurchaseFailure = value
+    }
+
+    func setActiveSubscriptionFailure(_ value: Bool = true) {
+        activeSubscriptionFailure = value
+    }
+
+    func setActiveSubscriptions(_ purchases: [VerifiedPurchase], for originalTransactionId: String) {
+        activeSubscriptionPurchases[originalTransactionId] = purchases
+    }
+
+    func setCurrentPurchase(_ purchase: VerifiedPurchase) {
+        current = purchase
+        currentPurchases.removeAll()
     }
 }
 

@@ -24,7 +24,7 @@ struct SceneController: SceneControlelrProtocol {
         } else {
             throw Error.badRequest("不正なリクエストです。")
         }
-        return try .success(pack)
+        return try .success(pack, varyByAuthorization: true)
     }
 
     func launchDistrict(_ request: Request, next: Handler) async throws -> Response {
@@ -33,6 +33,6 @@ struct SceneController: SceneControlelrProtocol {
         let user = request.user ?? .guest
         let pack = try await sceneUsecase.fetchLaunchDistrictPack(
             districtId: districtId, user: user, periodId: periodId)
-        return try .success(pack)
+        return try .success(pack, varyByAuthorization: true)
     }
 }

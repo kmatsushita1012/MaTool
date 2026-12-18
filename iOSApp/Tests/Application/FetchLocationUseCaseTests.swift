@@ -34,6 +34,26 @@ struct FetchLocationUseCaseTests {
         #expect(await spy.recordedCalls() == ["fetchAll:festival"])
     }
 
+    @Test("明示更新はキャッシュ迂回のFetcherを使いAppStateを置換する")
+    func refreshUsesUncachedFetcherAndReplacesAppState() async throws {
+        let location = FloatLocation(
+            id: "fresh", districtId: "district",
+            coordinate: Coordinate(latitude: 36, longitude: 140)
+        )
+        let spy = LocationDataFetcherSpy(response: location, list: [location])
+        let state = Shared<AppState?>(value: AppStateFixture.state())
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0[LocationDataFetcherKey.self] = spy
+        } operation: {
+            FetchLocationUseCase()
+        }
+
+        #expect(try await useCase.refresh(festivalId: "festival", appState: state) == [location])
+        #expect(state.wrappedValue?.festivalState.floatLocations == [location])
+        #expect(await spy.recordedCalls() == ["refreshAll:festival"])
+    }
+
     @Test("別祭典の応答で現在のAppStateを上書きしない")
     func doesNotChangeAnotherFestival() async throws {
         let location = FloatLocation(

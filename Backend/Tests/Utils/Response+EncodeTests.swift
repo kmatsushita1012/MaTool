@@ -4,25 +4,47 @@ import Testing
 @testable import Backend
 
 struct ResponseEncodeTests {
-    @Test("成功レスポンスはJSON本文、200、Content-Typeを持つ")
+    @Test("既定の成功レスポンスは保存せずJSONを返す")
     func encodesSuccessResponse() throws {
         let response = try Application.Response.success(Payload(name: "掛川祭", count: 2))
         let decoded = try Payload.from(response.body)
 
         #expect(response.statusCode == 200)
         #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(decoded.name == "掛川祭")
         #expect(decoded.count == 2)
     }
 
-    @Test("本人向け成功レスポンスは共有キャッシュへ保存しない")
-    func privateSuccessResponseDisablesSharedCaching() throws {
-        let response = try Application.Response.privateSuccess(Payload(name: "Owner", count: 1))
+    @Test("公開成功レスポンスは指定した鮮度とVaryを返す")
+    func cacheableSuccessResponse() throws {
+        let response = try Application.Response.success(
+            Payload(name: "Guest", count: 1),
+            cachePolicy: .privateCache(maxAge: 3_600),
+            varyByAuthorization: true
+        )
 
         #expect(response.statusCode == 200)
         #expect(response.headers["Content-Type"] == "application/json")
-        #expect(response.headers["Cache-Control"] == "private, no-store")
-        #expect(try Payload.from(response.body).name == "Owner")
+        #expect(response.headers["Cache-Control"] == "private, max-age=3600")
+        #expect(response.headers["Vary"] == "Authorization")
+        #expect(try Payload.from(response.body).name == "Guest")
+    }
+
+    @Test("位置の公開境界より前にキャッシュ期限を切り、境界後は最長60秒にする")
+    func boundedFloatLocationMaxAge() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+
+        #expect(ResponseCachePolicy.boundedFloatLocationMaxAge(now: now, nextVisibilityTransition: nil) == 60)
+        #expect(
+            ResponseCachePolicy.boundedFloatLocationMaxAge(
+                now: now, nextVisibilityTransition: now.addingTimeInterval(120)) == 60)
+        #expect(
+            ResponseCachePolicy.boundedFloatLocationMaxAge(
+                now: now, nextVisibilityTransition: now.addingTimeInterval(30.9)) == 30)
+        #expect(
+            ResponseCachePolicy.boundedFloatLocationMaxAge(
+                now: now, nextVisibilityTransition: now) == 0)
     }
 
     @Test("空の成功レスポンスは有効な空JSONオブジェクトを持つ")
@@ -31,6 +53,7 @@ struct ResponseEncodeTests {
 
         #expect(response.statusCode == 200)
         #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(response.body == "{}")
     }
 
@@ -41,6 +64,7 @@ struct ResponseEncodeTests {
 
         #expect(response.statusCode == 410)
         #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(body.message == "Gone")
         #expect(body.localizedDescription == "このAPIは廃止されました。アプリを最新バージョンにアップデートしてください。")
     }
@@ -65,6 +89,7 @@ struct ResponseEncodeTests {
 
         #expect(response.statusCode == 403)
         #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(body.message == "権限がありません")
         #expect(body.localizedDescription == "権限がありません")
     }
@@ -76,6 +101,7 @@ struct ResponseEncodeTests {
 
         #expect(response.statusCode == 500)
         #expect(response.headers["Content-Type"] == "application/json")
+        #expect(response.headers["Cache-Control"] == "private, no-store")
         #expect(body.message == "Internal Server Error")
         #expect(body.localizedDescription == "予期しないエラーが発生しました。")
     }

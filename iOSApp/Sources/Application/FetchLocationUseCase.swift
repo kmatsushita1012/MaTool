@@ -5,12 +5,25 @@ import Shared
 
 protocol FetchLocationUseCaseProtocol: Sendable {
     func callAsFunction(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation]
+    func refresh(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation]
 }
 
 struct FetchLocationUseCase: FetchLocationUseCaseProtocol {
     @Dependency(LocationDataFetcherKey.self) private var dataFetcher
 
     func callAsFunction(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation] {
+        try await fetch(festivalId: festivalId, appState: appState, refresh: false)
+    }
+
+    func refresh(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation] {
+        try await fetch(festivalId: festivalId, appState: appState, refresh: true)
+    }
+
+    private func fetch(
+        festivalId: Festival.ID,
+        appState: Shared<AppState?>,
+        refresh: Bool
+    ) async throws -> [FloatLocation] {
         let requestId = UUID()
         let sessionId = appState.withLock { current -> UUID? in
             guard var updated = current,
@@ -20,7 +33,12 @@ struct FetchLocationUseCase: FetchLocationUseCaseProtocol {
             current = updated
             return updated.sessionId
         }
-        let response = try await dataFetcher.fetchAll(festivalId: festivalId)
+        let response: [FloatLocation]
+        if refresh {
+            response = try await dataFetcher.refreshAll(festivalId: festivalId)
+        } else {
+            response = try await dataFetcher.fetchAll(festivalId: festivalId)
+        }
         guard let sessionId else { return response }
         appState.withLock { current in
             guard var updated = current,

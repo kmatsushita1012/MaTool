@@ -89,6 +89,12 @@ actor LocationDataFetcherSpy: LocationDataFetcherProtocol {
         return list
     }
 
+    func refreshAll(festivalId: Festival.ID) async throws -> [FloatLocation] {
+        operations.append("refreshAll:\(festivalId)")
+        if shouldFail { throw FetcherTestError.failed }
+        return list
+    }
+
     func fetch(districtId: District.ID) async throws -> FloatLocation? {
         operations.append("fetch:\(districtId)")
         if shouldFail { throw FetcherTestError.failed }
