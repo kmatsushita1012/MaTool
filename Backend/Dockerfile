@@ -47,7 +47,7 @@ RUN mkdir -p Backend/Sources Backend/Tests Backend/Bootstrap && \
 
 WORKDIR /workspace/Backend
 # Package.swiftが宣言する依存一式を、変更頻度の低いDockerレイヤーで事前ビルド。
-RUN swift build -c release --static-swift-stdlib
+RUN swift build --jobs 2 -c release --static-swift-stdlib
 
 # キャッシュには依存のビルドまでを保存し、頻繁に変わるBackend本体は含めない。
 FROM dependencies AS build
@@ -58,7 +58,7 @@ COPY Backend/Sources ./Backend/Sources
 COPY Backend/scripts/bootstrap ./Backend/scripts/bootstrap
 WORKDIR /workspace/Backend
 RUN rm Sources/__DependencyPrebuild.swift && \
-    swift build -c release --static-swift-stdlib
+    swift build --jobs 2 -c release --static-swift-stdlib
 
 RUN ls -lh .build/release/Backend
 # デバッグシンボルを削除してサイズ圧縮
