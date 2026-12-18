@@ -156,8 +156,9 @@ struct PublicMapFeature {
                 let permissionEffect = Effect<Action>.run { send in
                     await mapLocationProvider.requestPermission()
                     await mapLocationProvider.startTracking()
-                    let isAdSuppressed = appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
-                    await publicMapAdUsecase.prepareSession(isAdSuppressed: isAdSuppressed)
+                    await publicMapAdUsecase.prepareSession(isAdSuppressed: {
+                        appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
+                    })
                 }
                 guard case .route(let district) = state.selectedContent,
                     state.appState?.district(id: district.id) != nil,
@@ -173,10 +174,9 @@ struct PublicMapFeature {
             case .sponsorshipEligibilityChanged:
                 guard !state.isAdSuppressed else { return .none }
                 return .run { [appState = state.$appState, userRole = state.userRole] _ in
-                    guard let currentAppState = appState.wrappedValue,
-                        !currentAppState.shouldSuppressAdvertisements(for: userRole)
-                    else { return }
-                    await publicMapAdUsecase.prepareSession(isAdSuppressed: false)
+                    await publicMapAdUsecase.prepareSession(isAdSuppressed: {
+                        appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
+                    })
                 }
             case .binding:
                 return .none
@@ -255,12 +255,13 @@ struct PublicMapFeature {
                         districtId = district.id,
                         appState = state.$appState,
                     ] _ in
-                    let isAdSuppressed = appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
                     await publicMapAdUsecase.handleDistrictSelectionResult(
                         userRole: userRole,
                         districtId: districtId,
                         hasDisplayableContent: hasDisplayableContent,
-                        isAdSuppressed: isAdSuppressed
+                        isAdSuppressed: {
+                            appState.wrappedValue?.shouldSuppressAdvertisements(for: userRole) ?? true
+                        }
                     )
                 }
             case .errorCaught(let error):
