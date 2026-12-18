@@ -159,9 +159,10 @@ struct PublicMapFeature {
                 state.isPublicMapBannerAdEnabled =
                     !state.publicMapBannerAdUnitID.isEmpty
                     && publicMapBannerAdUseCase.canShow(isAdSuppressed: state.isAdSuppressed)
-                if state.isPublicMapBannerAdEnabled {
-                    publicMapBannerAdUseCase.configureIfNeeded()
-                }
+                let bannerConfigurationEffect: Effect<Action> =
+                    state.isPublicMapBannerAdEnabled
+                    ? .run { _ in await publicMapBannerAdUseCase.configureIfNeeded() }
+                    : .none
                 let appState = state.$appState
                 let userRole = state.userRole
                 let permissionEffect = Effect<Action>.run { send in
@@ -175,20 +176,18 @@ struct PublicMapFeature {
                     state.appState?.district(id: district.id) != nil,
                     state.appState?.districtState?.districtId != district.id
                 else {
-                    return permissionEffect
+                    return .merge(permissionEffect, bannerConfigurationEffect)
                 }
                 state.isLoading = true
                 return .merge(
                     permissionEffect,
+                    bannerConfigurationEffect,
                     districtLaunchEffect(district: district, periodId: state.currentPeriodId, appState: state.$appState)
                 )
             case .sponsorshipEligibilityChanged:
                 state.isPublicMapBannerAdEnabled =
                     !state.publicMapBannerAdUnitID.isEmpty
                     && publicMapBannerAdUseCase.canShow(isAdSuppressed: state.isAdSuppressed)
-                if state.isPublicMapBannerAdEnabled {
-                    publicMapBannerAdUseCase.configureIfNeeded()
-                }
                 var effects: [Effect<Action>] = [
                     .run { [appState = state.$appState, userRole = state.userRole] _ in
                         await publicMapAdUsecase.prepareSession(isAdSuppressed: {
@@ -196,6 +195,9 @@ struct PublicMapFeature {
                         })
                     }
                 ]
+                if state.isPublicMapBannerAdEnabled {
+                    effects.append(.run { _ in await publicMapBannerAdUseCase.configureIfNeeded() })
+                }
                 if state.destination?.route != nil {
                     effects.append(
                         .send(
