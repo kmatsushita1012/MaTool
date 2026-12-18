@@ -6,6 +6,11 @@
 //
 
 extension Application.Request {
+    var isAnonymous: Bool {
+        !headers.keys.contains { $0.caseInsensitiveCompare("Authorization") == .orderedSame }
+            && (user == nil || user == .guest)
+    }
+
     func body<T: Decodable>(as type: T.Type) throws -> T {
         guard let body else { throw Error.badRequest("送信されたデータが不十分です。") }
         guard let object: T = try? type.from(body) else {

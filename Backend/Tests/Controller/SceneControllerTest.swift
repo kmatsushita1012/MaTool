@@ -29,6 +29,8 @@ struct SceneControllerTest {
         let actual = try LaunchFestivalPack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == expected)
         #expect(lastCalledFestivalId == "festival-1")
         #expect(lastCalledUser == .guest)
@@ -58,6 +60,8 @@ struct SceneControllerTest {
         let actual = try LaunchFestivalPack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == expected)
         #expect(lastCalledDistrictId == "district-1")
         #expect(mock.fetchLaunchFestivalByDistrictIdCallCount == 1)
@@ -96,6 +100,8 @@ struct SceneControllerTest {
         let actual = try LaunchDistrictPack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, no-store")
+        #expect(response.headers["Vary"] == "Authorization")
         #expect(actual == expected)
         #expect(lastCalledDistrictId == "district-1")
         #expect(lastCalledPeriodId == "period-1")

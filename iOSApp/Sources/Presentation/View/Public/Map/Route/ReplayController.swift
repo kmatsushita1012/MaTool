@@ -54,9 +54,7 @@ final class ReplayController: ObservableObject {
     // MARK: - Public Methods
 
     func prepare(coordinates: [Coordinate]?) {
-        if case .playing = state {
-            stop()
-        }
+        stop()
         updateCoordinates(coordinates)
     }
 

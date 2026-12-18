@@ -156,6 +156,11 @@ struct SettingsFeature {
             case .advertiserLoginTapped:
                 state.destination = .advertiserAuth(AdvertiserAuthFeature.State())
                 return .none
+            #if DEBUG
+                case .destination(.presented(.login(.debugLoginSelected(.advertiser)))):
+                    state.destination = .advertiserAuth(AdvertiserAuthFeature.State())
+                    return .send(.destination(.presented(.advertiserAuth(.debugSignInTapped))))
+            #endif
             case .licenseTapped:
                 state.navigationDestination = .license
                 return .none

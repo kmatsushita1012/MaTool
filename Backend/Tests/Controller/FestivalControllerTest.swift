@@ -26,6 +26,7 @@ struct FestivalControllerTest {
         let actual = try FestivalPack.from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=43200")
         #expect(actual == expected)
         #expect(lastCalledId == "festival-1")
         #expect(mock.getCallCount == 1)
@@ -42,6 +43,7 @@ struct FestivalControllerTest {
         let actual = try [Festival].from(response.body)
 
         #expect(response.statusCode == 200)
+        #expect(response.headers["Cache-Control"] == "private, max-age=43200")
         #expect(actual == festivals)
         #expect(mock.scanCallCount == 1)
     }

@@ -2,16 +2,23 @@ import Foundation
 @testable import Backend
 
 actor ImageStorageClientSpy: ImageStorageClientProtocol {
-    init(validationFailures: Set<String> = [], temporaryImageData: [String: Data] = [:]) {
+    init(
+        validationFailures: Set<String> = [],
+        deletionFailures: Set<String> = [],
+        temporaryImageData: [String: Data] = [:]
+    ) {
         self.validationFailures = validationFailures
+        self.deletionFailures = deletionFailures
         self.temporaryImageData = temporaryImageData
     }
 
     private(set) var presignKeys: [String] = []
     private(set) var validationKeys: [String] = []
     private(set) var publishCalls: [(String, String, String?)] = []
+    private(set) var deletionKeys: [String] = []
     private(set) var events: [String] = []
     private let validationFailures: Set<String>
+    private var deletionFailures: Set<String>
     private let temporaryImageData: [String: Data]
     var publishedURL = "https://cdn.example.test/image.jpg?v=1"
 
@@ -36,5 +43,21 @@ actor ImageStorageClientSpy: ImageStorageClientProtocol {
         publishCalls.append((temporaryKey, permanentKey, currentURL))
         events.append("publish:\(temporaryKey)")
         return publishedURL
+    }
+
+    func delete(key: String) async throws {
+        deletionKeys.append(key)
+        events.append("delete:\(key)")
+        if deletionFailures.contains(key) {
+            throw Error.internalServerError("テスト用のS3削除エラー")
+        }
+    }
+
+    func setDeletionFailure(_ key: String, enabled: Bool) {
+        if enabled {
+            deletionFailures.insert(key)
+        } else {
+            deletionFailures.remove(key)
+        }
     }
 }

@@ -21,6 +21,14 @@ enum LocationPublicAccess {
         return startDateTime...endDateTime
     }
 
+    static func nextVisibilityTransition(after now: Date, periods: [Period]) -> Date? {
+        periods
+            .compactMap { publicRange(for: $0.date, periods: periods) }
+            .flatMap { [$0.lowerBound, $0.upperBound] }
+            .filter { $0 >= now }
+            .min()
+    }
+
     /// 一般公開時間外に管理者が Location を閲覧できる条件（変更しやすいように一箇所に集約）
     static func canViewOutsidePublicHours(user: UserRole, districtId: District.ID) -> Bool {
         guard case let .district(id) = user else { return false }

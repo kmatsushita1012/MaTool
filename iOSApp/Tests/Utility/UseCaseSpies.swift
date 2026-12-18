@@ -73,6 +73,64 @@ actor FetchRoutePackUseCaseSpy: FetchRoutePackUseCaseProtocol {
     }
 }
 
+actor RouteLoadUseCaseSpy: LoadRouteStateUseCaseProtocol {
+    private let responses: [Route.ID: RoutePack]
+    private let isDeferred: Bool
+    private(set) var routeIDs: [Route.ID] = []
+    private var latestRequestId = 0
+    private var requestCounts: [Route.ID: Int] = [:]
+    private var pending: [Route.ID: [Int: CheckedContinuation<RoutePack?, Error>]] = [:]
+    private var requestWaiters: [Route.ID: [Int: [CheckedContinuation<Void, Never>]]] = [:]
+
+    init(responses: [Route.ID: RoutePack] = [:], isDeferred: Bool = false) {
+        self.responses = responses
+        self.isDeferred = isDeferred
+    }
+
+    func callAsFunction(routeId: Route.ID, appState: Shared<AppState?>) async throws -> RoutePack? {
+        routeIDs.append(routeId)
+        let requestId = routeIDs.count
+        latestRequestId = requestId
+        let occurrence = requestCounts[routeId, default: 0] + 1
+        requestCounts[routeId] = occurrence
+
+        let response: RoutePack?
+        if isDeferred {
+            response = try await withCheckedThrowingContinuation { continuation in
+                pending[routeId, default: [:]][occurrence] = continuation
+                requestWaiters[routeId]?.removeValue(forKey: occurrence)?.forEach { $0.resume() }
+            }
+        } else {
+            requestWaiters[routeId]?.removeValue(forKey: occurrence)?.forEach { $0.resume() }
+            response = responses[routeId]
+        }
+
+        guard latestRequestId == requestId, let response else { return nil }
+        appState.withLock { current in
+            guard var updated = current else { return }
+            updated.districtState?.upsertRoute(response.route)
+            updated.routeState = RouteState(response)
+            current = updated
+        }
+        return response
+    }
+
+    func waitForRequest(_ routeId: Route.ID, occurrence: Int = 1) async {
+        guard requestCounts[routeId, default: 0] < occurrence else { return }
+        await withCheckedContinuation { continuation in
+            requestWaiters[routeId, default: [:]][occurrence, default: []].append(continuation)
+        }
+    }
+
+    func complete(_ routeId: Route.ID, occurrence: Int = 1, with response: RoutePack?) {
+        pending[routeId]?.removeValue(forKey: occurrence)?.resume(returning: response)
+    }
+
+    func fail(_ routeId: Route.ID, occurrence: Int = 1, with error: AppError) {
+        pending[routeId]?.removeValue(forKey: occurrence)?.resume(throwing: error)
+    }
+}
+
 actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
     struct Selection: Sendable {
         let userRole: UserRole
@@ -426,6 +484,7 @@ actor ConfirmUpdateEmailUseCaseSpy: ConfirmUpdateEmailUseCaseProtocol {
 
 actor FetchLocationUseCaseSpy: FetchLocationUseCaseProtocol {
     private(set) var festivalIDs: [Festival.ID] = []
+    private(set) var refreshedFestivalIDs: [Festival.ID] = []
     private let result: Result<[FloatLocation], AppError>
 
     init(result: Result<[FloatLocation], AppError>) { self.result = result }
@@ -434,6 +493,11 @@ actor FetchLocationUseCaseSpy: FetchLocationUseCaseProtocol {
         festivalId: Festival.ID, appState: Shared<AppState?>
     ) async throws -> [FloatLocation] {
         festivalIDs.append(festivalId)
+        return try result.get()
+    }
+
+    func refresh(festivalId: Festival.ID, appState: Shared<AppState?>) async throws -> [FloatLocation] {
+        refreshedFestivalIDs.append(festivalId)
         return try result.get()
     }
 }

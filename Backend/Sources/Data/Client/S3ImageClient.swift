@@ -10,6 +10,7 @@ protocol ImageStorageClientProtocol: Sendable {
     func presign(key: String) async throws -> (url: URL, expiresAt: Date)
     func validateTemporaryImage(key: String) async throws
     func publish(temporaryKey: String, permanentKey: String, currentURL: String?) async throws -> String
+    func delete(key: String) async throws
 }
 
 struct S3ImageClient: ImageStorageClientProtocol {
@@ -68,6 +69,12 @@ struct S3ImageClient: ImageStorageClientProtocol {
             ]
         guard let url = urlComponents.url else { throw Error.internalServerError("画像 URL を構築できません。") }
         return url.absoluteString
+    }
+
+    func delete(key: String) async throws {
+        guard !bucket.isEmpty else { throw Error.internalServerError("IMAGE_UPLOAD_BUCKET が未設定です。") }
+        let client = try await S3Client()
+        _ = try await client.deleteObject(input: .init(bucket: bucket, key: key))
     }
 }
 

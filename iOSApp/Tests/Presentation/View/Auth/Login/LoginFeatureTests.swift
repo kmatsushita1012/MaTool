@@ -240,4 +240,38 @@ struct LoginFeatureTests {
         await store.finish()
     }
 
+    #if DEBUG
+        @Test("デバッグログインは認証情報をStateへ入れず通常の管理者認証を実行する")
+        @MainActor
+        func debugLoginUsesAdminSignInWithoutFillingFields() async {
+            let spy = SignInUseCaseSpy(result: .success(.signedIn(.headquarter("festival"))))
+            let credentials = DebugLoginCredentials(
+                districtAdminID: "district-id",
+                districtAdminPassword: "test-password"
+            )
+            let store = TestStore(initialState: LoginFeature.State()) {
+                LoginFeature()
+            } withDependencies: {
+                $0.installTestSpies()
+                $0[SignInUseCaseKey.self] = spy
+                $0.debugLoginCredentials = credentials
+            }
+
+            await store.send(.debugLoginSelected(.district)) {
+                $0.isLoading = true
+            }
+            await store.receive(.received(.success(.signedIn(.headquarter("festival"))))) {
+                $0.isLoading = false
+            }
+            #expect(store.state.id.isEmpty)
+            #expect(store.state.password.isEmpty)
+            #expect(
+                await spy.calls == [
+                    SignInUseCaseSpy.Call(username: "district-id", password: "test-password")
+                ]
+            )
+            await store.finish()
+        }
+    #endif
+
 }

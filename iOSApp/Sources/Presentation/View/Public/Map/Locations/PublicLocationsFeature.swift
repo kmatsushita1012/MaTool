@@ -70,7 +70,7 @@ struct PublicLocationsFeature {
                 return .none
             case .reloadTapped:
                 return .task(Action.reloadReceived) { [festivalId = state.festivalId, appState = state.$appState] in
-                    try await fetchLocationUseCase(festivalId: festivalId, appState: appState)
+                    try await fetchLocationUseCase.refresh(festivalId: festivalId, appState: appState)
                 }
             case .userLocationReceived(let value):
                 state.$mapRegion.withLock { $0 = makeRegion(origin: value, spanDelta: spanDelta) }

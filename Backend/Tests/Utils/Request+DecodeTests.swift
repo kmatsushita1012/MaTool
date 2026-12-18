@@ -62,6 +62,19 @@ struct RequestDecodeTests {
         #expect(try request.parameter("id", as: String.self) == "district")
     }
 
+    @Test("Authorizationヘッダーがないゲストだけを公開キャッシュ対象にする")
+    func distinguishesAnonymousRequests() {
+        let anonymous = Application.Request.make(method: .get, path: "/routes/route-1")
+        let authorized = Application.Request.make(
+            method: .get, path: "/routes/route-1", headers: ["Authorization": "Bearer token"])
+        var districtRequest = Application.Request.make(method: .get, path: "/routes/route-1")
+        districtRequest.user = .district("district-1")
+
+        #expect(anonymous.isAnonymous)
+        #expect(!authorized.isAnonymous)
+        #expect(!districtRequest.isAnonymous)
+    }
+
     @Test("欠落・型変換できないパラメータはbadRequestになる")
     func invalidParametersAreBadRequest() {
         let request = Application.Request.make(

@@ -28,12 +28,12 @@ struct FestivalController: FestivalControllerProtocol {
     func get(_ request: Request, next: Handler) async throws -> Response {
         let id = try request.parameter("festivalId", as: String.self)
         let result = try await usecase.get(id)
-        return try .success(result)
+        return try .success(result, cachePolicy: .privateCache(maxAge: ResponseCachePolicy.catalogMaxAge))
     }
 
     public func scan(_ request: Request, next: Handler) async throws -> Response {
         let result = try await usecase.scan()
-        return try .success(result)
+        return try .success(result, cachePolicy: .privateCache(maxAge: ResponseCachePolicy.catalogMaxAge))
     }
 
     public func put(_ request: Request, next: Handler) async throws -> Response {
