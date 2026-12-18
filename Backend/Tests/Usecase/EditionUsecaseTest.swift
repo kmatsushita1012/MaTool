@@ -838,6 +838,38 @@ struct EditionUsecaseTest {
         #expect(currentActive?.editionId == target.id)
     }
 
+    @Test("旧年度へ切り戻すと対象Editionより後年のImpressionを保持する")
+    func putActivePreservesLaterEditionImpressionsWhenSwitchingBack() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let target = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let previousActive = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
+        let older = Edition(id: "edition-2025", festivalId: festival.id, year: 2025)
+        let later = Edition(id: "edition-2028", festivalId: festival.id, year: 2028)
+        let foreign = Edition(id: "edition-foreign", festivalId: "festival-other", year: 2025)
+        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previousActive.id)
+        let activeRepository = ActiveEditionRepositorySpy(
+            getHandler: { _ in currentActive },
+            putHandler: {
+                currentActive = $0; return $0
+            }
+        )
+        let impressionRepository = ImpressionRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: EditionRepositorySpy(
+                getHandler: { id in [target, previousActive, older, later, foreign].first { $0.id == id } },
+                queryHandler: { id in id == festival.id ? [target, previousActive, older, later, foreign] : [] }
+            ),
+            activeEditionRepository: activeRepository,
+            impressionRepository: impressionRepository
+        )
+
+        _ = try await subject.putActive(festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
+
+        #expect(currentActive?.editionId == target.id)
+        #expect(await impressionRepository.deletedEditionIDs == [older.id])
+    }
+
     @Test("1年以上課金のない広告主は同じ祭典の全店舗画像だけ削除する")
     func putActiveDeletesExpiredAdvertiserImagesOnlyInTargetFestival() async throws {
         let festival = Festival.mock(id: "festival-1")

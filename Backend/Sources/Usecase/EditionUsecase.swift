@@ -133,14 +133,14 @@ struct EditionUsecase: EditionUsecaseProtocol {
 
         let activeEdition = ActiveEdition(festivalId: festivalId, editionId: edition.id)
         let saved = try await activeEditionRepository.put(activeEdition)
-        try await deleteInactiveEditionImpressions(festivalId: festivalId, activeEditionId: edition.id)
+        try await deleteOldEditionImpressions(festivalId: festivalId, targetEdition: edition)
         try await removeExpiredStoreImages(festivalId: festivalId, edition: edition, at: switchingAt)
         return saved
     }
 
-    private func deleteInactiveEditionImpressions(festivalId: Festival.ID, activeEditionId: Edition.ID) async throws {
+    private func deleteOldEditionImpressions(festivalId: Festival.ID, targetEdition: Edition) async throws {
         let editions = try await editionRepository.query(by: festivalId)
-        for oldEdition in editions where oldEdition.festivalId == festivalId && oldEdition.id != activeEditionId {
+        for oldEdition in editions where oldEdition.festivalId == festivalId && oldEdition.year < targetEdition.year {
             try await impressionRepository.delete(editionId: oldEdition.id)
         }
     }
