@@ -44,8 +44,8 @@ enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
 protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
-    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache?
-    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse?
+    func savePublicSponsorshipsCache(_ response: SponsorshipCreditsResponse) async throws
     func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship]
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem]
@@ -75,12 +75,19 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         try await dataFetcher.fetchPublicSponsorships(festivalId: festivalId)
     }
 
-    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache? {
-        try userDefaultsManager.loadSponsorshipCreditsCache(festivalId: festivalId)
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
+        guard let cache = try userDefaultsManager.loadSponsorshipCreditsCache(festivalId: festivalId) else {
+            return nil
+        }
+        return SponsorshipCreditsResponse(
+            festivalId: cache.festivalId,
+            editionId: cache.editionId,
+            credits: cache.credits
+        )
     }
 
-    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws {
-        try userDefaultsManager.saveSponsorshipCreditsCache(cache)
+    func savePublicSponsorshipsCache(_ response: SponsorshipCreditsResponse) async throws {
+        try userDefaultsManager.saveSponsorshipCreditsCache(SponsorshipCreditsCache(response))
     }
 
     func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async {

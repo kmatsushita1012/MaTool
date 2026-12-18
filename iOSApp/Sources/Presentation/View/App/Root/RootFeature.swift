@@ -20,7 +20,7 @@ private struct SponsorshipCreditsRequestContext: Equatable, Sendable {
     let festivalId: Festival.ID
     var sessionId: UUID?
     var editionId: Edition.ID?
-    var pendingCache: SponsorshipCreditsCache?
+    var pendingCachedResponse: SponsorshipCreditsResponse?
     var pendingResponse: AppResult<SponsorshipCreditsResponse>?
     var didSucceed = false
 }
@@ -132,7 +132,7 @@ struct RootFeature {
         case launchFinished(LaunchState, StatusCheckResult?)
         case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
         case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
-        case sponsorshipCreditsCacheReceived(UUID, AppResult<SponsorshipCreditsCache?>)
+        case sponsorshipCreditsCacheReceived(UUID, AppResult<SponsorshipCreditsResponse?>)
         case sponsorshipCreditsReceived(UUID, AppResult<SponsorshipCreditsResponse>)
         case statusDismissed
         case map(PublicMapFeature.Action)
@@ -655,9 +655,9 @@ struct RootFeature {
 
         request.sessionId = appState.sessionId
         request.editionId = editionId
-        let pendingCache = request.pendingCache
+        let pendingCachedResponse = request.pendingCachedResponse
         let pendingResponse = request.pendingResponse
-        request.pendingCache = nil
+        request.pendingCachedResponse = nil
         request.pendingResponse = nil
         state.sponsorshipCreditsRequest = request
         updateActiveFestivalCredits(state: &state, request: request) { festivalState in
@@ -665,10 +665,14 @@ struct RootFeature {
         }
 
         var effect = Effect<Action>.none
-        if let pendingCache {
+        if let pendingCachedResponse {
             effect = .merge(
                 effect,
-                applySponsorshipCreditsCache(state: &state, request: request, cache: pendingCache)
+                applyCachedSponsorshipCreditsResponse(
+                    state: &state,
+                    request: request,
+                    response: pendingCachedResponse
+                )
             )
         }
         if let pendingResponse {
@@ -708,7 +712,7 @@ struct RootFeature {
             festivalId: festivalId,
             sessionId: sessionId,
             editionId: editionId,
-            pendingCache: nil,
+            pendingCachedResponse: nil,
             pendingResponse: nil
         )
         state.sponsorshipCreditsRequest = request
@@ -748,23 +752,23 @@ struct RootFeature {
     private func receiveSponsorshipCreditsCache(
         state: inout State,
         requestId: UUID,
-        result: AppResult<SponsorshipCreditsCache?>
+        result: AppResult<SponsorshipCreditsResponse?>
     ) -> Effect<Action> {
         guard var request = state.sponsorshipCreditsRequest, request.id == requestId else { return .none }
-        guard case .success(let cache?) = result, cache.festivalId == request.festivalId else { return .none }
+        guard case .success(let response?) = result, response.festivalId == request.festivalId else { return .none }
         guard request.sessionId != nil, request.editionId != nil else {
-            request.pendingCache = cache
+            request.pendingCachedResponse = response
             state.sponsorshipCreditsRequest = request
-            state.loadingSponsorshipCredits = cache.credits
+            state.loadingSponsorshipCredits = response.credits
             return .none
         }
-        return applySponsorshipCreditsCache(state: &state, request: request, cache: cache)
+        return applyCachedSponsorshipCreditsResponse(state: &state, request: request, response: response)
     }
 
-    private func applySponsorshipCreditsCache(
+    private func applyCachedSponsorshipCreditsResponse(
         state: inout State,
         request: SponsorshipCreditsRequestContext,
-        cache: SponsorshipCreditsCache
+        response: SponsorshipCreditsResponse
     ) -> Effect<Action> {
         guard !request.didSucceed else { return .none }
         guard let appState = state.appState,
@@ -775,7 +779,7 @@ struct RootFeature {
             return refreshSponsorshipCreditsForActiveScene(state: &state)
         }
 
-        guard cache.editionId == request.editionId else {
+        guard response.editionId == request.editionId else {
             state.loadingSponsorshipCredits = []
             updateActiveFestivalCredits(state: &state, request: request) { festivalState in
                 festivalState.sponsorshipCredits = []
@@ -784,14 +788,14 @@ struct RootFeature {
             return .run { _ in
                 await usecase.deletePublicSponsorshipsCache(
                     festivalId: request.festivalId,
-                    editionId: cache.editionId
+                    editionId: response.editionId
                 )
             }
         }
 
-        state.loadingSponsorshipCredits = cache.credits
+        state.loadingSponsorshipCredits = response.credits
         updateActiveFestivalCredits(state: &state, request: request) { festivalState in
-            festivalState.sponsorshipCredits = cache.credits
+            festivalState.sponsorshipCredits = response.credits
         }
         return .none
     }
@@ -847,10 +851,9 @@ struct RootFeature {
                 festivalState.sponsorshipCreditsStatus = .loaded
             }
             let usecase = sponsorshipUsecase
-            let cache = SponsorshipCreditsCache(response)
             return .run { _ in
                 do {
-                    try await usecase.savePublicSponsorshipsCache(cache)
+                    try await usecase.savePublicSponsorshipsCache(response)
                 } catch {
                     return
                 }

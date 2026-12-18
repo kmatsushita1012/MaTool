@@ -15,11 +15,9 @@ struct SponsorshipUsecaseTests {
         let defaults = SponsorshipDefaultsSpy()
         let fetcher = SponsorshipDataFetcherSpy()
         let usecase = makeUsecase(storeKit: StoreKitClientSpy(), fetcher: fetcher, defaults: defaults)
-        let cache = SponsorshipCreditsCache(response)
-
         #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == nil)
-        try await usecase.savePublicSponsorshipsCache(cache)
-        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == cache)
+        try await usecase.savePublicSponsorshipsCache(response)
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == response)
         await usecase.deletePublicSponsorshipsCache(festivalId: "festival", editionId: "edition-2026")
 
         #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == nil)

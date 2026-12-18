@@ -1964,10 +1964,9 @@ private struct RootFeatureFixture {
             editionId: "edition-2026",
             credits: [PublicSponsorshipCredit(id: "cached-credit", name: "保存済み協賛者", plan: .silver)]
         )
-        let cache = SponsorshipCreditsCache(response)
         let usecase = SponsorshipUsecaseSpy(
             publicSponsorshipsFailure: .be(.network("offline")),
-            caches: [fixture.festival.id: cache]
+            caches: [fixture.festival.id: response]
         )
         let appState = Shared<AppState?>(value: fixture.appState)
         let store = TestStore(initialState: RootFeature.State(appState: appState)) {
@@ -2004,7 +2003,7 @@ private struct RootFeatureFixture {
         )
         let usecase = SponsorshipUsecaseSpy(
             publicSponsorshipsFailure: .be(.network("offline")),
-            caches: [fixture.festival.id: SponsorshipCreditsCache(oldResponse)]
+            caches: [fixture.festival.id: oldResponse]
         )
         let appState = Shared<AppState?>(value: fixture.appState)
         let store = TestStore(initialState: RootFeature.State(appState: appState)) {

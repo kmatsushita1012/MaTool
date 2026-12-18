@@ -126,13 +126,13 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     private let publicSponsorships: SponsorshipCreditsResponse?
     private let publicSponsorshipsFailure: AppError?
     private let publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)?
-    private var caches: [Festival.ID: SponsorshipCreditsCache] = [:]
+    private var caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
 
     init(
         publicSponsorships: SponsorshipCreditsResponse? = nil,
         publicSponsorshipsFailure: AppError? = nil,
         publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)? = nil,
-        caches: [Festival.ID: SponsorshipCreditsCache] = [:]
+        caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
     ) {
         self.publicSponsorships = publicSponsorships
         self.publicSponsorshipsFailure = publicSponsorshipsFailure
@@ -154,11 +154,11 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
             credits: []
         )
     }
-    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsCache? {
+    func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
         caches[festivalId]
     }
-    func savePublicSponsorshipsCache(_ cache: SponsorshipCreditsCache) async throws {
-        caches[cache.festivalId] = cache
+    func savePublicSponsorshipsCache(_ response: SponsorshipCreditsResponse) async throws {
+        caches[response.festivalId] = response
     }
     func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async {
         if caches[festivalId]?.editionId == editionId {
