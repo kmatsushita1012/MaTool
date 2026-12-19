@@ -100,6 +100,18 @@ public func validateFixedRoutePoints(
     return true
 }
 
+public func validatePointOwnersUnchanged(
+    original: [Point],
+    updated: [Point]
+) -> Bool {
+    let originalPointsByID = Dictionary(grouping: original, by: \.id)
+
+    return updated.allSatisfy { point in
+        guard let originalPoints = originalPointsByID[point.id] else { return true }
+        return originalPoints.allSatisfy { $0.owner == point.owner }
+    }
+}
+
 public func validateFixedRoutePassages(_ passages: [RoutePassage]) -> Bool {
     let orderedPassages = passages.enumerated().sorted {
         if $0.element.order == $1.element.order {

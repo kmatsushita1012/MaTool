@@ -179,6 +179,40 @@ struct RouteValidationTests {
         #expect(validateFixedRoutePassages(oneFestivalPassage))
     }
 
+    @Test("既存Pointは同一IDのowner変更を拒否する")
+    func existingPointOwnersCannotChange() {
+        let original = [
+            point("district", index: 0, latitude: 0, longitude: 0),
+            point("festival", index: 1, latitude: 0, longitude: 1, owner: .festival)
+        ]
+        let editedWithoutOwnerChange = [
+            point("district", index: 3, latitude: 1, longitude: 1),
+            point("festival", index: 4, latitude: 1, longitude: 2, owner: .festival)
+        ]
+        let districtChangedToFestival = [
+            point("district", index: 0, latitude: 0, longitude: 0, owner: .festival),
+            original[1]
+        ]
+        let festivalChangedToDistrict = [
+            original[0],
+            point("festival", index: 1, latitude: 0, longitude: 1)
+        ]
+
+        #expect(validatePointOwnersUnchanged(original: original, updated: editedWithoutOwnerChange))
+        #expect(!validatePointOwnersUnchanged(original: original, updated: districtChangedToFestival))
+        #expect(!validatePointOwnersUnchanged(original: original, updated: festivalChangedToDistrict))
+    }
+
+    @Test("新しいIDのコピーはownerを変えられ、削除も許可する")
+    func newPointIDsMayUseDifferentOwners() {
+        let original = [point("district", index: 0, latitude: 0, longitude: 0)]
+        let festivalCopy = point("festival-copy", index: 1, latitude: 0, longitude: 1, owner: .festival)
+
+        #expect(validatePointOwnersUnchanged(original: original, updated: [original[0], festivalCopy]))
+        #expect(validatePointOwnersUnchanged(original: original, updated: []))
+        #expect(validatePointOwnersUnchanged(original: [], updated: [festivalCopy]))
+    }
+
     private func point(
         _ id: String,
         index: Int,
