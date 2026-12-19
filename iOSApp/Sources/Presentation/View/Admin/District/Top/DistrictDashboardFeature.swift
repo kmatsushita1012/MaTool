@@ -102,7 +102,7 @@ struct DistrictDashboardFeature {
 
     var body: some ReducerOf<DistrictDashboardFeature> {
         BindingReducer()
-        Reduce { state, action in
+        Reduce { @MainActor state, action in
             switch action {
             case .binding:
                 return .none

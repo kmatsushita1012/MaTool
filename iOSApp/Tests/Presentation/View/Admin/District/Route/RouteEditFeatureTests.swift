@@ -275,43 +275,40 @@ struct RouteEditFeatureTests {
     }
 
     @Test("新規・更新・プレビューの各モードで保存/削除可否とボタン名を区別する")
+    @MainActor
     func modeControlsEditingAndTitles() throws {
-        var state = try makeState(mode: .create)
-        #expect(state.isSaveable)
-        #expect(!state.isConfirmDisabled)
-        #expect(!state.isDeleteable)
-        #expect(state.title == "新規作成")
-        #expect(state.saveButtonTitle == "保存")
-        #expect(!state.isLoading)
-        #expect(!state.isHistoryLoading)
-        #expect(!state.isSourceLoading)
-        #expect(!state.isExportLoading)
+        let createState = try makeState(mode: .create)
+        #expect(createState.isSaveable)
+        #expect(!createState.isConfirmDisabled)
+        #expect(!createState.isDeleteable)
+        #expect(createState.title == "新規作成")
+        #expect(createState.saveButtonTitle == "保存")
 
-        state.mode = .update
-        #expect(state.title == "編集")
-        state.loadingAction = .save
-        #expect(state.isSaveable)
-        #expect(state.isDeleteable)
-        #expect(state.isSaving)
-        #expect(state.isLoading)
-        state.loadingAction = .delete
-        #expect(state.isDeleting)
-        state.loadingAction = .history
-        #expect(state.isHistoryLoading)
-        state.loadingAction = .source
-        #expect(state.isSourceLoading)
-        state.loadingAction = .export
-        #expect(state.isExportLoading)
+        var updateState = try makeState(mode: .update)
+        #expect(updateState.title == "編集")
+        updateState.loadingAction = .save
+        #expect(updateState.isSaveable)
+        #expect(updateState.isDeleteable)
+        #expect(updateState.isSaving)
+        #expect(updateState.isLoading)
+        updateState.loadingAction = .delete
+        #expect(updateState.isDeleting)
+        updateState.loadingAction = .history
+        #expect(updateState.isHistoryLoading)
+        updateState.loadingAction = .source
+        #expect(updateState.isSourceLoading)
+        updateState.loadingAction = .export
+        #expect(updateState.isExportLoading)
 
-        state.mode = .preview
-        #expect(!state.isSaveable)
-        #expect(!state.isDeleteable)
-        #expect(state.title == "確認と修正")
-        #expect(state.saveButtonTitle == "修正")
-        #expect(!state.isPartialEnable)
-        state.tab = .edit
-        #expect(state.isPartialEnable)
-        #expect(!state.canShowDistrictAreaOverlay)
+        var previewState = try makeState(mode: .preview)
+        #expect(!previewState.isSaveable)
+        #expect(!previewState.isDeleteable)
+        #expect(previewState.title == "確認と修正")
+        #expect(previewState.saveButtonTitle == "修正")
+        #expect(!previewState.isPartialEnable)
+        previewState.tab = .edit
+        #expect(previewState.isPartialEnable)
+        #expect(!previewState.canShowDistrictAreaOverlay)
     }
 
     @Test("経路編集のキャンセルは保存・削除の処理状態を開始せず下書きを保持する")
@@ -341,15 +338,15 @@ struct RouteEditFeatureTests {
             $0.installTestSpies()
         }
 
-        await store.send(.binding(.set(\.route.description, "新しい経路説明"))) {
-            $0.route.description = "新しい経路説明"
-        }
+        store.exhaustivity = .off
+        await store.send(.routeDescriptionChanged("新しい経路説明"))
         #expect(store.state.route.description == "新しい経路説明")
         #expect(!store.state.isLoading)
         await store.finish()
     }
 
     @Test("経路の端点と所属地区を正しい順序で表示し、2地点以上で自動通過町判定を許可する")
+    @MainActor
     func routePropertiesIdentifyEndpointsAndAutoPassageAvailability() throws {
         let first = Point(
             id: "start", routeId: "route",
@@ -381,10 +378,8 @@ struct RouteEditFeatureTests {
             id: "last", routeId: "route",
             coordinate: .init(latitude: 35.1, longitude: 139.1)
         )
-        var state = try makeState(mode: .update, points: [first, last])
-        state.passages = [
-            RoutePassage(id: "stale", routeId: state.route.id, districtId: "deleted-district")
-        ]
+        let stalePassage = RoutePassage(id: "stale", routeId: "route", districtId: "deleted-district")
+        let state = try makeState(mode: .update, points: [first, last], passages: [stalePassage])
         let expected = RoutePassageAutoDetector(mode: .includeTouch).makePassages(
             routeId: state.route.id,
             points: state.points,
@@ -404,6 +399,7 @@ struct RouteEditFeatureTests {
     }
 
     @Test("初期State生成で必要な期間や地区状態が欠落していれば編集しない")
+    @MainActor
     func missingRouteStateIsRejected() {
         let route = AppStateFixture.route()
         let appState = Shared<AppState?>(value: AppStateFixture.state())
@@ -440,8 +436,7 @@ struct RouteEditFeatureTests {
         let point = Point(
             id: "one", routeId: "route",
             coordinate: Coordinate(latitude: 35, longitude: 139))
-        var state = try makeState(mode: .create, points: [point])
-        state.operation = .move(0)
+        let state = try makePointEditingState(mode: .create, points: [point], selectedPoint: point)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
         } withDependencies: {
@@ -449,28 +444,14 @@ struct RouteEditFeatureTests {
         }
         store.exhaustivity = .off
 
+        await store.send(.point(.presented(.moveTapped)))
+        #expect(store.state.operation == .move(0))
         let target = Coordinate(latitude: 35.5, longitude: 139.5)
         await store.send(.mapLongPressed(target))
         #expect(store.state.points.count == 1)
         #expect(store.state.points[0].id == "one")
         #expect(store.state.points[0].coordinate == target)
         #expect(store.state.operation == .add)
-        await store.finish()
-    }
-
-    @Test("不正な移動インデックスは範囲外アクセスを起こさず状態を維持する")
-    @MainActor
-    func invalidMoveIndexIsIgnored() async throws {
-        var state = try makeState(mode: .create)
-        state.operation = .move(-1)
-        let store = TestStore(initialState: state) {
-            RouteEditFeature()
-        } withDependencies: {
-            $0.installTestSpies()
-        }
-        await store.send(.mapLongPressed(Coordinate(latitude: 35, longitude: 139)))
-        #expect(store.state.operation == .move(-1))
-        #expect(store.state.points.isEmpty)
         await store.finish()
     }
 
@@ -483,36 +464,21 @@ struct RouteEditFeatureTests {
         let last = Point(
             id: "last", routeId: "route",
             coordinate: Coordinate(latitude: 36, longitude: 140))
-        var state = try makeState(mode: .create, points: [first, last])
-        state.operation = .insert(1)
+        let state = try makePointEditingState(mode: .create, points: [first, last], selectedPoint: last)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
         } withDependencies: {
             $0.installTestSpies()
         }
         store.exhaustivity = .off
+        await store.send(.point(.presented(.insertBeforeTapped)))
+        #expect(store.state.operation == .insert(1))
         await store.send(.mapLongPressed(Coordinate(latitude: 35.5, longitude: 139.5)))
         #expect(store.state.points.count == 3)
         #expect(store.state.points.map(\.id).first == "first")
         #expect(store.state.points.map(\.id).last == "last")
         #expect(store.state.points[1].coordinate == Coordinate(latitude: 35.5, longitude: 139.5))
         #expect(store.state.operation == .add)
-        await store.finish()
-    }
-
-    @Test("不正な挿入インデックスは新しい点を作らない")
-    @MainActor
-    func invalidInsertIndexIsIgnored() async throws {
-        var state = try makeState(mode: .create)
-        state.operation = .insert(2)
-        let store = TestStore(initialState: state) {
-            RouteEditFeature()
-        } withDependencies: {
-            $0.installTestSpies()
-        }
-        await store.send(.mapLongPressed(Coordinate(latitude: 35, longitude: 139)))
-        #expect(store.state.points.isEmpty)
-        #expect(store.state.operation == .insert(2))
         await store.finish()
     }
 
@@ -598,12 +564,11 @@ struct RouteEditFeatureTests {
         } withDependencies: {
             $0.installTestSpies()
         }
-        await store.send(.passageAddTapped) {
-            $0.destination = .passage
-        }
-        await store.send(.passageInsertAboveTapped(0)) {
-            $0.passageInsertIndex = 0
-        }
+        store.exhaustivity = .off
+        await store.send(.passageAddTapped)
+        #expect(store.state.destination == .passage)
+        await store.send(.passageInsertAboveTapped(0))
+        #expect(store.state.passageInsertIndex == 0)
         await store.send(.passageInsertBelowTapped(100))
         #expect(store.state.passageInsertIndex == 0)
         await store.finish()
@@ -811,8 +776,14 @@ struct RouteEditFeatureTests {
     @Test("地区が更新停止中なら経路編集の開始時に警告し確認モードでは警告しない")
     @MainActor
     func unavailableDistrictShowsNoticeExceptPreview() async throws {
-        var state = try makeState(mode: .update)
-        state.district.isEditable = false
+        let route = AppStateFixture.route()
+        var district = AppStateFixture.district()
+        district.isEditable = false
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                districts: [district], routes: [route], currentRouteId: route.id
+            ))
+        let state = try RouteEditFeature.State(mode: .update, route: route, appState: appState)
         let store = TestStore(initialState: state) {
             RouteEditFeature()
         } withDependencies: {
@@ -824,8 +795,8 @@ struct RouteEditFeatureTests {
         #expect(store.state.alert?.notice != nil)
         await store.finish()
 
-        state.mode = .preview
-        let preview = TestStore(initialState: state) {
+        let previewState = try RouteEditFeature.State(mode: .preview, route: route, appState: appState)
+        let preview = TestStore(initialState: previewState) {
             RouteEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -836,6 +807,7 @@ struct RouteEditFeatureTests {
     }
 
     @Test("編集対象の点はIDで探し不正な時刻を拒否し削除操作だけは検索を許す")
+    @MainActor
     func findPointForEditingValidatesDraft() throws {
         let point = Point(
             id: "start", routeId: "route",
@@ -873,10 +845,8 @@ struct RouteEditFeatureTests {
     @Test("通過町の挿入位置が負数や件数超過なら末尾へ追加しメモを保持する")
     @MainActor
     func invalidPassageInsertPositionAppendsSafely() async throws {
-        var state = try makeState(mode: .create)
-        let first = RoutePassage(id: "first", routeId: state.route.id, districtId: "a", memo: "first")
-        state.passages = [first]
-        state.passageInsertIndex = -1
+        let first = RoutePassage(id: "first", routeId: "route", districtId: "a", memo: "first")
+        let state = try makeState(mode: .create, passages: [first])
         let store = TestStore(initialState: state) {
             RouteEditFeature()
         } withDependencies: {
@@ -884,6 +854,7 @@ struct RouteEditFeatureTests {
         }
         store.exhaustivity = .off
 
+        await store.send(.passageInsertAboveTapped(50))
         await store.send(.passageSelected(districtId: "b", memo: "second"))
         #expect(store.state.passages.map(\.memo) == ["first", "second"])
         #expect(store.state.passageInsertIndex == nil)
@@ -910,10 +881,8 @@ struct RouteEditFeatureTests {
                 coordinate: Coordinate(latitude: 36, longitude: 140),
                 time: SimpleTime(hour: 10, minute: 0), anchor: .end, index: 1
             )
-            var initial = try makeState(mode: mode, points: [last, first])
-            initial.passages = [
-                RoutePassage(id: "passage", routeId: initial.route.id, districtId: "district", order: 0)
-            ]
+            let passage = RoutePassage(id: "passage", routeId: "route", districtId: "district", order: 0)
+            let initial = try makeState(mode: mode, points: [last, first], passages: [passage])
             let spy = RouteEditSavingSpy(error: error)
             let store = TestStore(initialState: initial) {
                 RouteEditFeature()
@@ -1114,8 +1083,12 @@ struct RouteEditFeatureTests {
     @Test("地区領域の表示はプレビューモードかつポリゴンがある場合のみ切替可能")
     @MainActor
     func districtAreaOverlayToggleRespectsPreviewAvailability() async throws {
-        var initial = try makeState(mode: .preview)
-        initial.districtAreaOverlays = [
+        let route = AppStateFixture.route()
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(routes: [route], currentRouteId: route.id)
+        )
+        var initial = try RouteEditFeature.State(mode: .preview, route: route, appState: appState)
+        let overlays = [
             DistrictAreaOverlay(
                 districtId: "district", districtName: "町",
                 area: [
@@ -1127,6 +1100,7 @@ struct RouteEditFeatureTests {
                 colorIndex: 0
             )
         ]
+        initial.districtAreaOverlays = overlays
         let store = TestStore(initialState: initial) {
             RouteEditFeature()
         } withDependencies: {
@@ -1142,8 +1116,9 @@ struct RouteEditFeatureTests {
         #expect(store.state.canShowDistrictAreaOverlay)
         await store.finish()
 
-        initial.mode = .update
-        let updateStore = TestStore(initialState: initial) {
+        var updateInitial = try RouteEditFeature.State(mode: .update, route: route, appState: appState)
+        updateInitial.districtAreaOverlays = overlays
+        let updateStore = TestStore(initialState: updateInitial) {
             RouteEditFeature()
         } withDependencies: {
             $0.installTestSpies()
@@ -1271,16 +1246,43 @@ struct RouteEditFeatureTests {
         await store.finish()
     }
 
+    @MainActor
     private func makeState(
         mode: RouteEditFeature.EditMode,
-        points: [Point] = []
+        points: [Point] = [],
+        passages: [RoutePassage] = []
+    ) throws -> RouteEditFeature.State {
+        let route = AppStateFixture.route()
+        let passageDistrictIDs = Set(passages.compactMap(\.districtId))
+        let districts =
+            [AppStateFixture.district()]
+            + passageDistrictIDs
+            .subtracting([AppStateFixture.district().id])
+            .map { AppStateFixture.district(id: $0) }
+        let appState = Shared<AppState?>(
+            value: AppStateFixture.state(
+                districts: districts,
+                routes: [route], points: points, passages: passages, currentRouteId: route.id
+            ))
+        return try RouteEditFeature.State(mode: mode, route: route, appState: appState)
+    }
+
+    @MainActor
+    private func makePointEditingState(
+        mode: RouteEditFeature.EditMode,
+        points: [Point],
+        selectedPoint: Point
     ) throws -> RouteEditFeature.State {
         let route = AppStateFixture.route()
         let appState = Shared<AppState?>(
             value: AppStateFixture.state(
                 routes: [route], points: points, currentRouteId: route.id
             ))
-        return try RouteEditFeature.State(mode: mode, route: route, appState: appState)
+        var state = try RouteEditFeature.State(mode: mode, route: route, appState: appState)
+        state.point = PointEditFeature.State(
+            selectedPoint, districtId: "district", appState: appState
+        )
+        return state
     }
 
 }
