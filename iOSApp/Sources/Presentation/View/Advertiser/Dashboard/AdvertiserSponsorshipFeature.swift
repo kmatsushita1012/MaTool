@@ -33,6 +33,7 @@ struct AdvertiserSponsorshipCompletion: Equatable {
             case .completed(let result): return result.sponsorship?.editionId == context.editionId
             case .alreadyClaimed(let lookup):
                 return lookup.festivalId == context.festivalId && lookup.editionId == context.editionId
+            case .revoked: return true
             default: return false
             }
         case .restore(.restored(let results)):
@@ -41,6 +42,7 @@ struct AdvertiserSponsorshipCompletion: Equatable {
                 case .claimed(let purchase): return purchase.sponsorship?.editionId == context.editionId
                 case .alreadyClaimed(let lookup):
                     return lookup.festivalId == context.festivalId && lookup.editionId == context.editionId
+                case .revoked: return true
                 default: return false
                 }
             }
@@ -71,6 +73,9 @@ struct AdvertiserSponsorshipFeature {
         var availability: SponsorshipAvailabilityResponse?
         var availabilityErrorMessage: String?
         var isAvailabilityLoading = false
+        var activeAnnualContracts: [SponsorshipAnnualContractSnapshot]?
+        var annualContractErrorMessage: String?
+        var isAnnualContractLoading = false
         var isSponsorshipsLoading = false
         var sponsorshipsErrorMessage: String?
         var isPurchasing = false
@@ -114,16 +119,12 @@ struct AdvertiserSponsorshipFeature {
         }
 
         var selectedEdition: Edition? {
-            if let availability {
-                return editions.first { $0.id == availability.editionId }
-                    ?? appState.flatMap { state in
-                        guard state.festivalState.festival.id == selectedFestivalId else { return nil }
-                        return state.festivalState.edition.flatMap { $0.id == availability.editionId ? $0 : nil }
-                    }
-            }
-            return appState.flatMap {
-                $0.festivalState.festival.id == selectedFestivalId ? $0.festivalState.edition : nil
-            }
+            guard let availability, !availability.editionId.isEmpty else { return nil }
+            return editions.first { $0.id == availability.editionId }
+                ?? appState.flatMap { state in
+                    guard state.festivalState.festival.id == selectedFestivalId else { return nil }
+                    return state.festivalState.edition.flatMap { $0.id == availability.editionId ? $0 : nil }
+                }
         }
 
         var activeSponsorship: AdvertiserSponsorship? {
@@ -135,6 +136,28 @@ struct AdvertiserSponsorshipFeature {
             productCatalog.product(plan: selectedPlan, mode: selectedMode)
         }
 
+        var canSelectAnnualPurchaseMode: Bool {
+            canSelectAnnualMode(for: selectedPlan)
+        }
+
+        var annualContractMessage: String? {
+            if isAnnualContractLoading { return "年額契約を確認しています。" }
+            if let annualContractErrorMessage {
+                return "年額契約を確認できません。\(annualContractErrorMessage) 年額を選ぶには再試行してください。"
+            }
+            guard let activeAnnualContracts,
+                let contract = activeAnnualContracts.first(where: { $0.productID == annualProductID(for: selectedPlan) }
+                )
+            else { return nil }
+            if contract.festivalId == selectedFestivalId {
+                return "この祭典では同じプランの年額契約が有効です。"
+            }
+            if contract.festivalId == nil {
+                return "既存の年額契約の祭典を確認できません。当年度購入を選んでください。"
+            }
+            return "同じプランの年額契約が別の祭典で有効です。当年度購入を選んでください。"
+        }
+
         var canPurchaseSelectedProduct: Bool {
             guard case .advertiser = userRole,
                 !isPurchasing, !isRestoring, !isRecovering,
@@ -142,11 +165,37 @@ struct AdvertiserSponsorshipFeature {
                 activeSponsorship == nil, currentProduct != nil,
                 !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { return false }
+            guard !isAvailabilityLoading,
+                availabilityErrorMessage == nil,
+                let availability,
+                !availability.editionId.isEmpty,
+                selectedEdition != nil
+            else { return false }
+            if activeAnnualContracts?.contains(where: {
+                $0.productID == annualProductID(for: selectedPlan) && $0.festivalId == selectedFestivalId
+            }) == true {
+                return false
+            }
+            if selectedMode == .annual && !canSelectAnnualPurchaseMode { return false }
             if selectedPlan == .platinum {
-                guard !isAvailabilityLoading, let availability else { return false }
                 return availability.platinumCount < 20
             }
             return selectedPlan == .gold
+        }
+
+        func canSelectAnnualMode(for plan: SponsorshipPlan) -> Bool {
+            guard !isAnnualContractLoading, annualContractErrorMessage == nil,
+                let activeAnnualContracts
+            else { return false }
+            return !activeAnnualContracts.contains { $0.productID == annualProductID(for: plan) }
+        }
+
+        private func annualProductID(for plan: SponsorshipPlan) -> String {
+            switch plan {
+            case .silver: SponsorshipProductID.silverAnnual.rawValue
+            case .gold: SponsorshipProductID.goldAnnual.rawValue
+            case .platinum: SponsorshipProductID.platinumAnnual.rawValue
+            }
         }
 
         var purchaseModeForActiveSponsorship: SponsorshipPurchaseMode? {
@@ -167,6 +216,10 @@ struct AdvertiserSponsorshipFeature {
         case nameChanged(String)
         case availabilityReceived(Festival.ID, AppResult<SponsorshipAvailabilityResponse>)
         case retryAvailabilityTapped
+        case annualContractsReceived(AppResult<[SponsorshipAnnualContractSnapshot]>)
+        case retryAnnualContractsTapped
+        case retryProductsTapped
+        case productsReceived(AppResult<[SponsorshipProduct]>)
         case sponsorshipsReceived(AppResult<[AdvertiserSponsorship]>)
         case retrySponsorshipsTapped
         case purchaseTapped
@@ -193,6 +246,10 @@ struct AdvertiserSponsorshipFeature {
                     state.isAvailabilityLoading = true
                     effects.append(loadAvailability(festivalId: festivalId))
                 }
+                if state.activeAnnualContracts == nil, !state.isAnnualContractLoading {
+                    state.isAnnualContractLoading = true
+                    effects.append(loadAnnualContracts())
+                }
                 return .merge(effects)
 
             case .festivalSelected(let festivalId):
@@ -209,10 +266,14 @@ struct AdvertiserSponsorshipFeature {
             case .planSelected(let plan):
                 guard !isBusy(state), plan == .gold || plan == .platinum else { return .none }
                 state.selectedPlan = plan
+                if state.selectedMode == .annual, !state.canSelectAnnualMode(for: plan) {
+                    state.selectedMode = .single
+                }
                 return .none
 
             case .modeSelected(let mode):
                 guard !isBusy(state) else { return .none }
+                guard mode != .annual || state.canSelectAnnualPurchaseMode else { return .none }
                 state.selectedMode = mode
                 return .none
 
@@ -239,6 +300,52 @@ struct AdvertiserSponsorshipFeature {
                 state.isAvailabilityLoading = true
                 state.availabilityErrorMessage = nil
                 return loadAvailability(festivalId: festivalId)
+
+            case .annualContractsReceived(.success(let contracts)):
+                state.isAnnualContractLoading = false
+                state.annualContractErrorMessage = nil
+                state.activeAnnualContracts = contracts
+                if state.selectedMode == .annual, !state.canSelectAnnualPurchaseMode {
+                    state.selectedMode = .single
+                }
+                return .none
+
+            case .annualContractsReceived(.failure(let error)):
+                state.isAnnualContractLoading = false
+                state.annualContractErrorMessage = error.message
+                state.activeAnnualContracts = nil
+                if state.selectedMode == .annual { state.selectedMode = .single }
+                return .none
+
+            case .retryAnnualContractsTapped:
+                guard !state.isAnnualContractLoading else { return .none }
+                state.isAnnualContractLoading = true
+                state.annualContractErrorMessage = nil
+                return loadAnnualContracts()
+
+            case .retryProductsTapped:
+                guard !state.productCatalog.isLoading else { return .none }
+                state.$productCatalog.withLock {
+                    $0.hasAttemptedLoad = true
+                    $0.isLoading = true
+                    $0.errorMessage = nil
+                }
+                return loadProducts()
+
+            case .productsReceived(.success(let products)):
+                state.$productCatalog.withLock {
+                    $0.products = products
+                    $0.errorMessage = nil
+                    $0.isLoading = false
+                }
+                return .none
+
+            case .productsReceived(.failure(let error)):
+                state.$productCatalog.withLock {
+                    $0.errorMessage = error.message
+                    $0.isLoading = false
+                }
+                return .none
 
             case .sponsorshipsReceived(.success(let sponsorships)):
                 state.isSponsorshipsLoading = false
@@ -413,6 +520,26 @@ struct AdvertiserSponsorshipFeature {
                     ))
             } catch {
                 await send(.availabilityReceived(festivalId, .failure(error.asAppError)))
+            }
+        }
+    }
+
+    private func loadAnnualContracts() -> Effect<Action> {
+        .run { [sponsorshipUsecase] send in
+            do {
+                await send(.annualContractsReceived(.success(try await sponsorshipUsecase.loadActiveAnnualContracts())))
+            } catch {
+                await send(.annualContractsReceived(.failure(error.asAppError)))
+            }
+        }
+    }
+
+    private func loadProducts() -> Effect<Action> {
+        .run { [sponsorshipUsecase] send in
+            do {
+                await send(.productsReceived(.success(try await sponsorshipUsecase.loadProducts())))
+            } catch {
+                await send(.productsReceived(.failure(error.asAppError)))
             }
         }
     }

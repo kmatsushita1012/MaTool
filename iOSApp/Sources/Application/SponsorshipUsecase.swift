@@ -43,6 +43,7 @@ enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
 
 protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
+    func loadActiveAnnualContracts() async throws -> [SponsorshipAnnualContractSnapshot]
     func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
     func loadAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse
@@ -71,6 +72,11 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     func loadProducts() async throws -> [SponsorshipProduct] {
         let storeProducts = try await storeKitClient.sponsorshipProducts()
         return try SponsorshipProductCatalog.make(storeProducts: storeProducts).products
+    }
+
+    func loadActiveAnnualContracts() async throws -> [SponsorshipAnnualContractSnapshot] {
+        let productIDs = Set(SponsorshipProductID.allCases.filter { $0.purchaseMode == .annual })
+        return try await loadActiveAnnualContracts(for: productIDs)
     }
 
     func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse {
@@ -532,28 +538,10 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         }
 
         let now = Date()
-        var annualContracts: [SponsorshipAnnualContractSnapshot] = []
-        if draft.productId.purchaseMode == .annual {
-            let candidates = await storeKitClient.allTransactions().filter {
-                isActiveSponsorshipAnnualContract(
-                    productID: draft.productId.annualProductID.rawValue,
-                    candidateProductID: $0.productId,
-                    expirationDate: $0.expirationDate,
-                    revocationDate: $0.revocationDate,
-                    now: now
-                )
-            }
-            for transaction in candidates {
-                let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
-                annualContracts.append(
-                    SponsorshipAnnualContractSnapshot(
-                        productID: transaction.productId,
-                        festivalId: lookup.festivalId,
-                        expirationDate: transaction.expirationDate,
-                        revocationDate: transaction.revocationDate
-                    ))
-            }
-        }
+        let annualContracts =
+            draft.productId.purchaseMode == .annual
+            ? try await loadActiveAnnualContracts(for: [draft.productId.annualProductID])
+            : []
 
         if let failure = evaluateSponsorshipPurchaseEligibility(
             productID: draft.productId,
@@ -587,6 +575,36 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
         case .annualContractAlreadyActive:
             .be(.conflict("このプランの年額契約は既に有効です。"))
         }
+    }
+
+    private func loadActiveAnnualContracts(
+        for productIDs: Set<SponsorshipProductID>
+    ) async throws -> [SponsorshipAnnualContractSnapshot] {
+        let now = Date()
+        let candidates = await storeKitClient.allTransactions().filter { transaction in
+            guard let productID = SponsorshipProductID(rawValue: transaction.productId),
+                productIDs.contains(productID), productID.purchaseMode == .annual
+            else { return false }
+            return isActiveSponsorshipAnnualContract(
+                productID: productID.rawValue,
+                candidateProductID: transaction.productId,
+                expirationDate: transaction.expirationDate,
+                revocationDate: transaction.revocationDate,
+                now: now
+            )
+        }
+        var contracts: [SponsorshipAnnualContractSnapshot] = []
+        for transaction in candidates {
+            let lookup = try await dataFetcher.lookup(signedTransactionInfo: transaction.signedTransactionInfo)
+            contracts.append(
+                SponsorshipAnnualContractSnapshot(
+                    productID: transaction.productId,
+                    festivalId: lookup.festivalId,
+                    expirationDate: transaction.expirationDate,
+                    revocationDate: transaction.revocationDate
+                ))
+        }
+        return contracts
     }
 
     private func finishRecovery(

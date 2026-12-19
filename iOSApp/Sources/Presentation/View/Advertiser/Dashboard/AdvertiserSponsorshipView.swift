@@ -43,6 +43,10 @@ struct AdvertiserSponsorshipScreen: View {
             isAvailabilityLoading: store.isAvailabilityLoading,
             availability: store.availability,
             availabilityErrorMessage: store.availabilityErrorMessage,
+            isAnnualContractLoading: store.isAnnualContractLoading,
+            annualContractErrorMessage: store.annualContractErrorMessage,
+            annualContractMessage: store.annualContractMessage,
+            canSelectAnnualMode: store.canSelectAnnualPurchaseMode,
             canPurchase: store.canPurchaseSelectedProduct,
             isPurchasing: store.isPurchasing,
             isRestoring: store.isRestoring,
@@ -51,6 +55,8 @@ struct AdvertiserSponsorshipScreen: View {
             recoveryRequiresInput: store.recoveryRequiresInput,
             onRetrySponsorships: { store.send(.retrySponsorshipsTapped) },
             onRetryAvailability: { store.send(.retryAvailabilityTapped) },
+            onRetryAnnualContracts: { store.send(.retryAnnualContractsTapped) },
+            onRetryProducts: { store.send(.retryProductsTapped) },
             onPurchase: { store.send(.purchaseTapped) },
             onRestore: { store.send(.restoreTapped) },
             onRecover: { store.send(.recoverTapped) }
@@ -80,6 +86,10 @@ struct AdvertiserSponsorshipContentView: View {
     let isAvailabilityLoading: Bool
     let availability: SponsorshipAvailabilityResponse?
     let availabilityErrorMessage: String?
+    let isAnnualContractLoading: Bool
+    let annualContractErrorMessage: String?
+    let annualContractMessage: String?
+    let canSelectAnnualMode: Bool
     let canPurchase: Bool
     let isPurchasing: Bool
     let isRestoring: Bool
@@ -88,6 +98,8 @@ struct AdvertiserSponsorshipContentView: View {
     let recoveryRequiresInput: Bool
     let onRetrySponsorships: () -> Void
     let onRetryAvailability: () -> Void
+    let onRetryAnnualContracts: () -> Void
+    let onRetryProducts: () -> Void
     let onPurchase: () -> Void
     let onRestore: () -> Void
     let onRecover: () -> Void
@@ -136,15 +148,30 @@ struct AdvertiserSponsorshipContentView: View {
                         .foregroundStyle(.secondary)
                     Picker("購入方式", selection: $selectedMode) {
                         Text("当年度のみ").tag(SponsorshipPurchaseMode.single)
-                        Text("年額自動更新").tag(SponsorshipPurchaseMode.annual)
+                        Text("年額自動更新").tag(SponsorshipPurchaseMode.annual).disabled(!canSelectAnnualMode)
                     }
                     .disabled(isBusy)
+
+                    if isAnnualContractLoading {
+                        ProgressView("年額契約を確認中")
+                    } else if let annualContractErrorMessage {
+                        Text("年額契約を確認できません。\(annualContractErrorMessage) 年額を選ぶには再試行してください。")
+                            .foregroundStyle(.secondary)
+                        Button("年額契約を再試行", systemImage: "arrow.clockwise", action: onRetryAnnualContracts)
+                            .disabled(isBusy)
+                    } else if let annualContractMessage {
+                        Text(annualContractMessage)
+                            .foregroundStyle(.secondary)
+                    }
 
                     if isCatalogLoading && product == nil {
                         ProgressView("価格を取得中")
                     } else if let catalogErrorMessage, product == nil {
                         Text("購入価格を確認できません。\n\(catalogErrorMessage)")
                             .foregroundStyle(.secondary)
+                        Button("再試行", systemImage: "arrow.clockwise", action: onRetryProducts)
+                            .disabled(isCatalogLoading)
+                            .loadingIndicator(isLoading: isCatalogLoading)
                     } else if let product {
                         LabeledContent("価格", value: product.displayPrice)
                         if selectedMode == .annual {
@@ -154,21 +181,32 @@ struct AdvertiserSponsorshipContentView: View {
                         }
                     }
 
-                    if selectedPlan == .platinum {
-                        if isAvailabilityLoading {
-                            ProgressView("Platinumの募集状況を確認中")
-                        } else if let availability {
+                    if isAvailabilityLoading {
+                        ProgressView("対象年度と募集状況を確認中")
+                    } else if let availabilityErrorMessage {
+                        Text("対象年度と募集状況を確認できないため購入できません。\n\(availabilityErrorMessage)")
+                            .foregroundStyle(.secondary)
+                        Button("対象年度と募集状況を再試行", systemImage: "arrow.clockwise", action: onRetryAvailability)
+                            .disabled(isBusy)
+                    } else if let availability {
+                        if selectedYear == nil {
+                            Text("対象年度情報を確認できません。再取得してください。")
+                                .foregroundStyle(.secondary)
+                            Button("対象年度を再試行", systemImage: "arrow.clockwise", action: onRetryAvailability)
+                                .disabled(isBusy)
+                        }
+                        if selectedPlan == .platinum {
                             LabeledContent("募集状況", value: "\(availability.platinumCount) / 20")
                             if availability.platinumCount >= 20 {
                                 Text("Platinumの新規募集は停止しています。")
                                     .foregroundStyle(.secondary)
                             }
-                        } else if let availabilityErrorMessage {
-                            Text("募集状況を確認できないため購入できません。\n\(availabilityErrorMessage)")
-                                .foregroundStyle(.secondary)
-                            Button("募集状況を再試行", action: onRetryAvailability)
-                                .disabled(isBusy)
                         }
+                    } else {
+                        Text("対象年度と募集状況を確認してから購入できます。")
+                            .foregroundStyle(.secondary)
+                        Button("確認を再試行", systemImage: "arrow.clockwise", action: onRetryAvailability)
+                            .disabled(isBusy)
                     }
 
                     Button("購入する", systemImage: "checkmark.seal", action: onPurchase)
@@ -258,13 +296,18 @@ struct AdvertiserSponsorshipContentView: View {
             isAvailabilityLoading: false,
             availability: SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 4),
             availabilityErrorMessage: nil,
+            isAnnualContractLoading: false,
+            annualContractErrorMessage: nil,
+            annualContractMessage: nil,
+            canSelectAnnualMode: true,
             canPurchase: true,
             isPurchasing: false,
             isRestoring: false,
             isRecovering: false,
             recoveryTransactionId: nil,
             recoveryRequiresInput: false,
-            onRetrySponsorships: {}, onRetryAvailability: {}, onPurchase: {}, onRestore: {}, onRecover: {}
+            onRetrySponsorships: {}, onRetryAvailability: {}, onRetryAnnualContracts: {}, onRetryProducts: {},
+            onPurchase: {}, onRestore: {}, onRecover: {}
         )
     }
 }
