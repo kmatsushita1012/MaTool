@@ -68,7 +68,7 @@ public extension Point {
 
 public extension Array where Element == Point {
 
-    func validate() throws {
+    func validate(owner: Point.Owner = .district) throws {
         // ① 個体チェック
         try forEach { try $0.validate() }
 
@@ -88,13 +88,13 @@ public extension Array where Element == Point {
 
         // ③ 位置制約
         if (startAnchors.count == 1 && first?.anchor != .start)
-            || startAnchors.isEmpty
+            || (owner == .district && startAnchors.isEmpty)
         {
             throw Point.Error.startAnchorNotFirst
         }
 
         if (endAnchors.count == 1 && last?.anchor != .end)
-            || endAnchors.isEmpty
+            || (owner == .district && endAnchors.isEmpty)
         {
             throw Point.Error.endAnchorNotLast
         }
