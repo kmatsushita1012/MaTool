@@ -7,17 +7,15 @@ struct StoreDashboardFeature {
     enum Destination {
         case storeEdit(StoreEditFeature)
         case storeAdImage(ImageEditFeature)
-        case credit(StoreCreditFeature)
     }
 
     @ObservableState
     struct State: Equatable {
         var store: AdvertiserStore
         let festivals: [Festival]
-        @Shared var storeCreditCatalog: StoreCreditProductCatalog
-        var balance: CreditAccount?
-        var isBalanceLoading = false
-        var hasPurchasedCredits: Bool?
+        var sponsorships: [AdvertiserSponsorship]
+        var editions: [Edition]
+        var isSponsorshipsConfirmed: Bool
         var isPauseUpdating = false
         var ownerPausedBeforeUpdate: Bool?
         @Presents var destination: Destination.State?
@@ -26,21 +24,67 @@ struct StoreDashboardFeature {
         init(
             store: AdvertiserStore,
             festivals: [Festival],
-            storeCreditCatalog: Shared<StoreCreditProductCatalog> = Shared(value: StoreCreditProductCatalog())
+            sponsorships: [AdvertiserSponsorship] = [],
+            editions: [Edition] = [],
+            isSponsorshipsConfirmed: Bool = false
         ) {
             self.store = store
             self.festivals = festivals
-            self._storeCreditCatalog = storeCreditCatalog
+            self.sponsorships = sponsorships
+            self.editions = editions
+            self.isSponsorshipsConfirmed = isSponsorshipsConfirmed
+        }
+
+        var sponsorship: AdvertiserSponsorship? {
+            sponsorships.first { $0.festivalId == store.festivalId }
+        }
+
+        var sponsorshipYear: Int? {
+            guard let editionId = sponsorship?.sponsorship.editionId else { return nil }
+            return editions.first { $0.id == editionId }?.year
+        }
+
+        var qualificationStatus: String {
+            guard isSponsorshipsConfirmed else { return "資格を確認できません" }
+            guard let sponsorship else { return "未協賛" }
+            let plan =
+                switch sponsorship.sponsorship.plan {
+                case .silver: "Silver"
+                case .gold: "Gold"
+                case .platinum: "Platinum"
+                }
+            if let sponsorshipYear { return "\(plan)・\(sponsorshipYear)年度" }
+            return "\(plan)・年度確認中"
+        }
+
+        var publicationStatus: String {
+            if store.moderationStatus == .suspended { return "審査により掲載停止中" }
+            if store.ownerPaused { return "一時停止中" }
+            guard isSponsorshipsConfirmed else { return "資格未確認" }
+            return sponsorship == nil ? "協賛資格がありません" : "公開可能"
+        }
+
+        var bannerDeliveryStatus: String { deliveryStatus(for: store.bannerImagePath) }
+        var interstitialDeliveryStatus: String { deliveryStatus(for: store.interstitialImagePath) }
+
+        private func deliveryStatus(for imagePath: String?) -> String {
+            if store.moderationStatus == .suspended { return "審査により配信停止中" }
+            if store.ownerPaused { return "広告配信を一時停止中" }
+            guard isSponsorshipsConfirmed else { return "資格未確認" }
+            guard let sponsorship else {
+                return imagePath == nil ? "未協賛・画像準備可" : "未協賛・画像保存済み"
+            }
+            guard sponsorship.sponsorship.plan == .platinum else {
+                return imagePath == nil ? "Platinum資格が必要・画像準備可" : "Platinum資格が必要・画像保存済み"
+            }
+            return imagePath == nil ? "画像未設定" : "配信可能"
         }
     }
 
     @CasePathable
     enum Action: Equatable {
-        case onAppear
-        case balanceReceived(AppResult<CreditAccount>)
         case bannerTapped
         case interstitialTapped
-        case creditTapped
         case editTapped
         case ownerPausedChanged(Bool)
         case pauseReceived(AppResult<AdvertiserStore>)
@@ -49,31 +93,11 @@ struct StoreDashboardFeature {
         case alert(PresentationAction<AlertFeature.Action>)
     }
 
-    @Dependency(\.storeCreditUsecase) private var creditUsecase
     @Dependency(\.advertiserStoreUsecase) private var storeUsecase
 
     var body: some ReducerOf<Self> {
         Reduce { state, action in
             switch action {
-            case .onAppear:
-                guard state.balance == nil, !state.isBalanceLoading else { return .none }
-                state.isBalanceLoading = true
-                let storeId = state.store.id
-                return .task(Action.balanceReceived) {
-                    try await creditUsecase.loadBalance(storeId: storeId)
-                }
-
-            case .balanceReceived(.success(let balance)):
-                state.isBalanceLoading = false
-                state.balance = balance
-                state.hasPurchasedCredits = balance.lastPurchasedAt != nil
-                return .none
-
-            case .balanceReceived(.failure(let error)):
-                state.isBalanceLoading = false
-                state.alert = .error("クレジット残高を取得できませんでした。\n\(error.message)")
-                return .none
-
             case .bannerTapped:
                 state.destination = .storeAdImage(makeImageEditState(store: state.store, mode: .banner))
                 return .none
@@ -82,22 +106,9 @@ struct StoreDashboardFeature {
                 state.destination = .storeAdImage(makeImageEditState(store: state.store, mode: .interstitial))
                 return .none
 
-            case .creditTapped:
-                guard let balance = state.balance else { return .none }
-                state.destination = .credit(
-                    StoreCreditFeature.State(
-                        store: state.store,
-                        balance: balance,
-                        storeCreditCatalog: state.$storeCreditCatalog
-                    ))
-                return .none
-
             case .editTapped:
                 state.destination = .storeEdit(
-                    StoreEditFeature.State(
-                        store: state.store,
-                        festivals: state.festivals
-                    ))
+                    StoreEditFeature.State(store: state.store, festivals: state.festivals))
                 return .none
 
             case .ownerPausedChanged(let isPaused):
@@ -131,15 +142,9 @@ struct StoreDashboardFeature {
                 return .none
 
             case .destination(.presented(.storeAdImage(.saveTapped))):
-                guard let imageEditor = state.destination?.storeAdImage,
-                    !imageEditor.isSaving
-                else {
-                    return .none
-                }
+                guard let imageEditor = state.destination?.storeAdImage, !imageEditor.isSaving else { return .none }
                 let originalImage = ImagePath(
-                    light: state.store.bannerImagePath,
-                    dark: state.store.interstitialImagePath
-                )
+                    light: state.store.bannerImagePath, dark: state.store.interstitialImagePath)
                 guard let image = imageEditor.imagePath(applyingTo: originalImage) else {
                     state.alert = .error("画像のアップロードが完了するまで保存できません。")
                     return .none
@@ -174,29 +179,6 @@ struct StoreDashboardFeature {
                 state.destination = nil
                 return .none
 
-            case .destination(.presented(.credit(.purchaseReceived(.success(let completion))))):
-                if let balance = completion.balance {
-                    state.balance = balance
-                } else if case .completed(let result) = completion.result {
-                    state.balance = CreditAccount(storeId: state.store.id, balance: result.balance)
-                }
-                if case .completed = completion.result {
-                    state.hasPurchasedCredits = true
-                }
-                return .none
-
-            case .destination(.presented(.credit(.restoreReceived(.success(.restored(let completion)))))):
-                if let balance = completion.balance {
-                    state.balance = balance
-                    if balance.lastPurchasedAt != nil {
-                        state.hasPurchasedCredits = true
-                    }
-                }
-                if completion.history?.isEmpty == false {
-                    state.hasPurchasedCredits = true
-                }
-                return .none
-
             case .destination:
                 return .none
 
@@ -213,10 +195,7 @@ struct StoreDashboardFeature {
         .ifLet(\.$alert, action: \.alert)
     }
 
-    private func makeImageEditState(
-        store: AdvertiserStore,
-        mode: ImageEditFeature.Mode
-    ) -> ImageEditFeature.State {
+    private func makeImageEditState(store: AdvertiserStore, mode: ImageEditFeature.Mode) -> ImageEditFeature.State {
         ImageEditFeature.State(
             targetType: .store,
             targetID: store.id,

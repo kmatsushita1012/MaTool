@@ -121,10 +121,19 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
 }
 
 actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
+    enum Call: Equatable, Sendable {
+        case advertiserSponsorships
+        case activeAnnualContracts
+    }
+
     private let entitlementResponse: SponsorshipEntitlementResponse
+    private let products: [SponsorshipProduct]
+    private let advertiserSponsorships: [AdvertiserSponsorship]?
+    private let activeAnnualContracts: [SponsorshipAnnualContractSnapshot]?
     private(set) var productLoadCount = 0
     private(set) var entitlementFestivalIDs: [Festival.ID] = []
     private(set) var publicSponsorshipLoads: [Festival.ID] = []
+    private(set) var recorded: [Call] = []
     private let publicSponsorships: SponsorshipCreditsResponse?
     private let publicSponsorshipsFailure: AppError?
     private let publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)?
@@ -132,12 +141,18 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
 
     init(
         entitlementResponse: SponsorshipEntitlementResponse = .init(editionId: "edition", plan: nil),
+        products: [SponsorshipProduct] = [],
+        advertiserSponsorships: [AdvertiserSponsorship]? = nil,
+        activeAnnualContracts: [SponsorshipAnnualContractSnapshot]? = nil,
         publicSponsorships: SponsorshipCreditsResponse? = nil,
         publicSponsorshipsFailure: AppError? = nil,
         publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)? = nil,
         caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
     ) {
         self.entitlementResponse = entitlementResponse
+        self.products = products
+        self.advertiserSponsorships = advertiserSponsorships
+        self.activeAnnualContracts = activeAnnualContracts
         self.publicSponsorships = publicSponsorships
         self.publicSponsorshipsFailure = publicSponsorshipsFailure
         self.publicSponsorshipsProvider = publicSponsorshipsProvider
@@ -146,7 +161,12 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
 
     func loadProducts() async throws -> [SponsorshipProduct] {
         productLoadCount += 1
-        return []
+        return products
+    }
+    func loadActiveAnnualContracts() async throws -> [SponsorshipAnnualContractSnapshot] {
+        recorded.append(.activeAnnualContracts)
+        guard let activeAnnualContracts else { throw SpyInvocationError.unexpected("active annual contracts") }
+        return activeAnnualContracts
     }
     func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse {
         entitlementFestivalIDs.append(festivalId)
@@ -163,6 +183,9 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
                 credits: []
             )
     }
+    func loadAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse {
+        SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0)
+    }
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
         caches[festivalId]
     }
@@ -175,10 +198,12 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         }
     }
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship] {
-        throw SpyInvocationError.unexpected("loadAdvertiserSponsorships")
+        recorded.append(.advertiserSponsorships)
+        guard let advertiserSponsorships else { throw SpyInvocationError.unexpected("advertiser sponsorships") }
+        return advertiserSponsorships
     }
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem] {
-        throw SpyInvocationError.unexpected("loadAdvertiserPurchases")
+        []
     }
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole)
         async throws -> SponsorshipPurchaseOutcome

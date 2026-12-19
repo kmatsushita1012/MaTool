@@ -42,6 +42,78 @@ struct SponsorshipUsecaseTests {
         #expect(await fetcher.calls() == [.entitlement("festival", ["silver-jws"])])
     }
 
+    @Test("年額契約確認は有効な年額取引だけを祭典へ対応付ける")
+    func loadsActiveAnnualContractsForEachPlan() async throws {
+        let now = Date()
+        let gold = StoreKitTransactionInfo(
+            transactionId: "gold",
+            signedTransactionInfo: "gold-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.goldAnnual.rawValue,
+            expirationDate: now.addingTimeInterval(3_600)
+        )
+        let platinum = StoreKitTransactionInfo(
+            transactionId: "platinum",
+            signedTransactionInfo: "platinum-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.platinumAnnual.rawValue,
+            expirationDate: now.addingTimeInterval(3_600)
+        )
+        let expired = StoreKitTransactionInfo(
+            transactionId: "expired",
+            signedTransactionInfo: "expired-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.goldAnnual.rawValue,
+            expirationDate: now.addingTimeInterval(-3_600)
+        )
+        let revoked = StoreKitTransactionInfo(
+            transactionId: "revoked",
+            signedTransactionInfo: "revoked-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.goldAnnual.rawValue,
+            expirationDate: now.addingTimeInterval(3_600),
+            revocationDate: now
+        )
+        let single = StoreKitTransactionInfo(
+            transactionId: "single",
+            signedTransactionInfo: "single-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let fetcher = SponsorshipDataFetcherSpy(
+            lookupResultsBySignedTransactionInfo: [
+                "gold-jws": PurchaseLookupResponse(
+                    festivalId: "festival-gold", editionId: "edition", name: "Gold", isClaimed: true
+                ),
+                "platinum-jws": PurchaseLookupResponse(
+                    festivalId: "festival-platinum", editionId: "edition", name: "Platinum", isClaimed: true
+                )
+            ]
+        )
+        let storeKit = StoreKitClientSpy(allTransactionHistory: [gold, platinum, expired, revoked, single])
+        let usecase = makeUsecase(storeKit: storeKit, fetcher: fetcher)
+
+        let contracts = try await usecase.loadActiveAnnualContracts()
+
+        #expect(
+            contracts == [
+                SponsorshipAnnualContractSnapshot(
+                    productID: SponsorshipProductID.goldAnnual.rawValue,
+                    festivalId: "festival-gold",
+                    expirationDate: gold.expirationDate,
+                    revocationDate: nil
+                ),
+                SponsorshipAnnualContractSnapshot(
+                    productID: SponsorshipProductID.platinumAnnual.rawValue,
+                    festivalId: "festival-platinum",
+                    expirationDate: platinum.expirationDate,
+                    revocationDate: nil
+                )
+            ]
+        )
+        #expect(await fetcher.calls() == [.lookup("gold-jws"), .lookup("platinum-jws")])
+    }
+
     @Test("公開協賛一覧キャッシュの保存・取得・破棄はUserDefaultsClientを使う")
     func publicSponsorshipCreditsCacheUsesUserDefaultsClient() async throws {
         let response = SponsorshipCreditsResponse(

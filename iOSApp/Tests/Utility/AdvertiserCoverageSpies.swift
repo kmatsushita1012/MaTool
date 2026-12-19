@@ -181,54 +181,7 @@ actor StoreDataFetcherSpy: StoreDataFetcherProtocol {
     }
 }
 
-actor CreditDataFetcherSpy: CreditDataFetcherProtocol {
-    enum Call: Equatable, Sendable {
-        case balance(Store.ID)
-        case history(Store.ID)
-        case claim(Store.ID, String)
-    }
-
-    private let balance: CreditAccount
-    private let history: [PurchaseHistoryItem]
-    private let purchase: PurchaseResult
-    private let failure: AppError?
-    private(set) var recorded: [Call] = []
-
-    init(
-        balance: CreditAccount,
-        history: [PurchaseHistoryItem] = [],
-        purchase: PurchaseResult = PurchaseResult(transactionId: "transaction", creditedAmount: 500, balance: 500),
-        failure: AppError? = nil
-    ) {
-        self.balance = balance
-        self.history = history
-        self.purchase = purchase
-        self.failure = failure
-    }
-
-    func calls() -> [Call] { recorded }
-
-    func fetchBalance(storeId: Store.ID) async throws -> CreditAccount {
-        recorded.append(.balance(storeId))
-        if let failure { throw failure }
-        return balance
-    }
-
-    func fetchHistory(storeId: Store.ID) async throws -> [PurchaseHistoryItem] {
-        recorded.append(.history(storeId))
-        if let failure { throw failure }
-        return history
-    }
-
-    func claim(storeId: Store.ID, signedTransactionInfo: String) async throws -> PurchaseResult {
-        recorded.append(.claim(storeId, signedTransactionInfo))
-        if let failure { throw failure }
-        return purchase
-    }
-}
-
 actor StoreKitClientSpy: StoreKitClientProtocol {
-    private let productList: [StoreKitProductInfo]
     private let sponsorshipProductList: [StoreKitSponsorshipProduct]
     private let purchaseOutcome: StoreKitPurchaseOutcome
     private let purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)?
@@ -240,7 +193,6 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
     private(set) var finishedTransactionIDs: [String] = []
 
     init(
-        products: [StoreKitProductInfo] = [],
         sponsorshipProducts: [StoreKitSponsorshipProduct] = [],
         purchaseOutcome: StoreKitPurchaseOutcome = .cancelled,
         purchaseOutcomeProvider: (@Sendable (String, UUID) async -> StoreKitPurchaseOutcome)? = nil,
@@ -248,7 +200,6 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
         transactions: [StoreKitTransactionInfo] = [],
         allTransactionHistory: [StoreKitTransactionInfo]? = nil
     ) {
-        productList = products
         sponsorshipProductList = sponsorshipProducts
         self.purchaseOutcome = purchaseOutcome
         self.purchaseOutcomeProvider = purchaseOutcomeProvider
@@ -257,7 +208,6 @@ actor StoreKitClientSpy: StoreKitClientProtocol {
         self.allTransactionHistory = allTransactionHistory
     }
 
-    func products() async throws -> [StoreKitProductInfo] { productList }
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] { sponsorshipProductList }
 
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome {

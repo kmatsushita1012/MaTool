@@ -111,9 +111,7 @@ struct SettingsFeatureTests {
                 isLiquidGlassEnabled: false,
                 admobAppId: nil,
                 publicMapInterstitialAdUnitId: nil,
-                publicMapBannerAdUnitId: nil,
-                storeCreditProductId500: nil,
-                storeCreditProductId1000: nil
+                publicMapBannerAdUnitId: nil
             )
         } operation: {
             SettingsFeature.State(
@@ -171,9 +169,7 @@ struct SettingsFeatureTests {
                 isLiquidGlassEnabled: false,
                 admobAppId: nil,
                 publicMapInterstitialAdUnitId: nil,
-                publicMapBannerAdUnitId: nil,
-                storeCreditProductId500: nil,
-                storeCreditProductId1000: nil
+                publicMapBannerAdUnitId: nil
             )
         } operation: {
             SettingsFeature.State(

@@ -15,8 +15,19 @@ struct AdvertiserDashboardFeatureTests {
             preparation: .init(
                 stores: .success(stores), festivals: .success(festivals)
             ))
-        let store = makeTestStore(initial: makeState()) {
+        var initial = makeState()
+        initial.hasLoadedSponsorships = true
+        initial.hasLoadedPurchaseHistory = true
+        let edition = Edition(id: "edition", festivalId: "festival", year: 2026)
+        let editionFetcher = EditionDataFetcherSpy(
+            list: EditionListResponse(editions: [edition], activeEditionId: edition.id),
+            pack: EditionPack(edition: edition, periods: []),
+            activeEdition: ActiveEdition(festivalId: "festival", editionId: edition.id)
+        )
+        let store = makeTestStore(initial: initial) {
             $0.advertiserDashboardUsecase = spy
+            $0[EditionDataFetcherKey.self] = editionFetcher
+            $0.editionUseCase = EditionUseCase()
         }
         store.exhaustivity = .off
 
@@ -27,7 +38,9 @@ struct AdvertiserDashboardFeatureTests {
             $0.festivals = festivals
             $0.festivalLoadErrorMessage = nil
         }
+        await store.receive(.editionsReceived(.success([edition]))) { $0.editions = [edition] }
         #expect(await spy.callCount == 1)
+        #expect(await editionFetcher.calls() == [.fetchList("festival")])
         await store.finish()
     }
 
@@ -36,6 +49,8 @@ struct AdvertiserDashboardFeatureTests {
     func ignoresAppearWhileLoading() async {
         var initial = makeState()
         initial.isLoading = true
+        initial.hasLoadedSponsorships = true
+        initial.hasLoadedPurchaseHistory = true
         let spy = AdvertiserDashboardUsecaseSpy(
             preparation: .init(
                 stores: .success([]), festivals: .success([])
@@ -122,6 +137,168 @@ struct AdvertiserDashboardFeatureTests {
         await dashboard.finish()
     }
 
+    @Test("協賛資格と購入履歴の読込結果を独立して保持する")
+    @MainActor
+    func sponsorshipAndPurchaseHistoryHaveIndependentStates() async {
+        let error = AppError.be(.network("offline"))
+        let store = makeTestStore(initial: makeState())
+
+        await store.send(.sponsorshipsReceived(.failure(error))) {
+            $0.isSponsorshipsLoading = false
+            $0.hasLoadedSponsorships = false
+            $0.sponsorshipsLoadErrorMessage = error.message
+        }
+        #expect(store.state.purchaseHistoryLoadErrorMessage == nil)
+        #expect(!store.state.isPurchaseHistoryLoading)
+
+        let purchase = PurchaseHistoryItem(
+            transactionId: "transaction",
+            productId: SponsorshipProductID.goldSingle.rawValue,
+            purchasedAt: Date(timeIntervalSince1970: 1),
+            plan: .gold,
+            festivalId: "festival",
+            editionId: "edition"
+        )
+        await store.send(.purchaseHistoryReceived(.success([purchase]))) {
+            $0.isPurchaseHistoryLoading = false
+            $0.hasLoadedPurchaseHistory = true
+            $0.purchaseHistory = [purchase]
+        }
+        #expect(store.state.sponsorshipsLoadErrorMessage == error.message)
+        await store.finish()
+    }
+
+    @Test("Dashboard の資格取得結果は開いている各画面へ同期する")
+    @MainActor
+    func sponsorshipRefreshUpdatesOpenDestinations() async {
+        let sponsorship = AdvertiserSponsorship(
+            festivalId: "festival",
+            sponsorship: Sponsorship(
+                id: "sponsorship",
+                editionId: "edition",
+                ownerId: "owner",
+                name: "地域商店",
+                plan: .platinum,
+                grantedAt: .now
+            )
+        )
+
+        var sponsorshipState = makeSponsorshipState()
+        sponsorshipState.isSponsorshipsLoading = true
+        var dashboardState = makeState(festivals: [festival()])
+        dashboardState.isSponsorshipsLoading = true
+        dashboardState.destination = .sponsorship(sponsorshipState)
+        let sponsorshipStore = makeTestStore(initial: dashboardState)
+
+        await sponsorshipStore.send(.sponsorshipsReceived(.success([sponsorship]))) {
+            $0.sponsorships = [sponsorship]
+            $0.isSponsorshipsLoading = false
+            $0.hasLoadedSponsorships = true
+            $0.sponsorshipsLoadErrorMessage = nil
+            var updated = sponsorshipState
+            updated.sponsorships = [sponsorship]
+            updated.isSponsorshipsLoading = false
+            updated.hasConfirmedSponsorships = true
+            updated.sponsorshipsErrorMessage = nil
+            $0.destination = .sponsorship(updated)
+        }
+        sponsorshipState.sponsorships = [sponsorship]
+        sponsorshipState.isSponsorshipsLoading = false
+        sponsorshipState.hasConfirmedSponsorships = true
+        let error = AppError.be(.network("offline"))
+        await sponsorshipStore.send(.sponsorshipsReceived(.failure(error))) {
+            $0.isSponsorshipsLoading = false
+            $0.hasLoadedSponsorships = false
+            $0.sponsorshipsLoadErrorMessage = error.message
+            var updated = sponsorshipState
+            updated.isSponsorshipsLoading = false
+            updated.hasConfirmedSponsorships = false
+            updated.sponsorshipsErrorMessage = error.message
+            $0.destination = .sponsorship(updated)
+        }
+
+        var storeDashboardState = StoreDashboardFeature.State(
+            store: makeStore(id: "store", name: "Shop"),
+            festivals: [festival()],
+            editions: [Edition(id: "edition", festivalId: "festival", year: 2026)]
+        )
+        var dashboardWithStore = makeState(festivals: [festival()])
+        dashboardWithStore.destination = .storeDashboard(storeDashboardState)
+        let storeDashboardStore = makeTestStore(initial: dashboardWithStore)
+
+        await storeDashboardStore.send(.sponsorshipsReceived(.success([sponsorship]))) {
+            $0.sponsorships = [sponsorship]
+            $0.isSponsorshipsLoading = false
+            $0.hasLoadedSponsorships = true
+            $0.sponsorshipsLoadErrorMessage = nil
+            storeDashboardState.sponsorships = [sponsorship]
+            storeDashboardState.isSponsorshipsConfirmed = true
+            $0.destination = .storeDashboard(storeDashboardState)
+        }
+        #expect(storeDashboardStore.state.destination?.storeDashboard?.qualificationStatus == "Platinum・2026年度")
+
+        await sponsorshipStore.finish()
+        await storeDashboardStore.finish()
+    }
+
+    @Test("購入履歴画面の取得結果はDashboardの共有状態を更新する")
+    @MainActor
+    func purchaseHistoryRefreshUpdatesDashboardState() async {
+        let earlier = PurchaseHistoryItem(
+            transactionId: "earlier",
+            productId: SponsorshipProductID.goldSingle.rawValue,
+            purchasedAt: Date(timeIntervalSince1970: 1),
+            plan: .gold,
+            festivalId: "festival",
+            editionId: "edition"
+        )
+        let later = PurchaseHistoryItem(
+            transactionId: "later",
+            productId: SponsorshipProductID.platinumAnnual.rawValue,
+            purchasedAt: Date(timeIntervalSince1970: 2),
+            plan: .platinum,
+            festivalId: "festival",
+            editionId: "edition"
+        )
+        var historyState = SponsorshipPurchaseHistoryFeature.State(
+            festivals: [festival()],
+            editions: [Edition(id: "edition", festivalId: "festival", year: 2026)],
+            isLoading: true
+        )
+        var dashboardState = makeState(festivals: [festival()])
+        dashboardState.isPurchaseHistoryLoading = true
+        dashboardState.destination = .purchaseHistory(historyState)
+        let store = makeTestStore(initial: dashboardState)
+        let sortedHistory = [later, earlier]
+
+        await store.send(.purchaseHistoryReceived(.success([earlier]))) {
+            $0.purchaseHistory = [earlier]
+            $0.isPurchaseHistoryLoading = false
+            $0.hasLoadedPurchaseHistory = true
+            $0.purchaseHistoryLoadErrorMessage = nil
+            historyState.history = [earlier]
+            historyState.isLoading = false
+            historyState.hasLoaded = true
+            $0.destination = .purchaseHistory(historyState)
+        }
+
+        await store.send(
+            .destination(.presented(.purchaseHistory(.historyReceived(.success([earlier, later])))))
+        ) {
+            $0.purchaseHistory = sortedHistory
+            $0.isPurchaseHistoryLoading = false
+            $0.hasLoadedPurchaseHistory = true
+            $0.purchaseHistoryLoadErrorMessage = nil
+            historyState.history = sortedHistory
+            historyState.isLoading = false
+            historyState.hasLoaded = true
+            historyState.errorMessage = nil
+            $0.destination = .purchaseHistory(historyState)
+        }
+
+        await store.finish()
+    }
+
     @Test("設定準備失敗と店舗作成後の遷移・更新を反映する")
     @MainActor
     func settingsFailureAndStoreSaveResults() async {
@@ -139,7 +316,7 @@ struct AdvertiserDashboardFeatureTests {
         creating.destination = .storeCreate(StoreEditFeature.State(festivals: [festival()]))
         let creationStore = makeTestStore(initial: creating)
         let createdDashboard = StoreDashboardFeature.State(
-            store: created, festivals: [festival()], storeCreditCatalog: creating.$storeCreditCatalog
+            store: created, festivals: [festival()]
         )
         await creationStore.send(
             .destination(
@@ -156,7 +333,7 @@ struct AdvertiserDashboardFeatureTests {
 
         let updated = makeStore(id: created.id, name: "Updated")
         let updatedDashboard = StoreDashboardFeature.State(
-            store: updated, festivals: [festival()], storeCreditCatalog: creating.$storeCreditCatalog
+            store: updated, festivals: [festival()]
         )
         await creationStore.send(.destination(.presented(.storeDashboard(.adImagesSaveReceived(.success(updated)))))) {
             $0.stores = [updated]
@@ -237,8 +414,18 @@ struct AdvertiserDashboardFeatureTests {
         AdvertiserDashboardFeature.State(
             userRole: .advertiser("owner"),
             appState: Shared(value: nil),
-            storeCreditCatalog: Shared(value: StoreCreditProductCatalog())
+            sponsorshipProductCatalog: Shared(value: SponsorshipProductCatalog())
         ).withFestivals(festivals)
+    }
+
+    private func makeSponsorshipState() -> AdvertiserSponsorshipFeature.State {
+        AdvertiserSponsorshipFeature.State(
+            festivals: [festival()],
+            initialFestivalId: "festival",
+            userRole: .advertiser("owner"),
+            appState: Shared(value: nil),
+            productCatalog: Shared(value: SponsorshipProductCatalog())
+        )
     }
 
     private func makeTestStore(
