@@ -66,12 +66,7 @@ public func validateFixedRoutePoints(
 ) -> Bool {
     guard tolerance.isFinite, tolerance >= 0 else { return false }
 
-    let orderedPoints = points.enumerated().sorted {
-        if $0.element.index == $1.element.index {
-            return $0.offset < $1.offset
-        }
-        return $0.element.index < $1.element.index
-    }.map { $0.element }
+    let orderedPoints = orderedRoutePoints(points)
     let festivalIndices = orderedPoints.indices.filter { orderedPoints[$0].owner == .festival }
     guard festivalIndices.count > 1 else { return true }
 
@@ -112,13 +107,23 @@ public func validatePointOwnersUnchanged(
     }
 }
 
+public func validateFestivalPointOrderUnchanged(
+    original: [Point],
+    updated: [Point]
+) -> Bool {
+    let originalFestivalIDs = orderedRoutePoints(original)
+        .filter { $0.owner == .festival }
+        .map(\.id)
+    let originalFestivalIDSet = Set(originalFestivalIDs)
+    let updatedExistingIDs = orderedRoutePoints(updated)
+        .map(\.id)
+        .filter(originalFestivalIDSet.contains)
+
+    return preservesRelativeOrder(original: originalFestivalIDs, updated: updatedExistingIDs)
+}
+
 public func validateFixedRoutePassages(_ passages: [RoutePassage]) -> Bool {
-    let orderedPassages = passages.enumerated().sorted {
-        if $0.element.order == $1.element.order {
-            return $0.offset < $1.offset
-        }
-        return $0.element.order < $1.element.order
-    }.map { $0.element }
+    let orderedPassages = orderedRoutePassages(passages)
     let festivalIndices = orderedPassages.indices.filter { orderedPassages[$0].owner == .festival }
     guard let firstFestivalIndex = festivalIndices.first,
         let lastFestivalIndex = festivalIndices.last,
@@ -130,6 +135,44 @@ public func validateFixedRoutePassages(_ passages: [RoutePassage]) -> Bool {
     return orderedPassages[(firstFestivalIndex + 1)..<lastFestivalIndex].allSatisfy { passage in
         passage.owner != .district || passage.districtId == nil
     }
+}
+
+public func validateFestivalPassageOrderUnchanged(
+    original: [RoutePassage],
+    updated: [RoutePassage]
+) -> Bool {
+    let originalFestivalIDs = orderedRoutePassages(original)
+        .filter { $0.owner == .festival }
+        .map(\.id)
+    let originalFestivalIDSet = Set(originalFestivalIDs)
+    let updatedExistingIDs = orderedRoutePassages(updated)
+        .map(\.id)
+        .filter(originalFestivalIDSet.contains)
+
+    return preservesRelativeOrder(original: originalFestivalIDs, updated: updatedExistingIDs)
+}
+
+private func orderedRoutePoints(_ points: [Point]) -> [Point] {
+    points.enumerated().sorted {
+        if $0.element.index == $1.element.index {
+            return $0.offset < $1.offset
+        }
+        return $0.element.index < $1.element.index
+    }.map { $0.element }
+}
+
+private func orderedRoutePassages(_ passages: [RoutePassage]) -> [RoutePassage] {
+    passages.enumerated().sorted {
+        if $0.element.order == $1.element.order {
+            return $0.offset < $1.offset
+        }
+        return $0.element.order < $1.element.order
+    }.map { $0.element }
+}
+
+private func preservesRelativeOrder<ID: Hashable>(original: [ID], updated: [ID]) -> Bool {
+    let updatedIDs = Set(updated)
+    return original.filter(updatedIDs.contains) == updated
 }
 
 private func isFinite(_ coordinate: Coordinate) -> Bool {

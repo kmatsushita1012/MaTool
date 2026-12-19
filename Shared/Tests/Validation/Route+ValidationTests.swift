@@ -213,6 +213,50 @@ struct RouteValidationTests {
         #expect(validatePointOwnersUnchanged(original: [], updated: [festivalCopy]))
     }
 
+    @Test("既存の本部Pointの相対順序を維持する")
+    func existingFestivalPointOrderCannotChange() {
+        let original = [
+            point("festival-start", index: 0, latitude: 0, longitude: 0, owner: .festival),
+            point("district", index: 1, latitude: 0, longitude: 0.5),
+            point("festival-end", index: 2, latitude: 0, longitude: 1, owner: .festival)
+        ]
+        let unchangedWithNewFestivalPoint = [
+            point("festival-start", index: 0, latitude: 0, longitude: 0, owner: .festival),
+            point("new-festival", index: 1, latitude: 0, longitude: 0.25, owner: .festival),
+            point("district", index: 2, latitude: 0, longitude: 0.75),
+            point("festival-end", index: 3, latitude: 0, longitude: 1, owner: .festival)
+        ]
+        let reordered = [
+            point("festival-end", index: 0, latitude: 0, longitude: 1, owner: .festival),
+            point("festival-start", index: 1, latitude: 0, longitude: 0, owner: .festival)
+        ]
+
+        #expect(validateFestivalPointOrderUnchanged(original: original, updated: unchangedWithNewFestivalPoint))
+        #expect(validateFixedRoutePoints(reordered))
+        #expect(!validateFestivalPointOrderUnchanged(original: original, updated: reordered))
+    }
+
+    @Test("既存の本部Passageの相対順序を維持する")
+    func existingFestivalPassageOrderCannotChange() {
+        let original = [
+            passage("festival-start", order: 0, owner: .festival),
+            passage("festival-end", order: 1, owner: .festival)
+        ]
+        let unchangedWithNewFestivalPassage = [
+            passage("festival-start", order: 0, owner: .festival),
+            passage("new-festival", order: 1, owner: .festival),
+            passage("festival-end", order: 2, owner: .festival)
+        ]
+        let reordered = [
+            passage("festival-end", order: 0, owner: .festival),
+            passage("festival-start", order: 1, owner: .festival)
+        ]
+
+        #expect(validateFestivalPassageOrderUnchanged(original: original, updated: unchangedWithNewFestivalPassage))
+        #expect(validateFixedRoutePassages(reordered))
+        #expect(!validateFestivalPassageOrderUnchanged(original: original, updated: reordered))
+    }
+
     private func point(
         _ id: String,
         index: Int,
