@@ -47,6 +47,7 @@ struct AdvertiserDashboardFeature {
         case changePasswordTapped
         case updateEmailTapped
         case settingsTapped
+        case publicSponsorshipCreditsRefreshRequested
         case settingsPrepared(AppResult<SettingsPreparation>)
         case signOutTapped
         case signOutReceived(AppResult<LaunchState>)
@@ -142,6 +143,9 @@ struct AdvertiserDashboardFeature {
             case .settingsPrepared(.failure(let error)):
                 state.isSettingsLoading = false
                 state.alert = .error("設定画面の準備に失敗しました。\n\(error.message)")
+                return .none
+
+            case .publicSponsorshipCreditsRefreshRequested:
                 return .none
 
             case .destination(.presented(.storeCreate(.saveReceived(.success(.created(let store)))))):

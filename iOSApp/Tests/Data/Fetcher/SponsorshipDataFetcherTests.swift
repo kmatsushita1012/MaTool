@@ -5,13 +5,13 @@ import Testing
 @testable import iOSApp
 
 struct SponsorshipDataFetcherTests {
-    @Test("公開協賛一覧は祭典別の非キャッシュGETを使う")
+    @Test("公開協賛一覧は認証不要の祭典別非キャッシュGETを使う")
     func fetchesPublicSponsorships() async throws {
         let response = SponsorshipCreditsResponse(festivalId: "festival", editionId: "edition", credits: [])
         let client = try RecordingHTTPClientSpy(response: response)
         let result = try await withDependencies {
             $0[HTTPClientKey.self] = client
-            $0.authProvider = tokenProvidingAuthProvider()
+            $0.authProvider = AuthProviderSpy().client
         } operation: {
             try await SponsorshipDataFetcher().fetchPublicSponsorships(festivalId: "festival")
         }
@@ -20,7 +20,7 @@ struct SponsorshipDataFetcherTests {
         let call = try #require(await client.calls().first)
         #expect(call.path == "/festivals/festival/sponsorships")
         #expect(call.method == "GET")
-        #expect(call.accessToken == "unit-test-access-token")
+        #expect(call.accessToken == nil)
         #expect(!call.isCache)
     }
 

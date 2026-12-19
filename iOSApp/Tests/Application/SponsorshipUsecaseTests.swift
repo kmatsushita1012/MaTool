@@ -5,6 +5,25 @@ import Testing
 @testable import iOSApp
 
 struct SponsorshipUsecaseTests {
+    @Test("公開協賛一覧キャッシュの保存・取得・破棄はUserDefaultsClientを使う")
+    func publicSponsorshipCreditsCacheUsesUserDefaultsClient() async throws {
+        let response = SponsorshipCreditsResponse(
+            festivalId: "festival",
+            editionId: "edition-2026",
+            credits: [PublicSponsorshipCredit(id: "credit", name: "協賛者", plan: .gold)]
+        )
+        let defaults = SponsorshipDefaultsSpy()
+        let fetcher = SponsorshipDataFetcherSpy()
+        let usecase = makeUsecase(storeKit: StoreKitClientSpy(), fetcher: fetcher, defaults: defaults)
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == nil)
+        try await usecase.savePublicSponsorshipsCache(response)
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == response)
+        await usecase.deletePublicSponsorshipsCache(festivalId: "festival", editionId: "edition-2026")
+
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: "festival") == nil)
+        #expect(await fetcher.calls().isEmpty)
+    }
+
     @Test("並行購入を直列化し、同一Token・商品を二重購入せず他商品のdraftも保持する")
     func serializesConcurrentPurchasesAndPreservesDrafts() async throws {
         let gate = FirstCallGate()
