@@ -219,6 +219,130 @@ struct EditionEditFeatureTests {
         await store.finish()
     }
 
+    @Test("削除確認の取消ではAPIを呼ばず、警告に有効年度と未保存変更を含める")
+    @MainActor
+    func deletionCancellationDoesNotRequestDeletion() async {
+        let edition = edition()
+        let original = period(id: "original", edition: edition)
+        let changed = period(id: "changed", edition: edition)
+        var state = EditionEditFeature.State(
+            festivalID: edition.festivalId,
+            pack: EditionPack(edition: edition, periods: [original]),
+            activeEditionID: edition.id
+        )
+        state.periods = [original, changed]
+        let deleteSpy = DeleteEditionUseCaseSpy(
+            response: EditionDeletionResult(wasActive: true, appStateReloadError: nil))
+        let store = TestStore(initialState: state) {
+            EditionEditFeature()
+        } withDependencies: {
+            $0[DeleteEditionUseCaseKey.self] = deleteSpy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.deleteTapped) {
+            $0.alert = deleteConfirmationAlert(
+                year: edition.year,
+                message: "この年度の日程・ルート・地点・通過情報はすべて削除され、元に戻せません。\n現在の有効年度も解除されます。\n未保存の編集内容も破棄されます。"
+            )
+        }
+        await store.send(.alert(.presented(.cancelTapped))) { $0.alert = nil }
+
+        #expect(await deleteSpy.calls().isEmpty)
+        await store.finish()
+    }
+
+    @Test("削除確認後は削除中を表示し、操作完了で編集画面を復帰可能にする")
+    @MainActor
+    func deletionConfirmationStartsAndCompletesRequest() async {
+        let edition = edition()
+        let result = EditionDeletionResult(wasActive: true, appStateReloadError: nil)
+        let deleteSpy = DeleteEditionUseCaseSpy(response: result)
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: EditionPack(edition: edition, periods: []),
+                activeEditionID: edition.id
+            )
+        ) {
+            EditionEditFeature()
+        } withDependencies: {
+            $0[DeleteEditionUseCaseKey.self] = deleteSpy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.deleteTapped)
+        await store.send(.alert(.presented(.confirmTapped))) { $0.alert = nil }
+        await store.receive(.deleteConfirmed) { $0.isDeleting = true }
+        await store.receive(.deleteReceived(.success(result))) { $0.isDeleting = false }
+
+        #expect(await deleteSpy.calls() == [.init(festivalID: edition.festivalId, year: edition.year, wasActive: true)])
+        await store.finish()
+    }
+
+    @Test("削除中は編集画面を閉じない")
+    @MainActor
+    func deletionInProgressCannotDismissEditor() async {
+        let edition = edition()
+        var state = EditionEditFeature.State(
+            festivalID: edition.festivalId,
+            pack: EditionPack(edition: edition, periods: []),
+            activeEditionID: nil
+        )
+        state.isDeleting = true
+        let store = TestStore(initialState: state) {
+            EditionEditFeature()
+        }
+
+        await store.send(.closeTapped)
+        #expect(store.state.isDeleting)
+        await store.finish()
+    }
+
+    @Test("削除API失敗後は画面を保ち、再試行の確認を開ける")
+    @MainActor
+    func deletionFailureKeepsEditorAndAllowsRetry() async {
+        let edition = edition()
+        let error = AppError.be(.network("offline"))
+        let deleteSpy = DeleteEditionUseCaseSpy(
+            response: EditionDeletionResult(wasActive: false, appStateReloadError: nil),
+            failure: error
+        )
+        let store = TestStore(
+            initialState: EditionEditFeature.State(
+                festivalID: edition.festivalId,
+                pack: EditionPack(edition: edition, periods: []),
+                activeEditionID: nil
+            )
+        ) {
+            EditionEditFeature()
+        } withDependencies: {
+            $0[DeleteEditionUseCaseKey.self] = deleteSpy
+        }
+        store.exhaustivity = .off
+
+        await store.send(.deleteTapped)
+        await store.send(.alert(.presented(.confirmTapped))) { $0.alert = nil }
+        await store.receive(.deleteConfirmed) { $0.isDeleting = true }
+        await store.receive(.deleteReceived(.failure(error))) {
+            $0.isDeleting = false
+            $0.alert = AlertFeature.error("年度の削除に失敗しました。画面はそのままです。\n\(error.message)")
+        }
+        await store.send(.alert(.presented(.okTapped))) { $0.alert = nil }
+        await store.send(.deleteTapped) {
+            $0.alert = deleteConfirmationAlert(
+                year: edition.year,
+                message: "この年度の日程・ルート・地点・通過情報はすべて削除され、元に戻せません。"
+            )
+        }
+
+        #expect(store.state.edition == edition)
+        #expect(!store.state.isDeleting)
+        #expect(
+            await deleteSpy.calls() == [.init(festivalID: edition.festivalId, year: edition.year, wasActive: false)])
+        await store.finish()
+    }
+
     @Test("保存失敗を表示しつつサーバーのPackを再取得し編集内容は保つ")
     @MainActor
     func saveFailureRefreshesServerSnapshot() async {
@@ -276,5 +400,20 @@ struct EditionEditFeatureTests {
             start: SimpleTime(hour: 9, minute: 0),
             end: SimpleTime(hour: 12, minute: 0)
         )
+    }
+
+    private func deleteConfirmationAlert(year: Int, message: String) -> AlertFeature.State {
+        AlertFeature.State {
+            TextState("\(year)年度を削除しますか？")
+        } actions: {
+            ButtonState(role: .cancel, action: .cancelTapped) {
+                TextState("キャンセル")
+            }
+            ButtonState(role: .destructive, action: .confirmTapped) {
+                TextState("削除")
+            }
+        } message: {
+            TextState(message)
+        }
     }
 }

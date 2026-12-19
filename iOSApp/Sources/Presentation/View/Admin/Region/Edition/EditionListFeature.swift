@@ -205,6 +205,22 @@ struct EditionListFeature {
             case .destination(.presented(.edit(.activationReceived(.failure)))):
                 state.isLoading = true
                 return listEffect(festivalID: state.festivalID)
+            case .destination(.presented(.edit(.deleteReceived(.success(let result))))):
+                guard let destination = state.destination, case let .edit(editState) = destination else {
+                    return .none
+                }
+                state.destination = nil
+                state.editions.removeAll { $0.id == editState.edition.id }
+                if result.wasActive {
+                    state.activeEditionID = nil
+                }
+                state.isLoading = true
+                if let error = result.appStateReloadError {
+                    state.alert = AlertFeature.error(
+                        "年度を削除しましたが、起動データを再取得できませんでした。\n\(error.message)"
+                    )
+                }
+                return listEffect(festivalID: state.festivalID)
             case .alert(.presented):
                 state.pendingActivationEditionID = nil
                 state.alert = nil

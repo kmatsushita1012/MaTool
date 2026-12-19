@@ -99,6 +99,24 @@ struct EditionDataFetcherTests {
         )
     }
 
+    @Test("年度削除は認証付きDELETEを年度別v1 APIへ送る")
+    func deleteUsesAuthenticatedYearPath() async throws {
+        let client = RecordingHTTPClientSpy(responseJSON: "{}")
+        try await withDependencies {
+            $0.installTestSpies()
+            $0[HTTPClientKey.self] = client
+            $0.authProvider = tokenProvidingAuthProvider()
+        } operation: {
+            try await EditionDataFetcher().delete(festivalID: "festival", year: 2026)
+        }
+
+        let call = try #require(await client.calls().first)
+        #expect(call.method == "DELETE")
+        #expect(call.path == "/v1/festivals/festival/editions/2026")
+        #expect(call.accessToken == "unit-test-access-token")
+        #expect(call.body == nil)
+    }
+
     private func makeEdition() -> Edition {
         Edition(id: "edition", festivalId: "festival", year: 2026)
     }
