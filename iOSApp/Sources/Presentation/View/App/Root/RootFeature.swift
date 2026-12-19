@@ -475,7 +475,8 @@ struct RootFeature {
                         selection: preparation.selection,
                         festivals: preparation.festivals,
                         userRole: userRole,
-                        appState: state.$appState
+                        appState: state.$appState,
+                        sponsorshipProductCatalog: state.$sponsorshipProductCatalog
                     ))
                 return .none
 
@@ -539,6 +540,21 @@ struct RootFeature {
                 .destination(.presented(.advertiserDashboard(.publicSponsorshipCreditsRefreshRequested))):
                 return refreshSponsorshipCreditsForActiveScene(state: &state)
 
+            case .destination(.presented(.settings(.sponsorshipEntitlementRefreshRequested))),
+                .destination(
+                    .presented(
+                        .advertiserDashboard(
+                            .destination(.presented(.settings(.sponsorshipEntitlementRefreshRequested)))))),
+                .destination(
+                    .presented(
+                        .adminDistrict(
+                            .destination(.presented(.settings(.sponsorshipEntitlementRefreshRequested)))))),
+                .destination(
+                    .presented(
+                        .adminFestival(
+                            .destination(.presented(.settings(.sponsorshipEntitlementRefreshRequested)))))):
+                return .send(.refreshSponsorshipEntitlement)
+
             case .destination(.presented(.settings(.delegate(.participationChanged(let preparation))))),
                 .destination(
                     .presented(
@@ -559,7 +575,8 @@ struct RootFeature {
                         selection: preparation.selection,
                         festivals: preparation.festivals,
                         userRole: .guest,
-                        appState: state.$appState
+                        appState: state.$appState,
+                        sponsorshipProductCatalog: state.$sponsorshipProductCatalog
                     ))
                 return .none
 

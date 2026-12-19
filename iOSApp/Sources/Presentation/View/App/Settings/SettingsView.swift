@@ -13,6 +13,21 @@ struct SettingsScreen: View {
     @SwiftUI.Bindable var store: StoreOf<SettingsFeature>
 
     var body: some View {
+        silverDestinations
+            .navigationDestination(isPresented: licenseBinding) {
+                LicenseView()
+            }
+            .alert($store.scope(state: \.alert, action: \.alert))
+            #if DEBUG
+                .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
+                    NavigationStack {
+                        DebugMenuView(store: debugMenuStore)
+                    }
+                }
+            #endif
+    }
+
+    private var base: some View {
         SettingsContentView(
             festivals: store.festivals,
             districts: store.districts,
@@ -28,6 +43,7 @@ struct SettingsScreen: View {
             onAdvertiserLoginTapped: { store.send(.advertiserLoginTapped) },
             onSignOutTapped: { store.send(.signOutTapped) },
             onLicenseTapped: { store.send(.licenseTapped) },
+            onSilverSponsorshipTapped: { store.send(.silverSponsorshipTapped) },
             onSponsorshipCreditsTapped: { store.send(.sponsorshipCreditsTapped) },
             onDebugMenuTapped: {
                 #if DEBUG
@@ -35,50 +51,61 @@ struct SettingsScreen: View {
                 #endif
             }
         )
-        .navigationDestination(
-            item: $store.scope(
-                state: \.destination?.login,
-                action: \.destination.login
-            )
-        ) { store in
-            LoginView(store: store)
-        }
-        .navigationDestination(
-            item: $store.scope(
-                state: \.destination?.advertiserAuth,
-                action: \.destination.advertiserAuth
-            )
-        ) { store in
-            AdvertiserAuthScreen(store: store)
-        }
-        .navigationDestination(
-            item: $store.scope(
-                state: \.destination?.sponsorshipCredits,
-                action: \.destination.sponsorshipCredits
-            )
-        ) { store in
-            SponsorshipCreditsScreen(store: store)
-        }
-        .navigationDestination(
-            isPresented: Binding(
-                get: { store.navigationDestination == .license },
-                set: { isPresented in
-                    if !isPresented {
-                        store.send(.licenseDismissed)
-                    }
-                }
-            )
-        ) {
-            LicenseView()
-        }
-        .alert($store.scope(state: \.alert, action: \.alert))
-        #if DEBUG
-            .sheet(item: $store.scope(state: \.debugMenu, action: \.debugMenu)) { debugMenuStore in
-                NavigationStack {
-                    DebugMenuView(store: debugMenuStore)
+    }
+
+    private var authDestinations: some View {
+        base
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.login,
+                    action: \.destination.login
+                )
+            ) { store in
+                LoginView(store: store)
+            }
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.advertiserAuth,
+                    action: \.destination.advertiserAuth
+                )
+            ) { store in
+                AdvertiserAuthScreen(store: store)
+            }
+    }
+
+    private var creditDestinations: some View {
+        authDestinations
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.sponsorshipCredits,
+                    action: \.destination.sponsorshipCredits
+                )
+            ) { store in
+                SponsorshipCreditsScreen(store: store)
+            }
+    }
+
+    private var silverDestinations: some View {
+        creditDestinations
+            .navigationDestination(
+                item: $store.scope(
+                    state: \.destination?.silverSponsorship,
+                    action: \.destination.silverSponsorship
+                )
+            ) { store in
+                SilverSponsorshipScreen(store: store)
+            }
+    }
+
+    private var licenseBinding: Binding<Bool> {
+        Binding(
+            get: { store.navigationDestination == .license },
+            set: { isPresented in
+                if !isPresented {
+                    store.send(.licenseDismissed)
                 }
             }
-        #endif
+        )
     }
 }
 
@@ -99,6 +126,7 @@ struct SettingsContentView: View {
     let onAdvertiserLoginTapped: () -> Void
     let onSignOutTapped: () -> Void
     let onLicenseTapped: () -> Void
+    let onSilverSponsorshipTapped: () -> Void
     let onSponsorshipCreditsTapped: () -> Void
     let onDebugMenuTapped: () -> Void
 
@@ -151,6 +179,9 @@ struct SettingsContentView: View {
             }
 
             Section("協賛") {
+                if userRole == .guest {
+                    Button("祭典を応援", systemImage: "heart", action: onSilverSponsorshipTapped)
+                }
                 Button("協賛者一覧", systemImage: "person.3", action: onSponsorshipCreditsTapped)
             }
 
@@ -192,6 +223,7 @@ struct SettingsContentView: View {
         onAdvertiserLoginTapped: {},
         onSignOutTapped: {},
         onLicenseTapped: {},
+        onSilverSponsorshipTapped: {},
         onSponsorshipCreditsTapped: {},
         onDebugMenuTapped: {}
     )
