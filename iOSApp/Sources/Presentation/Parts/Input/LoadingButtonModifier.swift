@@ -1,13 +1,16 @@
 import SwiftUI
 
 extension View {
+    @ViewBuilder
     func loadingIndicator(isLoading: Bool) -> some View {
-        disabled(isLoading)
-            .overlay {
-                if isLoading {
+        if isLoading {
+            disabled(true)
+                .overlay {
                     ProgressView()
                         .controlSize(.small)
                 }
-            }
+        } else {
+            disabled(false)
+        }
     }
 }

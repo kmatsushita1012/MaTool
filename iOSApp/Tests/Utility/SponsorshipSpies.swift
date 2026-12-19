@@ -121,6 +121,13 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
 }
 
 actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
+    enum Call: Equatable, Sendable {
+        case loadProducts
+        case purchase(Festival.ID, SponsorshipProductID, String, UserRole)
+        case recover(String, Festival.ID, String, UserRole)
+        case restore(UserRole)
+    }
+
     private let entitlementResponse: SponsorshipEntitlementResponse
     private(set) var productLoadCount = 0
     private(set) var entitlementFestivalIDs: [Festival.ID] = []
@@ -128,6 +135,11 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     private let publicSponsorships: SponsorshipCreditsResponse?
     private let publicSponsorshipsFailure: AppError?
     private let publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)?
+    private let products: [SponsorshipProduct]
+    private let purchaseOutcome: SponsorshipPurchaseOutcome?
+    private let recoveryOutcome: SponsorshipPurchaseOutcome?
+    private let restoreOutcome: SponsorshipRestoreOutcome?
+    private(set) var recorded: [Call] = []
     private var caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
 
     init(
@@ -135,18 +147,27 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         publicSponsorships: SponsorshipCreditsResponse? = nil,
         publicSponsorshipsFailure: AppError? = nil,
         publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)? = nil,
+        products: [SponsorshipProduct] = [],
+        purchaseOutcome: SponsorshipPurchaseOutcome? = nil,
+        recoveryOutcome: SponsorshipPurchaseOutcome? = nil,
+        restoreOutcome: SponsorshipRestoreOutcome? = nil,
         caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
     ) {
         self.entitlementResponse = entitlementResponse
         self.publicSponsorships = publicSponsorships
         self.publicSponsorshipsFailure = publicSponsorshipsFailure
         self.publicSponsorshipsProvider = publicSponsorshipsProvider
+        self.products = products
+        self.purchaseOutcome = purchaseOutcome
+        self.recoveryOutcome = recoveryOutcome
+        self.restoreOutcome = restoreOutcome
         self.caches = caches
     }
 
     func loadProducts() async throws -> [SponsorshipProduct] {
         productLoadCount += 1
-        return []
+        recorded.append(.loadProducts)
+        return products
     }
     func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse {
         entitlementFestivalIDs.append(festivalId)
@@ -183,12 +204,16 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole)
         async throws -> SponsorshipPurchaseOutcome
     {
-        throw SpyInvocationError.unexpected("purchase")
+        recorded.append(.purchase(festivalId, productId, name, userRole))
+        guard let purchaseOutcome else { throw SpyInvocationError.unexpected("purchase") }
+        return purchaseOutcome
     }
     func recoverPurchase(transactionId: String, festivalId: Festival.ID, name: String, userRole: UserRole) async throws
         -> SponsorshipPurchaseOutcome
     {
-        throw SpyInvocationError.unexpected("recoverPurchase")
+        recorded.append(.recover(transactionId, festivalId, name, userRole))
+        guard let recoveryOutcome else { throw SpyInvocationError.unexpected("recoverPurchase") }
+        return recoveryOutcome
     }
     func resolveUnlinkedPurchaseDraft(
         festivalId: Festival.ID,
@@ -199,9 +224,12 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         throw SpyInvocationError.unexpected("resolveUnlinkedPurchaseDraft")
     }
     func restorePurchases(userRole: UserRole) async throws -> SponsorshipRestoreOutcome {
-        throw SpyInvocationError.unexpected("restorePurchases")
+        recorded.append(.restore(userRole))
+        guard let restoreOutcome else { throw SpyInvocationError.unexpected("restorePurchases") }
+        return restoreOutcome
     }
     func loadPurchaseDrafts() async -> [SponsorshipPurchaseDraft] { [] }
+    func calls() -> [Call] { recorded }
 }
 
 actor SponsorshipCreditsResponseGate {

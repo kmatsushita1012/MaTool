@@ -219,6 +219,51 @@ struct SettingsFeatureTests {
         await store.finish()
     }
 
+    @Test("ゲストの協賛導線はSilver画面を開く")
+    @MainActor
+    func silverSponsorshipDestination() async {
+        let store = TestStore(initialState: makeState()) {
+            SettingsFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.silverSponsorshipTapped)
+
+        #expect(store.state.destination?.silverSponsorship != nil)
+        await store.finish()
+    }
+
+    @Test("Silver購入の成功を親が直接受け取り一覧と資格を再取得する")
+    @MainActor
+    func silverPurchaseRefreshesPublicCreditsAndEntitlement() async {
+        let store = TestStore(initialState: makeState()) {
+            SettingsFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+        }
+        store.exhaustivity = .off
+
+        await store.send(.silverSponsorshipTapped)
+        let lookup = PurchaseLookupResponse(
+            festivalId: "festival",
+            editionId: "edition",
+            name: "協賛者",
+            isClaimed: true
+        )
+        await store.send(
+            .destination(
+                .presented(
+                    .silverSponsorship(.purchaseReceived(.success(.alreadyClaimed(lookup))))
+                )
+            )
+        )
+        await store.receive(.publicSponsorshipCreditsRefreshRequested)
+        await store.receive(.sponsorshipEntitlementRefreshRequested)
+        await store.finish()
+    }
+
     @Test("サインアウト完了結果はローディングを解除し、失敗時は詳細エラーを表示する")
     @MainActor
     func signOutResultsPreserveFailureDetails() async {

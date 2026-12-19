@@ -14,6 +14,7 @@ struct SettingsFeature {
         case login(LoginFeature)
         case advertiserAuth(AdvertiserAuthFeature)
         case sponsorshipCredits(SponsorshipCreditsFeature)
+        case silverSponsorship(SilverSponsorshipFeature)
     }
 
     enum Delegate: Equatable {
@@ -53,6 +54,7 @@ struct SettingsFeature {
         var pendingParticipationChange: PendingParticipationChange?
         var navigationDestination: NavigationDestination? = nil
         @Shared fileprivate var appState: AppState?
+        @Shared fileprivate var sponsorshipProductCatalog: SponsorshipProductCatalog
         var userGuide: URL? = {
             @Dependency(\.values.userGuideUrl) var userGuideURLString
             return URL(string: userGuideURLString)
@@ -71,10 +73,14 @@ struct SettingsFeature {
             selection: SceneSelection,
             festivals: [Festival] = [],
             userRole: UserRole = .guest,
-            appState: Shared<AppState?> = Shared(value: nil)
+            appState: Shared<AppState?> = Shared(value: nil),
+            sponsorshipProductCatalog: Shared<SponsorshipProductCatalog> = Shared(
+                value: SponsorshipProductCatalog()
+            )
         ) {
             @Dependency(AppVersionUseCaseKey.self) var appVersionUseCase
             self._appState = appState
+            self._sponsorshipProductCatalog = sponsorshipProductCatalog
             self.userRole = userRole
             self.appVersion = appVersionUseCase.currentVersion()
             self.festivals = festivals
@@ -98,8 +104,10 @@ struct SettingsFeature {
         case advertiserLoginTapped
         case licenseTapped
         case licenseDismissed
+        case silverSponsorshipTapped
         case sponsorshipCreditsTapped
         case publicSponsorshipCreditsRefreshRequested
+        case sponsorshipEntitlementRefreshRequested
         #if DEBUG
             case debugMenuTapped
             case debugMenu(PresentationAction<DebugMenuFeature.Action>)
@@ -170,6 +178,15 @@ struct SettingsFeature {
             case .licenseDismissed:
                 state.navigationDestination = nil
                 return .none
+            case .silverSponsorshipTapped:
+                guard state.userRole == .guest else { return .none }
+                state.destination = .silverSponsorship(
+                    SilverSponsorshipFeature.State(
+                        appState: state.$appState,
+                        productCatalog: state.$sponsorshipProductCatalog
+                    )
+                )
+                return .none
             case .sponsorshipCreditsTapped:
                 state.destination = .sponsorshipCredits(
                     SponsorshipCreditsFeature.State(appState: state.$appState)
@@ -177,6 +194,17 @@ struct SettingsFeature {
                 return .none
             case .publicSponsorshipCreditsRefreshRequested:
                 return .none
+            case .sponsorshipEntitlementRefreshRequested:
+                return .none
+            case .destination(.presented(.silverSponsorship(.entitlementRetryTapped))):
+                return .send(.sponsorshipEntitlementRefreshRequested)
+            case .destination(.presented(.silverSponsorship(.purchaseReceived(.success(let outcome))))),
+                .destination(.presented(.silverSponsorship(.recoverReceived(.success(let outcome))))):
+                guard outcome.needsEntitlementRefresh else { return .none }
+                return sponsorshipRefreshRequested()
+            case .destination(.presented(.silverSponsorship(.restoreReceived(.success(let outcome))))):
+                guard outcome.needsEntitlementRefresh else { return .none }
+                return sponsorshipRefreshRequested()
             #if DEBUG
                 case .debugMenuTapped:
                     state.debugMenu = DebugMenuFeature.State()
@@ -343,3 +371,31 @@ struct SettingsPreparation: Equatable {
 
 extension SettingsFeature.Destination.State: Equatable {}
 extension SettingsFeature.Destination.Action: Equatable {}
+
+private func sponsorshipRefreshRequested() -> Effect<SettingsFeature.Action> {
+    .merge(
+        .send(.publicSponsorshipCreditsRefreshRequested),
+        .send(.sponsorshipEntitlementRefreshRequested)
+    )
+}
+
+private extension SponsorshipPurchaseOutcome {
+    var needsEntitlementRefresh: Bool {
+        switch self {
+        case .completed, .alreadyClaimed, .revoked: true
+        case .pending, .cancelled, .recoveryRequired, .requiresInput, .ignored: false
+        }
+    }
+}
+
+private extension SponsorshipRestoreOutcome {
+    var needsEntitlementRefresh: Bool {
+        guard case .restored(let results) = self else { return false }
+        return results.contains { result in
+            switch result {
+            case .claimed, .alreadyClaimed, .revoked: true
+            case .requiresInput, .failed, .ignored: false
+            }
+        }
+    }
+}

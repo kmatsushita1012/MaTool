@@ -1,13 +1,25 @@
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.repo_policy_lint import collect_diagnostics
 
 
 class RepositoryPolicyLintTests(unittest.TestCase):
     def setUp(self):
+        environment = {
+            key: value
+            for key, value in os.environ.items()
+            if not key.startswith("GIT_")
+        }
+        self.git_environment = patch.dict(
+            os.environ, environment, clear=True
+        )
+        self.git_environment.start()
+        self.addCleanup(self.git_environment.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
@@ -19,7 +31,14 @@ class RepositoryPolicyLintTests(unittest.TestCase):
         self.git("commit", "-qm", "base")
 
     def git(self, *args):
-        subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        subprocess.run(
+            ["git", *args],
+            cwd=self.root,
+            env=environment,
+            check=True,
+            capture_output=True,
+        )
 
     def write(self, path, content):
         file_path = self.root / path
