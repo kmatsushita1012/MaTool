@@ -1873,6 +1873,218 @@ private struct RootFeatureFixture {
         #expect(store.state.map != nil)
         await store.finish()
     }
+
+    @Test("協賛者一覧の再取得結果を同じ祭典・年度のAppStateへ反映する")
+    @MainActor
+    func refreshSponsorshipCreditsUpdatesAppState() async throws {
+        let fixture = RootFeatureFixture()
+        let credit = PublicSponsorshipCredit(id: "credit", name: "協賛者", plan: .platinum)
+        let response = SponsorshipCreditsResponse(
+            festivalId: fixture.festival.id,
+            editionId: "edition-2026",
+            credits: [credit]
+        )
+        let usecase = SponsorshipUsecaseSpy(publicSponsorships: response)
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.advertiser("owner")
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.destination = .advertiserDashboard(
+            AdvertiserDashboardFeature.State(userRole: role, appState: appState)
+        )
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(
+            .destination(.presented(.advertiserDashboard(.publicSponsorshipCreditsRefreshRequested)))
+        )
+        await store.finish()
+
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCredits == [credit])
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCreditsStatus == .loaded)
+        #expect(await usecase.publicSponsorshipLoads == [fixture.festival.id])
+        #expect(
+            try await usecase.loadPublicSponsorshipsCache(festivalId: fixture.festival.id)?.editionId == "edition-2026"
+        )
+    }
+
+    @Test("年度が切り替わった応答はAppStateへ反映しない")
+    @MainActor
+    func refreshSponsorshipCreditsDiscardsWrongEdition() async throws {
+        let fixture = RootFeatureFixture()
+        let staleCredit = PublicSponsorshipCredit(id: "old-credit", name: "古い協賛者", plan: .gold)
+        let response = SponsorshipCreditsResponse(
+            festivalId: fixture.festival.id,
+            editionId: "edition-2025",
+            credits: [staleCredit]
+        )
+        let usecase = SponsorshipUsecaseSpy(publicSponsorships: response)
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.advertiser("owner")
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.destination = .advertiserDashboard(
+            AdvertiserDashboardFeature.State(userRole: role, appState: appState)
+        )
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(
+            .destination(.presented(.advertiserDashboard(.publicSponsorshipCreditsRefreshRequested)))
+        )
+        await store.finish()
+
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCredits.isEmpty == true)
+        #expect(
+            appState.wrappedValue?.festivalState.sponsorshipCreditsStatus
+                == .failed("年度情報が更新されました。再試行してください。")
+        )
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: fixture.festival.id) == nil)
+    }
+
+    @Test("祭典切替後に届いた古い応答を破棄する")
+    @MainActor
+    func refreshSponsorshipCreditsDiscardsPreviousFestivalResponse() async {
+        let fixture = RootFeatureFixture()
+        let nextFestival = Festival(
+            id: "next-festival",
+            name: "Next Festival",
+            subname: "Next Festival",
+            base: Coordinate(latitude: 36, longitude: 140)
+        )
+        let nextEdition = Edition(id: "edition-next", festivalId: nextFestival.id, year: 2027)
+        let oldCredit = PublicSponsorshipCredit(id: "old-credit", name: "旧祭典協賛者", plan: .gold)
+        let currentCredit = PublicSponsorshipCredit(id: "current-credit", name: "現祭典協賛者", plan: .platinum)
+        let gate = SponsorshipCreditsResponseGate()
+        let usecase = SponsorshipUsecaseSpy(publicSponsorshipsProvider: { festivalId in
+            await gate.response(for: festivalId)
+        })
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let role = UserRole.advertiser("owner")
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.destination = .advertiserDashboard(
+            AdvertiserDashboardFeature.State(userRole: role, appState: appState)
+        )
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+        let refresh = RootFeature.Action.destination(
+            .presented(.advertiserDashboard(.publicSponsorshipCreditsRefreshRequested))
+        )
+
+        await store.send(refresh)
+        await gate.waitUntilRequested(fixture.festival.id)
+
+        appState.withLock {
+            $0?.festivalState.festival = nextFestival
+            $0?.festivalState.edition = nextEdition
+        }
+        await store.send(refresh)
+        await gate.waitUntilRequested(nextFestival.id)
+
+        await gate.resolve(
+            SponsorshipCreditsResponse(
+                festivalId: nextFestival.id,
+                editionId: nextEdition.id,
+                credits: [currentCredit]
+            ),
+            for: nextFestival.id
+        )
+        await gate.resolve(
+            SponsorshipCreditsResponse(
+                festivalId: fixture.festival.id,
+                editionId: "edition-2026",
+                credits: [oldCredit]
+            ),
+            for: fixture.festival.id
+        )
+        await store.finish()
+
+        #expect(appState.wrappedValue?.festivalState.festival.id == nextFestival.id)
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCredits == [currentCredit])
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCreditsStatus == .loaded)
+    }
+
+    @Test("取得に失敗しても祭典・年度が一致するキャッシュを使う")
+    @MainActor
+    func launchUsesMatchingSponsorshipCreditsCacheWhenFetchFails() async {
+        let fixture = RootFeatureFixture()
+        let response = SponsorshipCreditsResponse(
+            festivalId: fixture.festival.id,
+            editionId: "edition-2026",
+            credits: [PublicSponsorshipCredit(id: "cached-credit", name: "保存済み協賛者", plan: .silver)]
+        )
+        let usecase = SponsorshipUsecaseSpy(
+            publicSponsorshipsFailure: .be(.network("offline")),
+            caches: [fixture.festival.id: response]
+        )
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let store = TestStore(initialState: RootFeature.State(appState: appState)) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.launchFinished(.festival(.guest), nil))
+        await store.finish()
+
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCredits == response.credits)
+        guard let status = appState.wrappedValue?.festivalState.sponsorshipCreditsStatus else {
+            Issue.record("一覧状態を取得できませんでした。")
+            return
+        }
+        if case .failed = status {
+            return
+        } else {
+            Issue.record("取得失敗が一覧状態へ反映されていません。")
+        }
+    }
+
+    @Test("年度が確定した起動時に旧年度キャッシュを破棄して表示しない")
+    @MainActor
+    func launchDiscardsSponsorshipCreditsCacheFromPreviousEdition() async throws {
+        let fixture = RootFeatureFixture()
+        let oldResponse = SponsorshipCreditsResponse(
+            festivalId: fixture.festival.id,
+            editionId: "edition-2025",
+            credits: [PublicSponsorshipCredit(id: "old-credit", name: "前年度協賛者", plan: .silver)]
+        )
+        let usecase = SponsorshipUsecaseSpy(
+            publicSponsorshipsFailure: .be(.network("offline")),
+            caches: [fixture.festival.id: oldResponse]
+        )
+        let appState = Shared<AppState?>(value: fixture.appState)
+        let store = TestStore(initialState: RootFeature.State(appState: appState)) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.launchFinished(.festival(.guest), nil))
+        await store.finish()
+
+        #expect(appState.wrappedValue?.festivalState.sponsorshipCredits.isEmpty == true)
+        #expect(try await usecase.loadPublicSponsorshipsCache(festivalId: fixture.festival.id) == nil)
+    }
 }
 
 private func rootTestConstantValues() -> ConstantValues {

@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 
 import PackageDescription
 
@@ -12,14 +12,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../Shared"),
-        .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.1"),
-        .package(url: "https://github.com/awslabs/aws-sdk-swift.git", from: "1.7.60"),
+        .package(url: "https://github.com/pointfreeco/swift-dependencies", from: "1.17.2"),
+        .package(url: "https://github.com/awslabs/aws-sdk-swift.git", from: "1.8.51"),
         .package(url: "https://github.com/apple/app-store-server-library-swift.git", .upToNextMinor(from: "6.0.0")),
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.12.0"),
-        .package(url: "https://github.com/awslabs/swift-aws-lambda-runtime.git", from: "2.11.0"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.15.1"),
+        .package(url: "https://github.com/awslabs/swift-aws-lambda-runtime.git", from: "3.0.5"),
         .package(url: "https://github.com/swift-server/swift-aws-lambda-events.git", from: "1.5.0"),
-        .package(url: "https://github.com/swift-server/swift-service-lifecycle.git", from: "2.12.0"),
-        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.10.0")
+        .package(url: "https://github.com/pointfreeco/swift-case-paths.git", from: "1.11.1")
     ],
     targets: [
         .executableTarget(
@@ -34,8 +33,7 @@ let package = Package(
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "Dependencies", package: "swift-dependencies"),
                 .product(name: "AWSLambdaRuntime", package: "swift-aws-lambda-runtime"),
-                .product(name: "AWSLambdaEvents", package: "swift-aws-lambda-events"),
-                .product(name: "ServiceLifecycle", package: "swift-service-lifecycle")
+                .product(name: "AWSLambdaEvents", package: "swift-aws-lambda-events")
             ],
             path: "Sources"
         ),

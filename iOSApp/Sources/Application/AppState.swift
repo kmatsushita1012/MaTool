@@ -17,6 +17,8 @@ struct FestivalState: Equatable, Sendable {
     var edition: Edition?
     var festival: Festival
     var sponsorshipEntitlement: SponsorshipEntitlement?
+    var sponsorshipCredits: [PublicSponsorshipCredit] = []
+    var sponsorshipCreditsStatus: SponsorshipCreditsStatus = .idle
     var districts: [District]
     var periods: [Period]
     var checkpoints: [Checkpoint]
@@ -43,6 +45,13 @@ struct FestivalState: Equatable, Sendable {
         }
         floatLocations = pack.districts.compactMap { locationsByDistrict[$0.id] }
     }
+}
+
+enum SponsorshipCreditsStatus: Equatable, Sendable {
+    case idle
+    case loading
+    case loaded
+    case failed(String)
 }
 
 struct RouteState: Equatable, Sendable {

@@ -12,6 +12,20 @@ enum SceneSessionCancellationID {
     case sponsorshipEntitlementRefresh
 }
 
+private enum SponsorshipCreditsCancellationID: Hashable {
+    case active
+}
+
+private struct SponsorshipCreditsRequestContext: Equatable, Sendable {
+    let id: UUID
+    let festivalId: Festival.ID
+    var sessionId: UUID?
+    var editionId: Edition.ID?
+    var pendingCachedResponse: SponsorshipCreditsResponse?
+    var pendingResponse: AppResult<SponsorshipCreditsResponse>?
+    var didSucceed = false
+}
+
 @Reducer
 struct RootFeature {
     @Reducer
@@ -52,6 +66,8 @@ struct RootFeature {
         var isIntroductionLoading = false
         var isEmergencySignOutLoading = false
         var isAuthenticationExpiredSignOutLoading = false
+        var loadingSponsorshipCredits: [PublicSponsorshipCredit] = []
+        fileprivate var sponsorshipCreditsRequest: SponsorshipCreditsRequestContext?
 
         var sponsorshipEntitlementContext: SponsorshipEntitlementContext? {
             let userRole: UserRole
@@ -126,6 +142,8 @@ struct RootFeature {
         case launchFinished(LaunchState, StatusCheckResult?)
         case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
         case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
+        case sponsorshipCreditsCacheReceived(UUID, AppResult<SponsorshipCreditsResponse?>)
+        case sponsorshipCreditsReceived(UUID, AppResult<SponsorshipCreditsResponse>)
         case statusDismissed
         case map(PublicMapFeature.Action)
         case onboarding(OnboardingFeature.Action)
@@ -201,7 +219,24 @@ struct RootFeature {
                         try await sponsorshipUsecase.loadProducts()
                     }
                 }
-                return .merge(launchEffect, authenticationExpiredEffect, productEffect, sponsorshipProductEffect)
+                let sponsorshipCreditsEffect: Effect<Action>
+                if let festivalId = getSceneSelectionUseCase().festivalId {
+                    sponsorshipCreditsEffect = beginSponsorshipCreditsLoad(
+                        state: &state,
+                        festivalId: festivalId,
+                        sessionId: nil,
+                        editionId: nil
+                    )
+                } else {
+                    sponsorshipCreditsEffect = .none
+                }
+                return .merge(
+                    launchEffect,
+                    authenticationExpiredEffect,
+                    productEffect,
+                    sponsorshipProductEffect,
+                    sponsorshipCreditsEffect
+                )
 
             case .sceneBecameActive, .refreshSponsorshipEntitlement:
                 guard let context = state.sponsorshipEntitlementContext else {
@@ -278,6 +313,20 @@ struct RootFeature {
                 }
                 return .none
 
+            case .sponsorshipCreditsCacheReceived(let requestId, let result):
+                return receiveSponsorshipCreditsCache(
+                    state: &state,
+                    requestId: requestId,
+                    result: result
+                )
+
+            case .sponsorshipCreditsReceived(let requestId, let result):
+                return receiveSponsorshipCredits(
+                    state: &state,
+                    requestId: requestId,
+                    result: result
+                )
+
             case .map(.sessionNotAllowed):
                 finishSignOut(state: &state, launchState: .festival(.guest))
                 return .none
@@ -317,16 +366,18 @@ struct RootFeature {
                     state.map = state.makeMapState(userRole: userRole, currentRouteId: routeId)
                     state.onboarding = nil
                     state.destination = nil
-                    return .none
+                    return prepareSponsorshipCreditsForActiveScene(state: &state)
                 case .festival(let userRole):
                     state.map = state.makeMapState(userRole: userRole)
                     state.onboarding = nil
                     state.destination = nil
-                    return .none
+                    return prepareSponsorshipCreditsForActiveScene(state: &state)
                 case .onboarding:
                     state.map = nil
                     state.destination = nil
                     state.onboarding = state.makeOnboardingState()
+                    state.sponsorshipCreditsRequest = nil
+                    state.loadingSponsorshipCredits = []
                     return .send(.onboarding(.onAppear))
                 case .loading, .error:
                     state.map = nil
@@ -475,7 +526,18 @@ struct RootFeature {
                             .destination(
                                 .presented(.settings(.delegate(.sceneSelectionChanged(let userRole, let routeId)))))))):
                 updateMapForSceneSelection(state: &state, userRole: userRole, currentRouteId: routeId)
-                return .none
+                return refreshSponsorshipCreditsForActiveScene(state: &state)
+
+            case .destination(.presented(.settings(.destination(.presented(.sponsorshipCredits(.appeared)))))):
+                guard state.appState?.festivalState.sponsorshipCreditsStatus == .idle else { return .none }
+                return refreshSponsorshipCreditsForActiveScene(state: &state)
+
+            case .destination(.presented(.settings(.destination(.presented(.sponsorshipCredits(.retryTapped)))))):
+                return refreshSponsorshipCreditsForActiveScene(state: &state)
+
+            case .destination(.presented(.settings(.publicSponsorshipCreditsRefreshRequested))),
+                .destination(.presented(.advertiserDashboard(.publicSponsorshipCreditsRefreshRequested))):
+                return refreshSponsorshipCreditsForActiveScene(state: &state)
 
             case .destination(.presented(.settings(.delegate(.participationChanged(let preparation))))),
                 .destination(
@@ -618,6 +680,264 @@ struct RootFeature {
             userRole
         case .onboarding, .loading, .error:
             nil
+        }
+    }
+
+    private func prepareSponsorshipCreditsForActiveScene(state: inout State) -> Effect<Action> {
+        guard let appState = state.appState,
+            let editionId = appState.festivalState.edition?.id
+        else { return .none }
+
+        let festivalId = appState.festivalState.festival.id
+        guard var request = state.sponsorshipCreditsRequest,
+            request.festivalId == festivalId
+        else {
+            return beginSponsorshipCreditsLoad(
+                state: &state,
+                festivalId: festivalId,
+                sessionId: appState.sessionId,
+                editionId: editionId
+            )
+        }
+
+        if let sessionId = request.sessionId, sessionId != appState.sessionId {
+            return beginSponsorshipCreditsLoad(
+                state: &state,
+                festivalId: festivalId,
+                sessionId: appState.sessionId,
+                editionId: editionId
+            )
+        }
+        if let requestedEditionId = request.editionId, requestedEditionId != editionId {
+            return beginSponsorshipCreditsLoad(
+                state: &state,
+                festivalId: festivalId,
+                sessionId: appState.sessionId,
+                editionId: editionId
+            )
+        }
+
+        request.sessionId = appState.sessionId
+        request.editionId = editionId
+        let pendingCachedResponse = request.pendingCachedResponse
+        let pendingResponse = request.pendingResponse
+        request.pendingCachedResponse = nil
+        request.pendingResponse = nil
+        state.sponsorshipCreditsRequest = request
+        updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+            festivalState.sponsorshipCreditsStatus = .loading
+        }
+
+        var effect = Effect<Action>.none
+        if let pendingCachedResponse {
+            effect = .merge(
+                effect,
+                applyCachedSponsorshipCreditsResponse(
+                    state: &state,
+                    request: request,
+                    response: pendingCachedResponse
+                )
+            )
+        }
+        if let pendingResponse {
+            effect = .merge(
+                effect,
+                receiveSponsorshipCredits(state: &state, requestId: request.id, result: pendingResponse)
+            )
+        }
+        return effect
+    }
+
+    private func refreshSponsorshipCreditsForActiveScene(state: inout State) -> Effect<Action> {
+        guard let appState = state.appState else { return .none }
+        guard let editionId = appState.festivalState.edition?.id else {
+            state.$appState.withLock {
+                $0?.festivalState.sponsorshipCredits = []
+                $0?.festivalState.sponsorshipCreditsStatus = .loaded
+            }
+            return .none
+        }
+        return beginSponsorshipCreditsLoad(
+            state: &state,
+            festivalId: appState.festivalState.festival.id,
+            sessionId: appState.sessionId,
+            editionId: editionId
+        )
+    }
+
+    private func beginSponsorshipCreditsLoad(
+        state: inout State,
+        festivalId: Festival.ID,
+        sessionId: UUID?,
+        editionId: Edition.ID?
+    ) -> Effect<Action> {
+        let request = SponsorshipCreditsRequestContext(
+            id: UUID(),
+            festivalId: festivalId,
+            sessionId: sessionId,
+            editionId: editionId,
+            pendingCachedResponse: nil,
+            pendingResponse: nil
+        )
+        state.sponsorshipCreditsRequest = request
+        if let appState = state.appState, appState.festivalState.festival.id == festivalId {
+            state.loadingSponsorshipCredits = appState.festivalState.sponsorshipCredits
+            state.$appState.withLock {
+                $0?.festivalState.sponsorshipCreditsStatus = .loading
+                if $0?.festivalState.edition?.id != editionId {
+                    $0?.festivalState.sponsorshipCredits = []
+                }
+            }
+        } else {
+            state.loadingSponsorshipCredits = []
+        }
+
+        let usecase = sponsorshipUsecase
+        let cacheEffect = Effect<Action>.run { send in
+            do {
+                let cache = try await usecase.loadPublicSponsorshipsCache(festivalId: festivalId)
+                await send(.sponsorshipCreditsCacheReceived(request.id, .success(cache)))
+            } catch {
+                await send(.sponsorshipCreditsCacheReceived(request.id, .failure(error.asAppError)))
+            }
+        }
+        let fetchEffect = Effect<Action>.run { send in
+            do {
+                let response = try await usecase.loadPublicSponsorships(festivalId: festivalId)
+                await send(.sponsorshipCreditsReceived(request.id, .success(response)))
+            } catch {
+                await send(.sponsorshipCreditsReceived(request.id, .failure(error.asAppError)))
+            }
+        }
+        return .merge(cacheEffect, fetchEffect)
+            .cancellable(id: SponsorshipCreditsCancellationID.active, cancelInFlight: true)
+    }
+
+    private func receiveSponsorshipCreditsCache(
+        state: inout State,
+        requestId: UUID,
+        result: AppResult<SponsorshipCreditsResponse?>
+    ) -> Effect<Action> {
+        guard var request = state.sponsorshipCreditsRequest, request.id == requestId else { return .none }
+        guard case .success(let response?) = result, response.festivalId == request.festivalId else { return .none }
+        guard request.sessionId != nil, request.editionId != nil else {
+            request.pendingCachedResponse = response
+            state.sponsorshipCreditsRequest = request
+            state.loadingSponsorshipCredits = response.credits
+            return .none
+        }
+        return applyCachedSponsorshipCreditsResponse(state: &state, request: request, response: response)
+    }
+
+    private func applyCachedSponsorshipCreditsResponse(
+        state: inout State,
+        request: SponsorshipCreditsRequestContext,
+        response: SponsorshipCreditsResponse
+    ) -> Effect<Action> {
+        guard !request.didSucceed else { return .none }
+        guard let appState = state.appState,
+            appState.sessionId == request.sessionId,
+            appState.festivalState.festival.id == request.festivalId,
+            appState.festivalState.edition?.id == request.editionId
+        else {
+            return refreshSponsorshipCreditsForActiveScene(state: &state)
+        }
+
+        guard response.editionId == request.editionId else {
+            state.loadingSponsorshipCredits = []
+            updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+                festivalState.sponsorshipCredits = []
+            }
+            let usecase = sponsorshipUsecase
+            return .run { _ in
+                await usecase.deletePublicSponsorshipsCache(
+                    festivalId: request.festivalId,
+                    editionId: response.editionId
+                )
+            }
+        }
+
+        state.loadingSponsorshipCredits = response.credits
+        updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+            festivalState.sponsorshipCredits = response.credits
+        }
+        return .none
+    }
+
+    private func receiveSponsorshipCredits(
+        state: inout State,
+        requestId: UUID,
+        result: AppResult<SponsorshipCreditsResponse>
+    ) -> Effect<Action> {
+        guard var request = state.sponsorshipCreditsRequest, request.id == requestId else { return .none }
+        guard request.sessionId != nil, request.editionId != nil else {
+            request.pendingResponse = result
+            state.sponsorshipCreditsRequest = request
+            return .none
+        }
+        guard let appState = state.appState,
+            appState.sessionId == request.sessionId,
+            appState.festivalState.festival.id == request.festivalId,
+            appState.festivalState.edition?.id == request.editionId
+        else {
+            return refreshSponsorshipCreditsForActiveScene(state: &state)
+        }
+
+        switch result {
+        case .failure(let error):
+            updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+                festivalState.sponsorshipCreditsStatus = .failed(error.message)
+            }
+            return .none
+        case .success(let response):
+            guard response.festivalId == request.festivalId, response.editionId == request.editionId else {
+                guard let editionId = request.editionId else { return .none }
+                request.didSucceed = true
+                state.sponsorshipCreditsRequest = request
+                state.loadingSponsorshipCredits = []
+                updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+                    festivalState.sponsorshipCredits = []
+                    festivalState.sponsorshipCreditsStatus = .failed("年度情報が更新されました。再試行してください。")
+                }
+                let usecase = sponsorshipUsecase
+                return .run { _ in
+                    await usecase.deletePublicSponsorshipsCache(
+                        festivalId: request.festivalId,
+                        editionId: editionId
+                    )
+                }
+            }
+            request.didSucceed = true
+            state.sponsorshipCreditsRequest = request
+            state.loadingSponsorshipCredits = response.credits
+            updateActiveFestivalCredits(state: &state, request: request) { festivalState in
+                festivalState.sponsorshipCredits = response.credits
+                festivalState.sponsorshipCreditsStatus = .loaded
+            }
+            let usecase = sponsorshipUsecase
+            return .run { _ in
+                do {
+                    try await usecase.savePublicSponsorshipsCache(response)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private func updateActiveFestivalCredits(
+        state: inout State,
+        request: SponsorshipCreditsRequestContext,
+        update: (inout FestivalState) -> Void
+    ) {
+        state.$appState.withLock { current in
+            guard var appState = current,
+                appState.sessionId == request.sessionId,
+                appState.festivalState.festival.id == request.festivalId,
+                appState.festivalState.edition?.id == request.editionId
+            else { return }
+            update(&appState.festivalState)
+            current = appState
         }
     }
 

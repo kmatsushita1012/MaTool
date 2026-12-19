@@ -8,7 +8,7 @@ jobs:
     name: Run Backend Tests
     runs-on: ubuntu-24.04
     container:
-      image: swift:6.3.3-noble
+      image: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
     defaults:
       run:
         shell: bash
@@ -23,6 +23,7 @@ jobs:
           apt-get install -y --no-install-recommends \
             build-essential \
             cmake \
+            curl \
             python3 \
             libssl-dev \
             libxml2-dev \
@@ -31,6 +32,28 @@ jobs:
 
       - name: Create empty .env
         run: touch Backend/.env
+
+      - name: Scan Backend resolved dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: Backend/Package.resolved
+          scanners: vuln
+          vuln-type: library
+          severity: HIGH,CRITICAL
+          version: v0.77.0
+          exit-code: 0
+
+      - name: Scan Shared resolved dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: Shared/Package.resolved
+          scanners: vuln
+          vuln-type: library
+          severity: HIGH,CRITICAL
+          version: v0.77.0
+          exit-code: 0
 
       # .buildはAWS SDK等の成果物が数GBになるため、Actionsキャッシュには保存しない。
       # このジョブは毎回ビルドし、容量は頻繁なBackendデプロイ用キャッシュに優先配分する。
@@ -113,6 +136,6 @@ jobs:
             --title Backend \
             --platform Linux \
             --device "GitHub Actions Runner" \
-            --os-version "Ubuntu 24.04 / Swift 6.3.3" \
+            --os-version "Ubuntu 24.04 / Swift 6.4.4" \
             --test-outcome "${{ steps.test.outcome }}" \
             --coverage-csv build/reports/backend-coverage-files.csv

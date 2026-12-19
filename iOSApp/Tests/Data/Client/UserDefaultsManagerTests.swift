@@ -1,8 +1,48 @@
 import Foundation
+import Shared
 import Testing
 @testable import iOSApp
 
 struct UserDefaultsManagerTests {
+    @Test("公開協賛キャッシュを祭典別に保存・削除する")
+    func sponsorshipCreditsCacheIsScopedByFestival() throws {
+        let suiteName = "UserDefaultsManagerTests-\(UUID().uuidString)"
+        let defaults = try makeUserDefaultsTestSuite(named: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let manager = UserDefaltsManager(defaults: defaults)
+        let firstResponse = SponsorshipCreditsResponse(
+            festivalId: "festival-a",
+            editionId: "edition-2025",
+            credits: [PublicSponsorshipCredit(id: "credit-a", name: "協賛者A", plan: .platinum)]
+        )
+        let latestResponse = SponsorshipCreditsResponse(
+            festivalId: "festival-a",
+            editionId: "edition-2026",
+            credits: [PublicSponsorshipCredit(id: "credit-a-latest", name: "協賛者A最新", plan: .gold)]
+        )
+        let secondResponse = SponsorshipCreditsResponse(
+            festivalId: "festival-b",
+            editionId: "edition-2026",
+            credits: [PublicSponsorshipCredit(id: "credit-b", name: "協賛者B", plan: .silver)]
+        )
+        let firstCache = SponsorshipCreditsCache(firstResponse)
+
+        try manager.saveSponsorshipCreditsCache(firstCache)
+        try manager.saveSponsorshipCreditsCache(SponsorshipCreditsCache(latestResponse))
+        try manager.saveSponsorshipCreditsCache(SponsorshipCreditsCache(secondResponse))
+
+        #expect(try manager.loadSponsorshipCreditsCache(festivalId: "festival-a")?.credits == latestResponse.credits)
+        #expect(try manager.loadSponsorshipCreditsCache(festivalId: "festival-b")?.credits == secondResponse.credits)
+
+        manager.deleteSponsorshipCreditsCache(festivalId: "festival-a", editionId: "edition-2025")
+
+        #expect(try manager.loadSponsorshipCreditsCache(festivalId: "festival-a")?.credits == latestResponse.credits)
+        manager.deleteSponsorshipCreditsCache(festivalId: "festival-a", editionId: "edition-2026")
+
+        #expect(try manager.loadSponsorshipCreditsCache(festivalId: "festival-a") == nil)
+        #expect(try manager.loadSponsorshipCreditsCache(festivalId: "festival-b")?.credits == secondResponse.credits)
+    }
+
     @Test("購入draftを保存し別インスタンスから復元できる")
     func persistsPurchaseDrafts() throws {
         let suiteName = "MaToolUnitTest-" + UUID().uuidString

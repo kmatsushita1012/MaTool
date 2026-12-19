@@ -28,6 +28,7 @@ struct SettingsScreen: View {
             onAdvertiserLoginTapped: { store.send(.advertiserLoginTapped) },
             onSignOutTapped: { store.send(.signOutTapped) },
             onLicenseTapped: { store.send(.licenseTapped) },
+            onSponsorshipCreditsTapped: { store.send(.sponsorshipCreditsTapped) },
             onDebugMenuTapped: {
                 #if DEBUG
                     store.send(.debugMenuTapped)
@@ -49,6 +50,14 @@ struct SettingsScreen: View {
             )
         ) { store in
             AdvertiserAuthScreen(store: store)
+        }
+        .navigationDestination(
+            item: $store.scope(
+                state: \.destination?.sponsorshipCredits,
+                action: \.destination.sponsorshipCredits
+            )
+        ) { store in
+            SponsorshipCreditsScreen(store: store)
         }
         .navigationDestination(
             isPresented: Binding(
@@ -90,6 +99,7 @@ struct SettingsContentView: View {
     let onAdvertiserLoginTapped: () -> Void
     let onSignOutTapped: () -> Void
     let onLicenseTapped: () -> Void
+    let onSponsorshipCreditsTapped: () -> Void
     let onDebugMenuTapped: () -> Void
 
     var body: some View {
@@ -140,6 +150,10 @@ struct SettingsContentView: View {
                 }
             }
 
+            Section("協賛") {
+                Button("協賛者一覧", systemImage: "person.3", action: onSponsorshipCreditsTapped)
+            }
+
             Section("サポート") {
                 if let userGuide {
                     Link("MaToolの使い方", destination: userGuide)
@@ -178,6 +192,7 @@ struct SettingsContentView: View {
         onAdvertiserLoginTapped: {},
         onSignOutTapped: {},
         onLicenseTapped: {},
+        onSponsorshipCreditsTapped: {},
         onDebugMenuTapped: {}
     )
 }

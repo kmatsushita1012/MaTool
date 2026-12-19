@@ -25,7 +25,6 @@ struct SponsorshipDataFetcher: SponsorshipDataFetcherProtocol {
     func fetchPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         try await client.get(
             path: "/festivals/\(festivalId)/sponsorships",
-            accessToken: await getToken(),
             isCache: false
         )
     }
