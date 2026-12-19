@@ -138,6 +138,10 @@ struct RouteUsecase: RouteUsecaseProtocol {
         try validatePoints(reindexedPoints)
         let edition = try await edition(for: pack.route, in: district)
         return try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            let lockedEdition = try await self.edition(for: pack.route, in: district)
+            guard lockedEdition.id == edition.id else {
+                throw Error.conflict("ルートの年度が別の操作で変更されました。")
+            }
             async let oldPointsTask = pointRepository.query(by: pack.route.id)
             async let oldPassagesTask = passageRepository.query(by: pack.route.id)
             let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
@@ -180,6 +184,13 @@ struct RouteUsecase: RouteUsecaseProtocol {
                 current.periodId == old.periodId
             else {
                 throw Error.conflict("ルートが別の操作で変更されました。")
+            }
+            let lockedSourceEdition = try await self.edition(for: current, in: district)
+            let lockedTargetEdition = try await self.edition(for: pack.route, in: district)
+            guard lockedSourceEdition.id == sourceEdition.id,
+                lockedTargetEdition.id == targetEdition.id
+            else {
+                throw Error.conflict("ルートの年度が別の操作で変更されました。")
             }
             async let oldPointsTask = pointRepository.query(by: pack.route.id)
             async let oldPassagesTask = passageRepository.query(by: pack.route.id)

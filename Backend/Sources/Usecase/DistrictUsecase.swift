@@ -219,8 +219,27 @@ extension DistrictUsecase {
         }
         let routeRepository = routeRepository
         try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            let (lockedRoutes, lockedPeriods) = try await LatestPeriodRouteResolver.fetchLatestRoutes(
+                districtId: districtId,
+                festivalId: festivalId,
+                nowYear: nowYear,
+                periodRepository: periodRepository,
+                routeRepository: routeRepository
+            )
+            guard !lockedRoutes.isEmpty else { return }
+            let lockedEditionIds = Set(lockedPeriods.compactMap(\.editionId))
+            guard lockedEditionIds.count == 1,
+                lockedEditionIds.first == edition.id
+            else {
+                throw Error.conflict("年度別ルートが別の操作で変更されました。")
+            }
+            let currentPeriods = try await periodRepository.query(byEditionId: edition.id)
+            let currentPeriodIds = Set(currentPeriods.map(\.id))
+            guard lockedRoutes.allSatisfy({ currentPeriodIds.contains($0.periodId) }) else {
+                throw Error.conflict("年度別ルートの日程が別の操作で削除されました。")
+            }
             try await withThrowingTaskGroup(of: Void.self) { group in
-                for route in routes {
+                for route in lockedRoutes {
                     group.addTask {
                         var updated = route
                         updated.visibility = visibility

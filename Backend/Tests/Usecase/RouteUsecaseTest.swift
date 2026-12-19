@@ -322,6 +322,49 @@ struct RouteUsecaseTest {
         #expect(passageRepository.postCallCount == 1)
     }
 
+    @Test("ロック取得前に日程が削除された場合はRouteを保存しない")
+    func post_日程削除後は保存しない() async {
+        let route = Route.mock(id: "route-1", districtId: "district-1")
+        let district = District.mock(id: route.districtId, festivalId: "festival-1")
+        let edition = Edition(id: "edition-1", festivalId: district.festivalId, year: 2026)
+        let period = Period.mock(id: route.periodId, editionId: edition.id)
+        let points = [
+            Point.mock(id: "start", routeId: route.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
+            Point.mock(id: "end", routeId: route.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
+        ]
+        var periodExists = true
+        let periodRepository = PeriodRepositoryMock(getHandler: { _ in
+            periodExists ? period : nil
+        })
+        let editionRepository = EditionRepositorySpy(
+            getHandler: { _ in edition },
+            acquireWriteLockHandler: { _, _, editionId, forDeletion in
+                #expect(!forDeletion)
+                periodExists = false
+                return EditionWriteLock(editionId: editionId, token: "route-lock")
+            }
+        )
+        let routeRepository = RouteRepositoryMock(postHandler: { $0 })
+        let subject = make(
+            routeRepository: routeRepository,
+            periodRepository: periodRepository,
+            districtRepository: .init(getHandler: { _ in district }),
+            editionRepository: editionRepository
+        )
+
+        await #expect(throws: Error.conflict("ルートに紐づくEditionを特定できません。")) {
+            _ = try await subject.post(
+                districtId: route.districtId,
+                pack: .mock(route: route, points: points, passages: []),
+                user: .district(route.districtId)
+            )
+        }
+
+        #expect(periodRepository.getCallCount == 2)
+        #expect(routeRepository.postCallCount == 0)
+        #expect(editionRepository.releasedLocks.count == 1)
+    }
+
     @Test("非参加地区のRoute更新は全操作で401となり副作用を起こさない")
     func updates_非参加地区は401で拒否() async {
         var district = District.mock(id: "district-1", festivalId: "festival-1")
@@ -423,6 +466,60 @@ struct RouteUsecaseTest {
         #expect(routeRepository.putCallCount == 1)
         #expect(routeRepository.postCallCount == 0)
         #expect(pointRepository.postCallCount == 2)
+    }
+
+    @Test("ロック取得前に移動先日程が削除された場合はRouteを保存しない")
+    func put_移動先日程削除後は保存しない() async {
+        let oldRoute = Route.mock(id: "route-1", districtId: "district-1", periodId: "source-period")
+        let updatedRoute = Route.mock(id: oldRoute.id, districtId: oldRoute.districtId, periodId: "target-period")
+        let district = District.mock(id: oldRoute.districtId, festivalId: "festival-1")
+        let sourceEdition = Edition(id: "source-edition", festivalId: district.festivalId, year: 2025)
+        let targetEdition = Edition(id: "target-edition", festivalId: district.festivalId, year: 2026)
+        let sourcePeriod = Period.mock(id: "source-period", editionId: sourceEdition.id)
+        let targetPeriod = Period.mock(id: "target-period", editionId: targetEdition.id)
+        let points = [
+            Point.mock(id: "start", routeId: oldRoute.id, index: 0, time: .init(hour: 9, minute: 0), anchor: .start),
+            Point.mock(id: "end", routeId: oldRoute.id, index: 1, time: .init(hour: 10, minute: 0), anchor: .end)
+        ]
+        var targetPeriodExists = true
+        let periodRepository = PeriodRepositoryMock(getHandler: { id in
+            if id == sourcePeriod.id { return sourcePeriod }
+            return targetPeriodExists ? targetPeriod : nil
+        })
+        let editionRepository = EditionRepositorySpy(
+            getHandler: { id in
+                id == sourceEdition.id ? sourceEdition : targetEdition
+            },
+            acquireWriteLockHandler: { _, _, editionId, forDeletion in
+                #expect(!forDeletion)
+                if editionId == targetEdition.id {
+                    targetPeriodExists = false
+                }
+                return EditionWriteLock(editionId: editionId, token: "lock-\(editionId)")
+            }
+        )
+        let routeRepository = RouteRepositoryMock(
+            getHandler: { _ in oldRoute },
+            putHandler: { $0 }
+        )
+        let subject = make(
+            routeRepository: routeRepository,
+            periodRepository: periodRepository,
+            districtRepository: .init(getHandler: { _ in district }),
+            editionRepository: editionRepository
+        )
+
+        await #expect(throws: Error.conflict("ルートに紐づくEditionを特定できません。")) {
+            _ = try await subject.put(
+                id: oldRoute.id,
+                pack: .mock(route: updatedRoute, points: points, passages: []),
+                user: .district(oldRoute.districtId)
+            )
+        }
+
+        #expect(periodRepository.getCallCount == 4)
+        #expect(routeRepository.putCallCount == 0)
+        #expect(editionRepository.releasedLocks.count == 2)
     }
 
     @Test
