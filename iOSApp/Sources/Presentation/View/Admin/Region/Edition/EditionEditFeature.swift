@@ -159,7 +159,7 @@ struct EditionEditFeature {
                     warnings.append("未保存の編集内容も破棄されます。")
                 }
                 state.alert = AlertFeature.State {
-                    TextState("\(state.edition.year)年度を削除しますか？")
+                    TextState("\(String(state.edition.year))年度を削除しますか？")
                 } actions: {
                     ButtonState(role: .cancel, action: .cancelTapped) {
                         TextState("キャンセル")

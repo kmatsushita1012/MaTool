@@ -404,7 +404,7 @@ struct EditionEditFeatureTests {
 
     private func deleteConfirmationAlert(year: Int, message: String) -> AlertFeature.State {
         AlertFeature.State {
-            TextState("\(year)年度を削除しますか？")
+            TextState("\(String(year))年度を削除しますか？")
         } actions: {
             ButtonState(role: .cancel, action: .cancelTapped) {
                 TextState("キャンセル")
