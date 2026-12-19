@@ -9,7 +9,7 @@ public extension Route {
 }
 
 public extension Point {
-    func copyWith(routeId: Route.ID) -> Self {
+    func copyWith(routeId: Route.ID, owner: Owner? = nil) -> Self {
         .init(
             id: UUID().uuidString,
             routeId: routeId,
@@ -19,25 +19,32 @@ public extension Point {
             performanceId: self.performanceId,
             anchor: self.anchor,
             index: self.index,
-            isBoundary: self.isBoundary
+            isBoundary: self.isBoundary,
+            owner: owner ?? self.owner
         )
     }
 }
 
 public extension Array where Element == Point {
-    func copyWith(routeId: Route.ID) -> Self {
-        self.map { $0.copyWith(routeId: routeId) }
+    func copyWith(routeId: Route.ID, owner: Point.Owner? = nil) -> Self {
+        self.map { $0.copyWith(routeId: routeId, owner: owner) }
     }
 }
 
 public extension RoutePassage {
-    func copyWith(routeId: Route.ID) -> Self {
-        .init(routeId: routeId, districtId: self.districtId, memo: self.memo, order: self.order)
+    func copyWith(routeId: Route.ID, owner: Owner? = nil) -> Self {
+        .init(
+            routeId: routeId,
+            districtId: self.districtId,
+            memo: self.memo,
+            order: self.order,
+            owner: owner ?? self.owner
+        )
     }
 }
 
 public extension Array where Element == RoutePassage {
-    func copyWith(routeId: Route.ID) -> Self {
-        self.map { $0.copyWith(routeId: routeId) }
+    func copyWith(routeId: Route.ID, owner: RoutePassage.Owner? = nil) -> Self {
+        self.map { $0.copyWith(routeId: routeId, owner: owner) }
     }
 }

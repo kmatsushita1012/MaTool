@@ -22,13 +22,60 @@ struct RouteTests {
         #expect(object["anchor"] is NSNull)
     }
 
+    @Test("ownerのない旧Pointは町所有としてdecodeされ、新しいownerはencodeされる")
+    func pointOwnerCompatibility() throws {
+        let source = point("point", index: 0, owner: .festival)
+        let encoded = try JSONEncoder().encode(source)
+        var object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["owner"] as? String == "festival")
+        #expect(try JSONDecoder().decode(Point.self, from: encoded).owner == .festival)
+        #expect(
+            Point(id: "default", routeId: "route", coordinate: .init(latitude: 0, longitude: 0)).owner == .district
+        )
+
+        object.removeValue(forKey: "owner")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let legacyPoint = try JSONDecoder().decode(Point.self, from: legacyData)
+
+        #expect(legacyPoint.owner == .district)
+        #expect(legacyPoint.id == source.id)
+        #expect(legacyPoint.coordinate == source.coordinate)
+    }
+
+    @Test("ownerのない旧RoutePassageは町所有としてdecodeされる")
+    func routePassageOwnerCompatibility() throws {
+        let source = RoutePassage(
+            id: "passage",
+            routeId: "route",
+            districtId: "district",
+            memo: "休憩",
+            order: 2,
+            owner: .festival
+        )
+        let encoded = try JSONEncoder().encode(source)
+        var object = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect(object["owner"] as? String == "festival")
+        #expect(try JSONDecoder().decode(RoutePassage.self, from: encoded).owner == .festival)
+        #expect(RoutePassage(id: "default", routeId: "route").owner == .district)
+
+        object.removeValue(forKey: "owner")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let legacyPassage = try JSONDecoder().decode(RoutePassage.self, from: legacyData)
+
+        #expect(legacyPassage.owner == .district)
+        #expect(legacyPassage.districtId == source.districtId)
+        #expect(legacyPassage.memo == source.memo)
+        #expect(legacyPassage.order == source.order)
+    }
+
     private func point(
         _ id: String,
         index: Int,
         time: SimpleTime? = nil,
         checkpointId: Checkpoint.ID? = nil,
         performanceId: Performance.ID? = nil,
-        anchor: Anchor? = nil
+        anchor: Anchor? = nil,
+        owner: Point.Owner = .district
     ) -> Point {
         Point(
             id: id,
@@ -38,7 +85,8 @@ struct RouteTests {
             checkpointId: checkpointId,
             performanceId: performanceId,
             anchor: anchor,
-            index: index
+            index: index,
+            owner: owner
         )
     }
 }
