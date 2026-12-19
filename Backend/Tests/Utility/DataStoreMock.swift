@@ -24,12 +24,18 @@ final class DataStoreMock: LimitedMonetaryPurchaseTransactionDataStore, @uncheck
     }
 
     nonisolated(unsafe) private(set) var putCallCount = 0
+    nonisolated(unsafe) private(set) var lastPutCondition: DataStoreCondition?
     private let putHandler: ((any Encodable) async throws -> Void)?
 
     func put<T: RecordProtocol>(_ item: T) async throws {
         putCallCount += 1
         guard let putHandler else { throw TestError.unimplemented }
         try await putHandler(item)
+    }
+
+    func put<T: RecordProtocol>(_ item: T, condition: DataStoreCondition) async throws {
+        lastPutCondition = condition
+        try await put(item)
     }
 
     nonisolated(unsafe) private(set) var getCallCount = 0
@@ -43,6 +49,7 @@ final class DataStoreMock: LimitedMonetaryPurchaseTransactionDataStore, @uncheck
     }
 
     nonisolated(unsafe) private(set) var deleteCallCount = 0
+    nonisolated(unsafe) private(set) var lastDeleteCondition: DataStoreCondition?
     private let deleteCallCountLock = NSLock()
     private let deleteHandler: (([String: Codable]) async throws -> Void)?
 
@@ -52,6 +59,11 @@ final class DataStoreMock: LimitedMonetaryPurchaseTransactionDataStore, @uncheck
         }
         guard let deleteHandler else { throw TestError.unimplemented }
         try await deleteHandler(keys)
+    }
+
+    func delete(keys: [String: Codable], condition: DataStoreCondition) async throws {
+        lastDeleteCondition = condition
+        try await delete(keys: keys)
     }
 
     nonisolated(unsafe) private(set) var scanCallCount = 0

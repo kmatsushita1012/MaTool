@@ -394,8 +394,12 @@ struct DistrictUsecaseTest {
             }
         )
         let performanceRepository = PerformanceRepositoryMock(queryHandler: { _ in [] })
-        let currentYearPeriod = Period.mock(id: "period-\(nowYear)", date: .init(year: nowYear, month: 1, day: 1))
-        let lastYearPeriod = Period.mock(id: "period-\(nowYear - 1)", date: .init(year: nowYear - 1, month: 1, day: 1))
+        let currentEdition = Edition(id: "edition-\(nowYear)", festivalId: current.festivalId, year: nowYear)
+        let currentYearPeriod = Period.mock(
+            id: "period-\(nowYear)", editionId: currentEdition.id, date: .init(year: nowYear, month: 1, day: 1))
+        let lastYearPeriod = Period.mock(
+            id: "period-\(nowYear - 1)", editionId: "edition-\(nowYear - 1)",
+            date: .init(year: nowYear - 1, month: 1, day: 1))
         let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, year in
             if year == nowYear + 1 { return [] }
             if year == nowYear { return [currentYearPeriod] }
@@ -421,6 +425,7 @@ struct DistrictUsecaseTest {
             districtRepository: districtRepository,
             routeRepository: routeRepository,
             periodRepository: periodRepository,
+            editionRepository: EditionRepositorySpy(getHandler: { _ in currentEdition }),
             performanceRepository: performanceRepository,
             authManagerFactory: { throw TestError.unimplemented }
         )
@@ -589,6 +594,7 @@ private extension DistrictUsecaseTest {
         districtRepository: DistrictRepositoryMock = .init(),
         routeRepository: RouteRepositoryMock = .init(),
         periodRepository: PeriodRepositoryMock = .init(),
+        editionRepository: EditionRepositoryProtocol = EditionRepositorySpy(),
         festivalRepository: FestivalRepositoryMock = .init(),
         performanceRepository: PerformanceRepositoryMock = .init(),
         authManagerFactory: @escaping AuthManagerFactory = { throw TestError.unimplemented }
@@ -597,6 +603,7 @@ private extension DistrictUsecaseTest {
             $0[DistrictRepositoryKey.self] = districtRepository
             $0[RouteRepositoryKey.self] = routeRepository
             $0[PeriodRepositoryKey.self] = periodRepository
+            $0[EditionRepositoryKey.self] = editionRepository
             $0[FestivalRepositoryKey.self] = festivalRepository
             $0[PerformanceRepositoryKey.self] = performanceRepository
             $0[AuthManagerFactoryKey.self] = authManagerFactory

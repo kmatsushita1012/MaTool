@@ -302,11 +302,14 @@ struct RouteUsecaseTest {
         let routeRepository = RouteRepositoryMock(postHandler: { $0 })
         let pointRepository = PointRepositoryMock(queryHandler: { _ in [] }, postHandler: { $0 })
         let passageRepository = PassageRepositoryMock(queryHandler: { _ in [] }, postHandler: { $0 })
+        let (periodRepository, editionRepository) = writeLockDependencies(for: route, district: district)
         let subject = make(
             routeRepository: routeRepository,
+            periodRepository: periodRepository,
             districtRepository: .init(getHandler: { _ in district }),
             pointRepository: pointRepository,
-            passageRepository: passageRepository
+            passageRepository: passageRepository,
+            editionRepository: editionRepository
         )
 
         let result = try await subject.post(districtId: route.districtId, pack: pack, user: .district(route.districtId))
@@ -402,18 +405,21 @@ struct RouteUsecaseTest {
         let pack = RoutePack.mock(route: route, points: points, passages: [])
         let routeRepository = RouteRepositoryMock(getHandler: { _ in route }, putHandler: { $0 })
         let pointRepository = PointRepositoryMock(queryHandler: { _ in [] }, postHandler: { $0 })
+        let (periodRepository, editionRepository) = writeLockDependencies(for: route, district: district)
         let subject = make(
             routeRepository: routeRepository,
+            periodRepository: periodRepository,
             districtRepository: .init(getHandler: { _ in district }),
             pointRepository: pointRepository,
-            passageRepository: .init(queryHandler: { _ in [] })
+            passageRepository: .init(queryHandler: { _ in [] }),
+            editionRepository: editionRepository
         )
 
         let result = try await subject.put(id: route.id, pack: pack, user: .district(route.districtId))
 
         #expect(result.route == route)
         #expect(result.points.count == 2)
-        #expect(routeRepository.getCallCount == 1)
+        #expect(routeRepository.getCallCount == 2)
         #expect(routeRepository.putCallCount == 1)
         #expect(routeRepository.postCallCount == 0)
         #expect(pointRepository.postCallCount == 2)
@@ -479,12 +485,15 @@ struct RouteUsecaseTest {
         )
         let pointRepository = PointRepositoryMock(deleteByRouteHandler: { _ in })
         let passageRepository = PassageRepositoryMock(deleteByRouteHandler: { _ in })
+        let (periodRepository, editionRepository) = writeLockDependencies(for: route, district: district)
 
         let subject = make(
             routeRepository: routeRepository,
+            periodRepository: periodRepository,
             districtRepository: .init(getHandler: { _ in district }),
             pointRepository: pointRepository,
-            passageRepository: passageRepository
+            passageRepository: passageRepository,
+            editionRepository: editionRepository
         )
 
         try await subject.delete(id: route.id, user: .district(route.districtId))
@@ -597,5 +606,17 @@ private extension RouteUsecaseTest {
         } operation: {
             RouteUsecase()
         }
+    }
+
+    private func writeLockDependencies(for route: Route, district: District) -> (
+        periodRepository: PeriodRepositoryMock,
+        editionRepository: EditionRepositorySpy
+    ) {
+        let edition = Edition(id: "edition-1", festivalId: district.festivalId, year: 2026)
+        let period = Period.mock(id: route.periodId, editionId: edition.id)
+        return (
+            PeriodRepositoryMock(getHandler: { _ in period }),
+            EditionRepositorySpy(getHandler: { _ in edition })
+        )
     }
 }

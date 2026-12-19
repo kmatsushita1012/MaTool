@@ -45,6 +45,23 @@ struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
         let _ = try await client.putItem(input: input)
     }
 
+    func put<R: RecordProtocol>(_ record: R, condition: DataStoreCondition) async throws {
+        let attrs = try encoder.encode(record)
+        let (conditionExpression, names, values) = try makeCondition(condition)
+        let input = PutItemInput(
+            conditionExpression: conditionExpression,
+            expressionAttributeNames: names.isEmpty ? nil : names,
+            expressionAttributeValues: values.isEmpty ? nil : values,
+            item: attrs,
+            tableName: tableName
+        )
+        do {
+            let _ = try await client.putItem(input: input)
+        } catch {
+            throw conditionalWriteError(error)
+        }
+    }
+
     // MARK: get
     func get<T: RecordProtocol>(keys: [String: Codable], as type: T.Type) async throws -> T? {
         try await get(keys: keys, consistentRead: false, as: type)
@@ -68,6 +85,23 @@ struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
         let key = try keys.toExpression()
         let input = DeleteItemInput(key: key, tableName: tableName)
         let _ = try await client.deleteItem(input: input)
+    }
+
+    func delete(keys: [String: Codable], condition: DataStoreCondition) async throws {
+        let key = try keys.toExpression()
+        let (conditionExpression, names, values) = try makeCondition(condition)
+        let input = DeleteItemInput(
+            conditionExpression: conditionExpression,
+            expressionAttributeNames: names.isEmpty ? nil : names,
+            expressionAttributeValues: values.isEmpty ? nil : values,
+            key: key,
+            tableName: tableName
+        )
+        do {
+            let _ = try await client.deleteItem(input: input)
+        } catch {
+            throw conditionalWriteError(error)
+        }
     }
 
     // MARK: scan
@@ -260,6 +294,63 @@ struct DynamoDBStore: LimitedMonetaryPurchaseTransactionDataStore {
         }
 
         return (expressions.isEmpty ? nil : expressions.joined(separator: " AND "), names, values)
+    }
+
+    private func makeCondition(
+        _ condition: DataStoreCondition
+    ) throws -> (String?, [String: String], [String: AttributeValue]) {
+        var names: [String: String] = [:]
+        var values: [String: AttributeValue] = [:]
+        var nextIndex = 0
+
+        func makeExpression(_ predicate: DataStoreCondition.Predicate) throws -> String {
+            switch predicate {
+            case let .all(predicates):
+                return try predicates.map { "(\(try makeExpression($0)))" }.joined(separator: " AND ")
+            case let .any(predicates):
+                return try predicates.map { "(\(try makeExpression($0)))" }.joined(separator: " OR ")
+            case let .exists(path), let .absent(path), let .isNull(path), let .equals(path, _),
+                let .lessThanOrEqual(path, _):
+                let index = nextIndex
+                nextIndex += 1
+                let expressionPath = path.enumerated().map { pathIndex, field in
+                    let alias = "#c\(index)_\(pathIndex)"
+                    names[alias] = field.toSnakeCase()
+                    return alias
+                }.joined(separator: ".")
+
+                switch predicate {
+                case .exists:
+                    return "attribute_exists(\(expressionPath))"
+                case .absent:
+                    return "attribute_not_exists(\(expressionPath))"
+                case .isNull:
+                    let valueAlias = ":c\(index)"
+                    values[valueAlias] = try encoder.encodeValue("NULL")
+                    return "attribute_type(\(expressionPath), \(valueAlias))"
+                case let .equals(_, value):
+                    let valueAlias = ":c\(index)"
+                    values[valueAlias] = try encoder.encodeValue(value)
+                    return "\(expressionPath) = \(valueAlias)"
+                case let .lessThanOrEqual(_, value):
+                    let valueAlias = ":c\(index)"
+                    values[valueAlias] = try encoder.encodeValue(value)
+                    return "\(expressionPath) <= \(valueAlias)"
+                case .all(_), .any(_):
+                    preconditionFailure("Handled above")
+                }
+            }
+        }
+
+        return (try makeExpression(condition.predicate), names, values)
+    }
+
+    private func conditionalWriteError(_ error: any Swift.Error) -> any Swift.Error {
+        let description = String(reflecting: error).lowercased()
+        if description.contains("conditionalcheckfailed") {
+            return DataStoreConditionFailedError()
+        }
+        return error
     }
 
     static func make(tableName: String) -> DynamoDBStore {

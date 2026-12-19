@@ -39,9 +39,11 @@ typealias LimitedMonetaryPurchaseTransactionDataStoreFactory =
 // MARK: - DataStore
 protocol DataStore: Sendable {
     func put<T: RecordProtocol>(_ item: T) async throws
+    func put<T: RecordProtocol>(_ item: T, condition: DataStoreCondition) async throws
     func get<T: RecordProtocol>(keys: [String: Codable], as type: T.Type) async throws -> T?
     func get<T: RecordProtocol>(keys: [String: Codable], consistentRead: Bool, as type: T.Type) async throws -> T?
     func delete(keys: [String: Codable]) async throws
+    func delete(keys: [String: Codable], condition: DataStoreCondition) async throws
     func scan<T: RecordProtocol>(_ type: T.Type, ignoreDecodeError: Bool) async throws -> [T]
     func query<T: RecordProtocol>(
         indexName: String?,
@@ -60,6 +62,20 @@ protocol DataStore: Sendable {
         consistentRead: Bool,
         as type: T.Type
     ) async throws -> [T]
+}
+
+extension DataStore {
+    func put<T: RecordProtocol>(_ item: T, condition: DataStoreCondition) async throws {
+        _ = item
+        _ = condition
+        throw DataStoreConditionUnsupportedError()
+    }
+
+    func delete(keys: [String: Codable], condition: DataStoreCondition) async throws {
+        _ = keys
+        _ = condition
+        throw DataStoreConditionUnsupportedError()
+    }
 }
 
 extension DataStore {

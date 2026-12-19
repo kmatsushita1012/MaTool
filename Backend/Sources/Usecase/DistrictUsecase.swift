@@ -29,6 +29,7 @@ struct DistrictUsecase: DistrictUsecaseProtocol {
     @Dependency(DistrictRepositoryKey.self) var repository
     @Dependency(RouteRepositoryKey.self) var routeRepository
     @Dependency(PeriodRepositoryKey.self) var periodRepository
+    @Dependency(EditionRepositoryKey.self) var editionRepository
     @Dependency(FestivalRepositoryKey.self) var festivalRepository
     @Dependency(PerformanceRepositoryKey.self) var peformanceRepository
     @Dependency(AuthManagerFactoryKey.self) var managerFactory
@@ -200,23 +201,34 @@ extension DistrictUsecase {
         visibility: Visibility,
         nowYear: Int
     ) async throws {
-        let (routes, _) = try await LatestPeriodRouteResolver.fetchLatestRoutes(
+        let (routes, periods) = try await LatestPeriodRouteResolver.fetchLatestRoutes(
             districtId: districtId,
             festivalId: festivalId,
             nowYear: nowYear,
             periodRepository: periodRepository,
             routeRepository: routeRepository
         )
+        let editionIds = Set(periods.compactMap(\.editionId))
+        guard !routes.isEmpty else { return }
+        guard editionIds.count == 1,
+            let editionId = editionIds.first,
+            let edition = try await editionRepository.get(id: editionId),
+            edition.festivalId == festivalId
+        else {
+            throw Error.conflict("年度別ルートのEditionを特定できません。")
+        }
         let routeRepository = routeRepository
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for route in routes {
-                group.addTask {
-                    var updated = route
-                    updated.visibility = visibility
-                    _ = try await routeRepository.put(updated)
+        try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                for route in routes {
+                    group.addTask {
+                        var updated = route
+                        updated.visibility = visibility
+                        _ = try await routeRepository.put(updated)
+                    }
                 }
+                try await group.waitForAll()
             }
-            try await group.waitForAll()
         }
     }
 }

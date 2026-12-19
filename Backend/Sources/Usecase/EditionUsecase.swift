@@ -12,6 +12,7 @@ protocol EditionUsecaseProtocol: Sendable {
     func get(festivalId: Festival.ID, year: Int, user: UserRole) async throws -> EditionPack
     func put(festivalId: Festival.ID, year: Int, pack: EditionPack, user: UserRole) async throws -> EditionPack
     func putActive(festivalId: Festival.ID, editionId: Edition.ID, user: UserRole) async throws -> ActiveEdition
+    func delete(festivalId: Festival.ID, year: Int, user: UserRole) async throws
 }
 
 struct EditionUsecase: EditionUsecaseProtocol {
@@ -87,27 +88,73 @@ struct EditionUsecase: EditionUsecaseProtocol {
         else {
             throw Error.badRequest("URLと送信されたEditionの情報が一致しません。")
         }
+        return try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            try await self.validate(periods: pack.periods, edition: edition)
+            let currentPeriods = try await periodRepository.query(byEditionId: edition.id)
+            let requestedIds = Set(pack.periods.map(\.id))
+            let removedPeriods = currentPeriods.filter { !requestedIds.contains($0.id) }
+            if !removedPeriods.isEmpty {
+                try await deleteRoutes(
+                    for: removedPeriods,
+                    editionId: edition.id,
+                    festivalId: festivalId,
+                    districtRepository: districtRepository,
+                    routeRepository: routeRepository,
+                    pointRepository: pointRepository,
+                    passageRepository: passageRepository
+                )
+                for period in removedPeriods {
+                    try await periodRepository.delete(id: period.id, expectedEditionId: edition.id)
+                }
+            }
 
-        try await validate(periods: pack.periods, edition: edition)
-        let currentPeriods = try await periodRepository.query(byEditionId: edition.id)
-        let requestedIds = Set(pack.periods.map(\.id))
-        for period in currentPeriods where !requestedIds.contains(period.id) {
+            for period in pack.periods {
+                _ = try await periodRepository.put(period)
+            }
+
+            return try await self.pack(for: edition)
+        }
+    }
+
+    func delete(festivalId: Festival.ID, year: Int, user: UserRole) async throws {
+        try await authorize(festivalId: festivalId, user: user)
+        try await requireFestival(festivalId)
+        try validate(year: year)
+        guard let edition = try await editionRepository.get(festivalId: festivalId, year: year) else {
+            throw Error.notFound("指定されたEditionが見つかりません。")
+        }
+
+        let lock = try await editionRepository.acquireWriteLock(
+            festivalId: festivalId,
+            year: year,
+            expectedEditionId: edition.id,
+            forDeletion: true
+        )
+        do {
+            try await activeEditionRepository.delete(festivalId: festivalId, expectedEditionId: edition.id)
+            let periods = try await periodRepository.query(byEditionId: edition.id)
             try await deleteRoutes(
-                for: period,
+                for: periods,
+                editionId: edition.id,
                 festivalId: festivalId,
                 districtRepository: districtRepository,
                 routeRepository: routeRepository,
                 pointRepository: pointRepository,
                 passageRepository: passageRepository
             )
-            try await periodRepository.delete(id: period.id)
+            for period in periods {
+                try await periodRepository.delete(id: period.id, expectedEditionId: edition.id)
+            }
+            try await editionRepository.delete(
+                festivalId: festivalId,
+                year: year,
+                expectedEditionId: edition.id,
+                lock: lock
+            )
+        } catch {
+            try? await editionRepository.releaseWriteLock(lock, festivalId: festivalId, year: year)
+            throw error
         }
-
-        for period in pack.periods {
-            _ = try await periodRepository.put(period)
-        }
-
-        return try await self.pack(for: edition)
     }
 
     func putActive(festivalId: Festival.ID, editionId: Edition.ID, user: UserRole) async throws -> ActiveEdition {
@@ -117,8 +164,8 @@ struct EditionUsecase: EditionUsecaseProtocol {
             throw Error.notFound("指定されたEditionが見つかりません。")
         }
 
-        let switchingAt = Date.now
         let previousActiveEdition = try await activeEditionRepository.get(festivalId: festivalId)
+        let previousEdition: Edition?
         if let previousActiveEdition {
             guard previousActiveEdition.festivalId == festivalId,
                 let previous = try await editionRepository.get(id: previousActiveEdition.editionId),
@@ -126,16 +173,34 @@ struct EditionUsecase: EditionUsecaseProtocol {
             else {
                 throw Error.internalServerError("有効Editionの参照が不正です。")
             }
-            if previous.id != edition.id {
-                try await carryForwardAnnualSponsorships(from: previous, to: edition, at: switchingAt)
-            }
+            previousEdition = previous
+        } else {
+            previousEdition = nil
         }
 
-        let activeEdition = ActiveEdition(festivalId: festivalId, editionId: edition.id)
-        let saved = try await activeEditionRepository.put(activeEdition)
-        try await deleteOldEditionImpressions(festivalId: festivalId, targetEdition: edition)
-        try await removeExpiredStoreImages(festivalId: festivalId, edition: edition, at: switchingAt)
-        return saved
+        return try await withEditionWriteLocks(
+            editions: [edition] + (previousEdition.map { [$0] } ?? []),
+            editionRepository: editionRepository
+        ) {
+            let currentActiveEdition = try await activeEditionRepository.get(festivalId: festivalId)
+            guard currentActiveEdition?.editionId == previousActiveEdition?.editionId else {
+                throw Error.conflict("有効Editionが別の操作で変更されました。")
+            }
+
+            let switchingAt = Date.now
+            if let previousEdition, previousEdition.id != edition.id {
+                try await carryForwardAnnualSponsorships(from: previousEdition, to: edition, at: switchingAt)
+            }
+
+            let activeEdition = ActiveEdition(festivalId: festivalId, editionId: edition.id)
+            let saved = try await activeEditionRepository.put(
+                activeEdition,
+                replacingEditionId: previousActiveEdition?.editionId
+            )
+            try await deleteOldEditionImpressions(festivalId: festivalId, targetEdition: edition)
+            try await removeExpiredStoreImages(festivalId: festivalId, edition: edition, at: switchingAt)
+            return saved
+        }
     }
 
     private func deleteOldEditionImpressions(festivalId: Festival.ID, targetEdition: Edition) async throws {

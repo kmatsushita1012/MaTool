@@ -20,6 +20,7 @@ struct FestivalRouter: Router {
         app.post(path: "/v1/festivals/:festivalId/editions", editionController.create)
         app.get(path: "/v1/festivals/:festivalId/editions/:year", editionController.get)
         app.put(path: "/v1/festivals/:festivalId/editions/:year", editionController.put)
+        app.delete(path: "/v1/festivals/:festivalId/editions/:year", editionController.delete)
         app.put(path: "/v1/festivals/:festivalId/active-edition", editionController.putActive)
 
         // MARK: - Scene

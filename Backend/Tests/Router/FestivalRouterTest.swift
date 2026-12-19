@@ -68,20 +68,21 @@ struct FestivalRouterTest {
     func routesEditionManagementEndpoints_正常() async {
         let editionController = EditionControllerSpy()
         let app = make(editionController: editionController)
-        let requests: [(Application.Method, String)] = [
-            (.get, "/v1/festivals/festival-1/editions"),
-            (.post, "/v1/festivals/festival-1/editions"),
-            (.get, "/v1/festivals/festival-1/editions/2026"),
-            (.put, "/v1/festivals/festival-1/editions/2026"),
-            (.put, "/v1/festivals/festival-1/active-edition")
+        let requests: [(Application.Method, String, Int)] = [
+            (.get, "/v1/festivals/festival-1/editions", 200),
+            (.post, "/v1/festivals/festival-1/editions", 200),
+            (.get, "/v1/festivals/festival-1/editions/2026", 200),
+            (.put, "/v1/festivals/festival-1/editions/2026", 200),
+            (.delete, "/v1/festivals/festival-1/editions/2026", 204),
+            (.put, "/v1/festivals/festival-1/active-edition", 200)
         ]
 
-        for (method, path) in requests {
+        for (method, path, statusCode) in requests {
             let response = await app.handle(.make(method: method, path: path))
-            #expect(response.statusCode == 200)
+            #expect(response.statusCode == statusCode)
         }
 
-        #expect(editionController.calls == ["query", "create", "get", "put", "putActive"])
+        #expect(editionController.calls == ["query", "create", "get", "put", "delete", "putActive"])
     }
 
     @Test

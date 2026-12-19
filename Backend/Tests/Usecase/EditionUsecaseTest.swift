@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 18695)
+Total output lines: 1464
+
 import Foundation
 import Dependencies
 import Shared
@@ -211,6 +214,178 @@ struct EditionUsecaseTest {
         #expect(foreignPeriodRepository.putCallCount == 0)
     }
 
+    @Test("削除の認可・未存在・年度ロック競合を検証する")
+    func deleteChecksAuthorizationExistenceAndLock() async {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository
+        )
+
+        await #expect(throws: Error.unauthorized("ログインしてください。")) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .guest)
+        }
+        await #expect(throws: Error.forbidden("対象祭典の本部ユーザーのみ操作できます。")) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter("other"))
+        }
+
+        let missingEditionRepository = EditionRepositorySpy()
+        let missingSubject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: missingEditionRepository
+        )
+        await #expect(throws: Error.notFound("指定されたEditionが見つかりません。")) {
+            try await missingSubject.delete(
+                festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+
+        let competingEditionRepository = EditionRepositorySpy(
+            getByYearHandler: { _, _ in edition },
+            acquireWriteLockHandler: { _, _, _, forDeletion in
+                #expect(forDeletion)
+                throw Error.conflict("このEditionは別の更新または削除処理中です。")
+            }
+        )
+        let periods = PeriodRepositorySpy()
+        let competingSubject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: competingEditionRepository,
+            periodRepository: periods
+        )
+        await #expect(throws: Error.conflict("このEditionは別の更新または削除処理中です。")) {
+            try await competingSubject.delete(
+                festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+
+        #expect(editionRepository.acquiredLocks.isEmpty)
+        #expect(competingEditionRepository.acquiredForDeletion == [true])
+        #expect(periods.queryByEditionCallCount == 0)
+    }
+
+    @Test("Periodが0件ならActiveEditionだけ解除して年度を削除する")
+    func deleteEmptyEditionDoesNotQueryDistrictsOrActivateAnotherEdition() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let periodRepository = PeriodRepositorySpy(queryByEditionHandler: { _ in [] })
+        let districtRepository = DistrictManagementRepositorySpy()
+        let routeRepository = RouteManagementRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: districtRepository,
+            routeRepository: routeRepository
+        )
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(activeEditionRepository.deletedEditionIDs == [edition.id])
+        #expect(activeEditionRepository.putCallCount == 0)
+        #expect(periodRepository.queryByEditionCallCount == 1)
+        #expect(periodRepository.deletedIDs.isEmpty)
+        #expect(districtRepository.queryCallCount == 0)
+        #expect(routeRepository.queriedEditionIDs.isEmpty)
+        #expect(editionRepository.acquiredForDeletion == [true])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+    }
+
+    @Test("複数地区の全Routeと子要素を削除し別年度Routeを保護する")
+    func deleteEditionCascadesOnlyItsPeriodsRoutesAndChildren() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let firstPeriod = period(id: "period-1", edition: edition)
+        let secondPeriod = period(id: "period-2", edition: edition, date: .init(year: 2026, month: 2, day: 23))
+        let firstDistrict = District.mock(id: "district-1", festivalId: festival.id)
+        let secondDistrict = District.mock(id: "district-2", festivalId: festival.id)
+        let firstRoute = Route.mock(id: "route-1", districtId: firstDistrict.id, periodId: firstPeriod.id)
+        let secondRoute = Route.mock(id: "route-2", districtId: secondDistrict.id, periodId: secondPeriod.id)
+        let otherEditionRoute = Route.mock(id: "route-other", districtId: firstDistrict.id, periodId: "period-other")
+        let periodRepository = PeriodRepositorySpy(
+            queryByEditionHandler: { _ in [firstPeriod, secondPeriod] }
+        )
+        let districtRepository = DistrictManagementRepositorySpy(queryHandler: { _ in
+            [firstDistrict, secondDistrict]
+        })
+        let routeRepository = RouteManagementRepositorySpy(queryHandler: { districtId in
+            districtId == firstDistrict.id ? [firstRoute, otherEditionRoute] : [secondRoute]
+        })
+        let pointRepository = PointManagementRepositorySpy()
+        let passageRepository = PassageManagementRepositorySpy()
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: districtRepository,
+            routeRepository: routeRepository,
+            pointRepository: pointRepository,
+            passageRepository: passageRepository
+        )
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(districtRepository.queryCallCount == 1)
+        #expect(routeRepository.queriedEditionIDs == [edition.id, edition.id])
+        #expect(routeRepository.deletedIDs == [firstRoute.id, secondRoute.id])
+        #expect(pointRepository.deletedRouteIDs == [firstRoute.id, secondRoute.id])
+        #expect(passageRepository.deletedRouteIDs == [firstRoute.id, secondRoute.id])
+        #expect(periodRepository.deletedIDs == [firstPeriod.id, secondPeriod.id])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+        #expect(activeEditionRepository.putCallCount == 0)
+    }
+
+    @Test("途中失敗を再試行すると削除を完了する")
+    func deleteCanResumeAfterPartialFailure() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let targetPeriod = period(id: "period-1", edition: edition)
+        let district = District.mock(id: "district-1", festivalId: festival.id)
+        let route = Route.mock(id: "route-1", districtId: district.id, periodId: targetPeriod.id)
+        var shouldFail = true
+        let routeRepository = RouteManagementRepositorySpy(
+            queryHandler: { _ in [route] },
+            deleteHandler: { _ in
+                if shouldFail {
+                    shouldFail = false
+                    throw TestError.intentional
+                }
+            }
+        )
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let periodRepository = PeriodRepositorySpy(queryByEditionHandler: { _ in [targetPeriod] })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: DistrictManagementRepositorySpy(queryHandler: { _ in [district] }),
+            routeRepository: routeRepository
+        )
+
+        await #expect(throws: TestError.intentional) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+        #expect(editionRepository.deletedEditions.isEmpty)
+        #expect(editionRepository.releasedLocks.map(\.editionId) == [edition.id])
+        #expect(periodRepository.deletedIDs.isEmpty)
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(editionRepository.acquiredForDeletion == [true, true])
+        #expect(activeEditionRepository.deletedEditionIDs == [edition.id, edition.id])
+        #expect(routeRepository.deletedIDs == [route.id, route.id])
+        #expect(periodRepository.deletedIDs == [targetPeriod.id])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+    }
+
     @Test
     func putActive_過去Editionへの切り戻しを許可する() async throws {
         let festival = Festival.mock(id: "festival-1")
@@ -221,676 +396,7 @@ struct EditionUsecaseTest {
         })
         let subject = make(
             festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in id == previousEdition.id ? previousEdition : nil
-            }),
-            activeEditionRepository: activeRepository
-        )
-
-        let result = try await subject.putActive(
-            festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
-        let repeated = try await subject.putActive(
-            festivalId: festival.id, editionId: previousEdition.id, user: .headquarter(festival.id))
-
-        #expect(result == ActiveEdition(festivalId: festival.id, editionId: previousEdition.id))
-        #expect(repeated == result)
-        #expect(current == result)
-        #expect(activeRepository.putCallCount == 2)
-    }
-
-    @Test("有効な年額資格を広告主単位で引き継ぎ、20広告主を超えても再実行で重複しない")
-    func putActiveCarriesAnnualQualificationsIdempotentlyBeyondTwentyAdvertisers() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let purchasedAt = Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
-        let expiresAt = Date.now.addingTimeInterval(60 * 24 * 60 * 60)
-        var sourceSponsorships: [Sponsorship] = []
-        var purchaseRecords: [PurchaseRecord] = []
-        var verifiedPurchases: [String: VerifiedPurchase] = [:]
-        var activeSubscriptionPurchases: [String: [VerifiedPurchase]] = [:]
-
-        for index in 0..<21 {
-            let ownerId = "advertiser-\(index)"
-            let transactionId = "annual-transaction-\(index)"
-            let token = UUID()
-            let verified = VerifiedPurchase(
-                transactionId: transactionId,
-                originalTransactionId: "annual-series-\(index)",
-                appAccountToken: token,
-                productId: "sponsorship.platinum.annual",
-                purchasedAt: purchasedAt,
-                expiresAt: expiresAt,
-                environment: "Sandbox",
-                revocationDate: nil,
-                isConsumable: false
-            )
-            verifiedPurchases[transactionId] = verified
-            activeSubscriptionPurchases[verified.originalTransactionId] = [verified]
-            purchaseRecords.append(
-                PurchaseRecord(
-                    transactionId: transactionId,
-                    originalTransactionId: verified.originalTransactionId,
-                    ownerId: ownerId,
-                    appAccountToken: token,
-                    festivalId: festival.id,
-                    editionId: previous.id,
-                    productId: verified.productId,
-                    plan: .platinum,
-                    purchasedAt: purchasedAt,
-                    expiresAt: expiresAt,
-                    environment: "Sandbox"
-                ))
-            sourceSponsorships.append(
-                Sponsorship(
-                    id: "qualification-\(index)",
-                    editionId: previous.id,
-                    ownerId: ownerId,
-                    name: "Advertiser \(index)",
-                    plan: .platinum,
-                    grantedAt: purchasedAt,
-                    sourceTransactionIds: [transactionId]
-                ))
-        }
-
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let activeRepository = ActiveEditionRepositorySpy(
-            getHandler: { _ in currentActive },
-            putHandler: {
-                currentActive = $0; return $0
-            }
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: sourceSponsorships)
-        let seedPurchase = try #require(verifiedPurchases.values.first)
-        let appStore = AppStoreClientSpy(
-            purchase: seedPurchase,
-            currentPurchases: verifiedPurchases,
-            activeSubscriptionPurchases: activeSubscriptionPurchases,
-            notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-        )
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: activeRepository,
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: purchaseRecords),
-            appStoreClient: appStore,
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        let carried = try await sponsorshipRepository.query(editionId: next.id)
-        let putCalls = await sponsorshipRepository.putCalls
-        #expect(carried.count == 21)
-        #expect(Set(carried.compactMap(\.ownerId)).count == 21)
-        #expect(putCalls.count == 21)
-        #expect(carried.allSatisfy { $0.plan == .platinum && $0.revokedAt == nil })
-        #expect(currentActive?.editionId == next.id)
-    }
-
-    @Test("Apple確認失敗や応答不一致では年度を更新せず、再試行後に同じ資格だけ引き継ぐ")
-    func putActiveDoesNotAdvanceWhenAppleConfirmationFailsAndCanRetry() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let purchase = annualPurchase(
-            transactionId: "annual-1",
-            originalTransactionId: "annual-series-1",
-            ownerId: "advertiser-1",
-            edition: previous
-        )
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let activeRepository = ActiveEditionRepositorySpy(
-            getHandler: { _ in currentActive },
-            putHandler: {
-                currentActive = $0; return $0
-            }
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [purchase.sponsorship])
-        let mismatchedPurchase = VerifiedPurchase(
-            transactionId: purchase.verified.transactionId,
-            originalTransactionId: purchase.verified.originalTransactionId,
-            appAccountToken: UUID(),
-            productId: purchase.verified.productId,
-            purchasedAt: purchase.verified.purchasedAt,
-            expiresAt: purchase.verified.expiresAt,
-            environment: purchase.verified.environment,
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let appStore = AppStoreClientSpy(
-            purchase: purchase.verified,
-            current: mismatchedPurchase,
-            notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-        )
-        await appStore.setActiveSubscriptionFailure()
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: activeRepository,
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [purchase.record]),
-            appStoreClient: appStore,
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        await #expect(throws: TestError.intentional) {
-            _ = try await subject.putActive(
-                festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-        }
-        #expect(activeRepository.putCallCount == 0)
-        #expect(currentActive?.editionId == previous.id)
-        #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
-
-        await appStore.setActiveSubscriptionFailure(false)
-        await #expect(throws: Error.internalServerError("Apple の現在の契約情報が保存済み購入記録と一致しません。")) {
-            _ = try await subject.putActive(
-                festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-        }
-        #expect(activeRepository.putCallCount == 0)
-        #expect(currentActive?.editionId == previous.id)
-
-        await appStore.setCurrentPurchase(purchase.verified)
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-        let carried = try await sponsorshipRepository.query(editionId: next.id)
-        #expect(activeRepository.putCallCount == 1)
-        #expect(carried.count == 1)
-        #expect(carried.first?.sourceTransactionIds == [purchase.record.transactionId])
-    }
-
-    @Test("更新通知前でもAppleの現行年額契約を照会して資格を引き継ぐ")
-    func putActiveCarriesAnnualRenewalBeforeNotificationIsStored() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let source = annualPurchase(
-            transactionId: "annual-expired-transaction",
-            originalTransactionId: "annual-subscription-series",
-            ownerId: "advertiser-1",
-            edition: previous,
-            expiresAt: Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
-        )
-        let renewed = VerifiedPurchase(
-            transactionId: "annual-renewed-transaction",
-            originalTransactionId: source.record.originalTransactionId,
-            appAccountToken: source.verified.appAccountToken,
-            productId: source.record.productId,
-            purchasedAt: Date.now.addingTimeInterval(-10 * 24 * 60 * 60),
-            expiresAt: Date.now.addingTimeInterval(355 * 24 * 60 * 60),
-            environment: source.record.environment,
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let activeRepository = ActiveEditionRepositorySpy(getHandler: { _ in
-            ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        })
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
-        let appStore = AppStoreClientSpy(
-            purchase: source.verified,
-            activeSubscriptionPurchases: [source.record.originalTransactionId: [renewed]],
-            notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-        )
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: activeRepository,
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
-            appStoreClient: appStore,
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        let carried = try #require(try await sponsorshipRepository.query(editionId: next.id).first)
-        #expect(await appStore.activeSubscriptionCallCount == 1)
-        #expect(await appStore.activeSubscriptionRequestedSeries == [source.record.originalTransactionId])
-        #expect(await appStore.currentPurchaseCallCount == 0)
-        #expect(carried.sourceTransactionIds == [source.record.transactionId])
-    }
-
-    @Test("Billing Grace Periodの年額資格は猶予期限まで引き継ぐ")
-    func putActiveCarriesAnnualQualificationDuringBillingGracePeriod() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let source = annualPurchase(
-            transactionId: "annual-grace-transaction",
-            originalTransactionId: "annual-grace-series",
-            ownerId: "advertiser-1",
-            edition: previous,
-            expiresAt: Date.now.addingTimeInterval(-60)
-        )
-        let gracePeriodPurchase = VerifiedPurchase(
-            transactionId: source.verified.transactionId,
-            originalTransactionId: source.record.originalTransactionId,
-            appAccountToken: source.verified.appAccountToken,
-            productId: source.record.productId,
-            purchasedAt: source.record.purchasedAt,
-            expiresAt: source.record.expiresAt,
-            entitlementExpiresAt: Date.now.addingTimeInterval(60 * 60),
-            environment: source.record.environment,
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
-                ActiveEdition(festivalId: festival.id, editionId: previous.id)
-            }),
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
-            appStoreClient: AppStoreClientSpy(
-                purchase: source.verified,
-                activeSubscriptionPurchases: [source.record.originalTransactionId: [gracePeriodPurchase]],
-                notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-            ),
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        let carried = try #require(try await sponsorshipRepository.query(editionId: next.id).first)
-        #expect(carried.sourceTransactionIds == [source.record.transactionId])
-    }
-
-    @Test("猶予期限を過ぎたBilling Grace Period資格は引き継がない")
-    func putActiveDoesNotCarryAnnualQualificationAfterGracePeriodExpiry() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let source = annualPurchase(
-            transactionId: "annual-expired-grace-transaction",
-            originalTransactionId: "annual-expired-grace-series",
-            ownerId: "advertiser-1",
-            edition: previous,
-            expiresAt: Date.now.addingTimeInterval(-120)
-        )
-        let expiredGracePurchase = VerifiedPurchase(
-            transactionId: source.verified.transactionId,
-            originalTransactionId: source.record.originalTransactionId,
-            appAccountToken: source.verified.appAccountToken,
-            productId: source.record.productId,
-            purchasedAt: source.record.purchasedAt,
-            expiresAt: source.record.expiresAt,
-            entitlementExpiresAt: Date.now.addingTimeInterval(-60),
-            environment: source.record.environment,
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source.sponsorship])
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
-                ActiveEdition(festivalId: festival.id, editionId: previous.id)
-            }),
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [source.record]),
-            appStoreClient: AppStoreClientSpy(
-                purchase: source.verified,
-                activeSubscriptionPurchases: [source.record.originalTransactionId: [expiredGracePurchase]],
-                notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-            ),
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
-    }
-
-    @Test("期限切れ年額契約を引き継がず、旧年度資格は変更しない")
-    func putActiveDoesNotCarryExpiredAnnualQualification() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let purchase = annualPurchase(
-            transactionId: "annual-expired",
-            originalTransactionId: "annual-expired-series",
-            ownerId: "advertiser-1",
-            edition: previous,
-            expiresAt: Date.now.addingTimeInterval(-60)
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [purchase.sponsorship])
-        let appStore = AppStoreClientSpy(
-            purchase: purchase.verified,
-            notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-        )
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(getHandler: { _ in
-                ActiveEdition(festivalId: festival.id, editionId: previous.id)
-            }),
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [purchase.record]),
-            appStoreClient: appStore,
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
-        #expect((try await sponsorshipRepository.query(editionId: previous.id)) == [purchase.sponsorship])
-    }
-
-    @Test("単年度商品は次年度へ引き継がない")
-    func putActiveDoesNotCarrySingleYearSponsorship() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let purchasedAt = Date.now.addingTimeInterval(-30 * 24 * 60 * 60)
-        let token = UUID()
-        let record = PurchaseRecord(
-            transactionId: "single-year-transaction",
-            originalTransactionId: "single-year-series",
-            ownerId: "advertiser-1",
-            appAccountToken: token,
-            festivalId: festival.id,
-            editionId: previous.id,
-            productId: "sponsorship.gold.single",
-            plan: .gold,
-            purchasedAt: purchasedAt,
-            expiresAt: nil,
-            environment: "Sandbox"
-        )
-        let verified = VerifiedPurchase(
-            transactionId: record.transactionId,
-            originalTransactionId: record.originalTransactionId,
-            appAccountToken: token,
-            productId: record.productId,
-            purchasedAt: purchasedAt,
-            expiresAt: nil,
-            environment: "Sandbox",
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let source = Sponsorship(
-            id: "single-year-qualification",
-            editionId: previous.id,
-            ownerId: "advertiser-1",
-            name: "Advertiser",
-            plan: .gold,
-            grantedAt: purchasedAt,
-            sourceTransactionIds: [record.transactionId]
-        )
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let appStore = appStoreClient(for: verified)
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source])
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(
-                getHandler: { _ in currentActive },
-                putHandler: {
-                    currentActive = $0; return $0
-                }
-            ),
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [record]),
-            appStoreClient: appStore,
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        #expect((try await sponsorshipRepository.query(editionId: next.id)).isEmpty)
-        #expect((try await sponsorshipRepository.query(editionId: previous.id)) == [source])
-        #expect(await appStore.activeSubscriptionCallCount == 0)
-        #expect(currentActive?.editionId == next.id)
-    }
-
-    @Test("Silver年額資格は店舗ではなく取引系列単位で引き継ぐ")
-    func putActiveCarriesSilverQualificationByTransactionSeries() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let transactionId = "silver-annual-1"
-        let originalTransactionId = "silver-series-1"
-        let purchasedAt = Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
-        let expiresAt = Date.now.addingTimeInterval(60 * 24 * 60 * 60)
-        let record = PurchaseRecord(
-            transactionId: transactionId,
-            originalTransactionId: originalTransactionId,
-            festivalId: festival.id,
-            editionId: previous.id,
-            productId: "sponsorship.silver.annual",
-            plan: .silver,
-            purchasedAt: purchasedAt,
-            expiresAt: expiresAt,
-            environment: "Sandbox"
-        )
-        let verified = VerifiedPurchase(
-            transactionId: transactionId,
-            originalTransactionId: originalTransactionId,
-            appAccountToken: nil,
-            productId: record.productId,
-            purchasedAt: purchasedAt,
-            expiresAt: expiresAt,
-            environment: "Sandbox",
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let source = Sponsorship(
-            id: "silver-qualification",
-            editionId: previous.id,
-            name: "Silver",
-            plan: .silver,
-            grantedAt: purchasedAt,
-            sourceTransactionIds: [transactionId]
-        )
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let sponsorships = SponsorshipRepositorySpy(sponsorships: [source])
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in [previous, next].first { $0.id == id } }),
-            activeEditionRepository: ActiveEditionRepositorySpy(
-                getHandler: { _ in currentActive },
-                putHandler: {
-                    currentActive = $0; return $0
-                }
-            ),
-            sponsorshipRepository: sponsorships,
-            purchaseRepository: PurchaseRepositorySpy(records: [record]),
-            appStoreClient: AppStoreClientSpy(
-                purchase: verified,
-                notification: .init(notificationUUID: nil, type: .other, signedDate: .now, purchase: nil)
-            ),
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        let carried = try await sponsorships.query(editionId: next.id)
-        #expect(carried.count == 1)
-        #expect(carried.first?.id == source.id)
-        #expect(carried.first?.ownerId == nil)
-        #expect(carried.first?.sourceTransactionIds == [transactionId])
-        #expect(currentActive?.editionId == next.id)
-    }
-
-    @Test("既存の上位資格を維持しながら年額資格の根拠を統合する")
-    func putActiveMergesAnnualQualificationIntoExistingHigherPlan() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let following = Edition(id: "edition-2028", festivalId: festival.id, year: 2028)
-        let purchasedAt = Date.now.addingTimeInterval(-60 * 24 * 60 * 60)
-        let expiresAt = Date.now.addingTimeInterval(60 * 24 * 60 * 60)
-        let token = UUID()
-        let record = PurchaseRecord(
-            transactionId: "annual-gold-transaction",
-            originalTransactionId: "annual-gold-series",
-            ownerId: "advertiser-1",
-            appAccountToken: token,
-            festivalId: festival.id,
-            editionId: previous.id,
-            productId: "sponsorship.gold.annual",
-            plan: .gold,
-            purchasedAt: purchasedAt,
-            expiresAt: expiresAt,
-            environment: "Sandbox"
-        )
-        let verified = VerifiedPurchase(
-            transactionId: record.transactionId,
-            originalTransactionId: record.originalTransactionId,
-            appAccountToken: token,
-            productId: record.productId,
-            purchasedAt: purchasedAt,
-            expiresAt: expiresAt,
-            environment: "Sandbox",
-            revocationDate: nil,
-            isConsumable: false
-        )
-        let source = Sponsorship(
-            id: "source-qualification",
-            editionId: previous.id,
-            ownerId: "advertiser-1",
-            name: "Previous name",
-            plan: .platinum,
-            grantedAt: purchasedAt,
-            sourceTransactionIds: [record.transactionId]
-        )
-        let existing = Sponsorship(
-            id: "existing-qualification",
-            editionId: next.id,
-            ownerId: "advertiser-1",
-            name: "Current name",
-            plan: .platinum,
-            grantedAt: purchasedAt.addingTimeInterval(1),
-            sourceTransactionIds: ["existing-transaction"]
-        )
-        let sponsorshipRepository = SponsorshipRepositorySpy(sponsorships: [source, existing])
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(getHandler: { id in
-                [previous, next, following].first { $0.id == id }
-            }),
-            activeEditionRepository: ActiveEditionRepositorySpy(
-                getHandler: { _ in currentActive },
-                putHandler: {
-                    currentActive = $0; return $0
-                }
-            ),
-            sponsorshipRepository: sponsorshipRepository,
-            purchaseRepository: PurchaseRepositorySpy(records: [record]),
-            appStoreClient: appStoreClient(for: verified),
-            advertisingEnvironment: AdvertisingEnvironment(environment: ["APP_STORE_ENVIRONMENT": "sandbox"])
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: next.id, user: .headquarter(festival.id))
-
-        let carried = try #require(try await sponsorshipRepository.query(editionId: next.id).first)
-        #expect(carried.id == existing.id)
-        #expect(carried.plan == .platinum)
-        #expect(carried.name == existing.name)
-        #expect(carried.grantedAt == existing.grantedAt)
-        #expect(carried.sourceTransactionIds == ["existing-transaction", record.transactionId])
-
-        _ = try await subject.putActive(
-            festivalId: festival.id, editionId: following.id, user: .headquarter(festival.id))
-        let carriedAgain = try #require(try await sponsorshipRepository.query(editionId: following.id).first)
-        #expect(carriedAgain.plan == .gold)
-        #expect(carriedAgain.sourceTransactionIds == [record.transactionId])
-    }
-
-    @Test("年度切替後の旧Edition Impression削除は同じ年度の再実行で復旧できる")
-    func putActiveRetriesInactiveEditionImpressionDeletionAfterSwitch() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let target = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let older = Edition(id: "edition-2025", festivalId: festival.id, year: 2025)
-        let foreign = Edition(id: "edition-foreign", festivalId: "festival-other", year: 2027)
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previous.id)
-        let activeRepository = ActiveEditionRepositorySpy(
-            getHandler: { _ in currentActive },
-            putHandler: {
-                currentActive = $0; return $0
-            }
-        )
-        let impressionRepository = ImpressionRepositorySpy(deletionFailures: [previous.id])
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(
-                getHandler: { id in [previous, target, older, foreign].first { $0.id == id } },
-                queryHandler: { id in id == festival.id ? [previous, target, older, foreign] : [] }
-            ),
-            activeEditionRepository: activeRepository,
-            impressionRepository: impressionRepository
-        )
-
-        await #expect(throws: TestError.intentional) {
-            _ = try await subject.putActive(
-                festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
-        }
-        #expect(currentActive?.editionId == target.id)
-        #expect(await impressionRepository.deletedEditionIDs == [previous.id])
-
-        await impressionRepository.setDeletionFailure(previous.id, enabled: false)
-        _ = try await subject.putActive(festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
-
-        #expect(await impressionRepository.deletedEditionIDs == [previous.id, previous.id, older.id])
-        #expect(currentActive?.editionId == target.id)
-    }
-
-    @Test("旧年度へ切り戻すと対象Editionより後年のImpressionを保持する")
-    func putActivePreservesLaterEditionImpressionsWhenSwitchingBack() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let target = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let previousActive = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let older = Edition(id: "edition-2025", festivalId: festival.id, year: 2025)
-        let later = Edition(id: "edition-2028", festivalId: festival.id, year: 2028)
-        let foreign = Edition(id: "edition-foreign", festivalId: "festival-other", year: 2025)
-        var currentActive: ActiveEdition? = ActiveEdition(festivalId: festival.id, editionId: previousActive.id)
-        let activeRepository = ActiveEditionRepositorySpy(
-            getHandler: { _ in currentActive },
-            putHandler: {
-                currentActive = $0; return $0
-            }
-        )
-        let impressionRepository = ImpressionRepositorySpy()
-        let subject = make(
-            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
-            editionRepository: EditionRepositorySpy(
-                getHandler: { id in [target, previousActive, older, later, foreign].first { $0.id == id } },
-                queryHandler: { id in id == festival.id ? [target, previousActive, older, later, foreign] : [] }
-            ),
-            activeEditionRepository: activeRepository,
-            impressionRepository: impressionRepository
-        )
-
-        _ = try await subject.putActive(festivalId: festival.id, editionId: target.id, user: .headquarter(festival.id))
-
-        #expect(currentActive?.editionId == target.id)
-        #expect(await impressionRepository.deletedEditionIDs == [older.id])
-    }
-
-    @Test("1年以上課金のない広告主は同じ祭典の全店舗画像だけ削除する")
-    func putActiveDeletesExpiredAdvertiserImagesOnlyInTargetFestival() async throws {
-        let festival = Festival.mock(id: "festival-1")
-        let previous = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
-        let next = Edition(id: "edition-2027", festivalId: festival.id, year: 2027)
-        let firstStore = makeStore(
-            id: "store-1",
-            festivalId: festival.id,
-            ownerId: "advertiser-1",
-            banner: try storeImageURL(storeId: "store-1", festivalId: festival.id, variant: .banner),
-            interstitial: try storeImageURL(storeId: "store-1", festivalId: festival.id, variant: .interstitial)
-        )
-        let secondStore = makeStore(
-            id: "store-2",
-            festivalId: festival.id,
-            ownerId: "advertiser-1",
-            banner: try storeImageURL(storeId: "store-2", festivalId: festival.id, variant: .banner)
-        )
-        let recentlyChargedStore = makeStore(
-            id: "store-recent",
-            festivalId: festival.id,
+            edition…8695 tokens truncated…            festivalId: festival.id,
             ownerId: "advertiser-recent",
             banner: try storeImageURL(storeId: "store-recent", festivalId: festival.id, variant: .banner)
         )

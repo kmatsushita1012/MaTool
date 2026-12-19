@@ -133,6 +133,29 @@ struct EditionControllerTest {
         #expect(try ActiveEdition.from(response.body) == expected)
         #expect(receivedEditionId == "edition-2024")
     }
+
+    @Test
+    func delete_URLの祭典IDと年度とユーザーをUsecaseへ渡し204を返す() async throws {
+        var received: (Festival.ID, Int, UserRole)?
+        let subject = make(
+            usecase: EditionUsecaseSpy(deleteHandler: { festivalId, year, user in
+                received = (festivalId, year, user)
+            }))
+        var request = Application.Request.make(
+            method: .delete,
+            path: "/v1/festivals/festival-1/editions/2026",
+            parameters: ["festivalId": "festival-1", "year": "2026"]
+        )
+        request.user = .headquarter("festival-1")
+
+        let response = try await subject.delete(request: request, next: next)
+
+        #expect(response.statusCode == 204)
+        #expect(response.body.isEmpty)
+        #expect(received?.0 == "festival-1")
+        #expect(received?.1 == 2026)
+        #expect(received?.2 == .headquarter("festival-1"))
+    }
 }
 
 private extension EditionControllerTest {

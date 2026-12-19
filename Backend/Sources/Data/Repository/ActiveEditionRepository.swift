@@ -20,6 +20,8 @@ extension DependencyValues {
 protocol ActiveEditionRepositoryProtocol: Sendable {
     func get(festivalId: Festival.ID) async throws -> ActiveEdition?
     func put(_ activeEdition: ActiveEdition) async throws -> ActiveEdition
+    func put(_ activeEdition: ActiveEdition, replacingEditionId: Edition.ID?) async throws -> ActiveEdition
+    func delete(festivalId: Festival.ID, expectedEditionId: Edition.ID) async throws
 }
 
 struct ActiveEditionRepository: ActiveEditionRepositoryProtocol {
@@ -38,6 +40,33 @@ struct ActiveEditionRepository: ActiveEditionRepositoryProtocol {
     func put(_ activeEdition: ActiveEdition) async throws -> ActiveEdition {
         try await store.put(ActiveEditionRecord(activeEdition))
         return activeEdition
+    }
+
+    func put(_ activeEdition: ActiveEdition, replacingEditionId: Edition.ID?) async throws -> ActiveEdition {
+        let condition: DataStoreCondition =
+            if let replacingEditionId {
+                .init(.equals(["content", "editionId"], replacingEditionId))
+            } else {
+                .init(.absent(["pk"]))
+            }
+        do {
+            try await store.put(ActiveEditionRecord(activeEdition), condition: condition)
+        } catch is DataStoreConditionFailedError {
+            throw Error.conflict("有効Editionが別の操作で変更されました。")
+        }
+        return activeEdition
+    }
+
+    func delete(festivalId: Festival.ID, expectedEditionId: Edition.ID) async throws {
+        let keys = ActiveEditionRecord.makeKeys(festivalId: festivalId)
+        do {
+            try await store.delete(
+                keys: ["pk": keys.pk, "sk": keys.sk],
+                condition: .init(.equals(["content", "editionId"], expectedEditionId))
+            )
+        } catch is DataStoreConditionFailedError {
+            // The active Edition changed after the caller's read. Preserve the new reference.
+        }
     }
 }
 

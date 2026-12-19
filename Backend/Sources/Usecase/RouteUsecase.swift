@@ -136,16 +136,19 @@ struct RouteUsecase: RouteUsecaseProtocol {
         let reindexedPoints = pack.points.normalized().reindexed()
         let reindexedPassages = pack.passages.reindexed()
         try validatePoints(reindexedPoints)
-        async let oldPointsTask = pointRepository.query(by: pack.route.id)
-        async let oldPassagesTask = passageRepository.query(by: pack.route.id)
-        let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
-        let route = try await routeRepository.post(pack.route)
-        async let pointsTask = oldPoints.update(
-            with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
-        async let passagesTask = oldPassages.update(
-            with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
-        let (points, passages) = try await (pointsTask, passagesTask)
-        return .init(route: route, points: points, passages: passages)
+        let edition = try await edition(for: pack.route, in: district)
+        return try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            async let oldPointsTask = pointRepository.query(by: pack.route.id)
+            async let oldPassagesTask = passageRepository.query(by: pack.route.id)
+            let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
+            let route = try await routeRepository.post(pack.route)
+            async let pointsTask = oldPoints.update(
+                with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
+            async let passagesTask = oldPassages.update(
+                with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
+            let (points, passages) = try await (pointsTask, passagesTask)
+            return .init(route: route, points: points, passages: passages)
+        }
     }
 
     func put(id: String, pack: RoutePack, user: UserRole) async throws -> RoutePack {
@@ -166,16 +169,29 @@ struct RouteUsecase: RouteUsecaseProtocol {
         let reindexedPoints = pack.points.normalized().reindexed()
         let reindexedPassages = pack.passages.reindexed()
         try validatePoints(reindexedPoints)
-        async let oldPointsTask = pointRepository.query(by: pack.route.id)
-        async let oldPassagesTask = passageRepository.query(by: pack.route.id)
-        let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
-        let route = try await routeRepository.put(pack.route)
-        async let pointsTask = oldPoints.update(
-            with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
-        async let passagesTask = oldPassages.update(
-            with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
-        let (points, passages) = try await (pointsTask, passagesTask)
-        return .init(route: route, points: points, passages: passages)
+        let sourceEdition = try await edition(for: old, in: district)
+        let targetEdition = try await edition(for: pack.route, in: district)
+        return try await withEditionWriteLocks(
+            editions: [sourceEdition, targetEdition],
+            editionRepository: editionRepository
+        ) {
+            guard let current = try await routeRepository.get(id: id),
+                current.districtId == old.districtId,
+                current.periodId == old.periodId
+            else {
+                throw Error.conflict("ルートが別の操作で変更されました。")
+            }
+            async let oldPointsTask = pointRepository.query(by: pack.route.id)
+            async let oldPassagesTask = passageRepository.query(by: pack.route.id)
+            let (oldPoints, oldPassages) = try await (oldPointsTask, oldPassagesTask)
+            let route = try await routeRepository.put(pack.route)
+            async let pointsTask = oldPoints.update(
+                with: reindexedPoints, separateDeleteAndUpdate: true, repository: pointRepository)
+            async let passagesTask = oldPassages.update(
+                with: reindexedPassages, separateDeleteAndUpdate: true, repository: passageRepository)
+            let (points, passages) = try await (pointsTask, passagesTask)
+            return .init(route: route, points: points, passages: passages)
+        }
     }
 
     func delete(id: String, user: UserRole) async throws {
@@ -187,11 +203,19 @@ struct RouteUsecase: RouteUsecaseProtocol {
         }
         let district = try await getActiveDistrictForUpdate(old.districtId)
         try await ensureRouteEditable(district: district)
-        try await routeRepository.delete(id: id)
-        async let pointDeletion = pointRepository.delete(by: id)
-        async let passageDeletion = passageRepository.delete(by: id)
-        _ = try await (pointDeletion, passageDeletion)
-        return
+        let edition = try await edition(for: old, in: district)
+        try await withEditionWriteLocks(editions: [edition], editionRepository: editionRepository) {
+            guard let current = try await routeRepository.get(id: id),
+                current.districtId == old.districtId,
+                current.periodId == old.periodId
+            else {
+                throw Error.conflict("ルートが別の操作で変更されました。")
+            }
+            try await routeRepository.delete(id: id)
+            async let pointDeletion = pointRepository.delete(by: id)
+            async let passageDeletion = passageRepository.delete(by: id)
+            _ = try await (pointDeletion, passageDeletion)
+        }
     }
 }
 
@@ -223,6 +247,17 @@ extension RouteUsecase {
             throw Error.unauthorized("アクセス権限がありません")
         }
         return district
+    }
+
+    private func edition(for route: Route, in district: District) async throws -> Edition {
+        guard let period = try await periodRepository.get(id: route.periodId),
+            let editionId = period.editionId,
+            let edition = try await editionRepository.get(id: editionId),
+            edition.festivalId == district.festivalId
+        else {
+            throw Error.conflict("ルートに紐づくEditionを特定できません。")
+        }
+        return edition
     }
 
     private func ensureRouteEditable(district: District) async throws {

@@ -32,6 +32,20 @@ struct ActiveEditionRepositoryTest {
         #expect(saved?.sk == "ACTIVE_EDITION")
         #expect(saved?.content.editionId == "edition-1")
     }
+
+    @Test("Edition削除は一致する有効参照だけを条件付き削除する")
+    func deleteOnlyMatchingActiveEdition() async throws {
+        let activeEdition = ActiveEdition(festivalId: "festival-1", editionId: "edition-1")
+        var deleted: [String: Codable] = [:]
+        let store = DataStoreMock(deleteHandler: { deleted = $0 })
+        let repository = make(dataStore: store)
+
+        try await repository.delete(festivalId: activeEdition.festivalId, expectedEditionId: activeEdition.editionId)
+
+        #expect(deleted["pk"] as? String == "FESTIVAL#festival-1")
+        #expect(deleted["sk"] as? String == "ACTIVE_EDITION")
+        #expect(store.lastDeleteCondition != nil)
+    }
 }
 
 private extension ActiveEditionRepositoryTest {
