@@ -2,13 +2,6 @@ import Dependencies
 import Foundation
 import StoreKit
 
-struct StoreKitProductInfo: Equatable, Sendable, Identifiable {
-    let id: String
-    let displayName: String
-    let description: String
-    let displayPrice: String
-}
-
 struct StoreKitTransactionInfo: Equatable, Sendable {
     let transactionId: String
     let originalTransactionId: String
@@ -78,7 +71,6 @@ extension DependencyValues {
 }
 
 protocol StoreKitClientProtocol: Sendable {
-    func products() async throws -> [StoreKitProductInfo]
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct]
     func purchase(productId: String, appAccountToken: UUID) async throws -> StoreKitPurchaseOutcome
     func synchronizePurchases() async throws -> Bool
@@ -93,33 +85,8 @@ extension StoreKitClientProtocol {
 }
 
 actor StoreKitClient: StoreKitClientProtocol {
-    @Dependency(\.values) private var values
     private var productsById: [String: Product] = [:]
     private var transactionsById: [String: Transaction] = [:]
-
-    func products() async throws -> [StoreKitProductInfo] {
-        let configuredIds = [values.storeCreditProductId500, values.storeCreditProductId1000]
-            .compactMap { $0 }
-            .filter { !$0.isEmpty }
-        guard !configuredIds.isEmpty else {
-            throw AppError.system(.unexpected("クレジット商品の Product ID が設定されていません。"))
-        }
-
-        let products = try await Product.products(for: configuredIds)
-        productsById.merge(Dictionary(uniqueKeysWithValues: products.map { ($0.id, $0) })) { _, new in new }
-        let order = Dictionary(uniqueKeysWithValues: configuredIds.enumerated().map { ($1, $0) })
-        return
-            products
-            .map {
-                StoreKitProductInfo(
-                    id: $0.id,
-                    displayName: $0.displayName,
-                    description: $0.description,
-                    displayPrice: $0.displayPrice
-                )
-            }
-            .sorted { (order[$0.id] ?? .max) < (order[$1.id] ?? .max) }
-    }
 
     func sponsorshipProducts() async throws -> [StoreKitSponsorshipProduct] {
         let products = try await Product.products(for: SponsorshipProductID.allCases.map(\.rawValue))

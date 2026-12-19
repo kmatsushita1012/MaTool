@@ -53,7 +53,6 @@ struct RootFeature {
 
         @Shared fileprivate var appState: AppState?
         @Shared var launchState: LaunchState
-        @Shared var storeCreditCatalog: StoreCreditProductCatalog
         @Shared var sponsorshipProductCatalog: SponsorshipProductCatalog
         var status: StatusCheckResult?
         var didLaunch = false
@@ -102,14 +101,12 @@ struct RootFeature {
         init() {
             self._appState = Shared(value: nil)
             self._launchState = Shared(value: .loading)
-            self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
             self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
         init(appState: Shared<AppState?>) {
             self._appState = appState
             self._launchState = Shared(value: .loading)
-            self._storeCreditCatalog = Shared(value: StoreCreditProductCatalog())
             self._sponsorshipProductCatalog = Shared(value: SponsorshipProductCatalog())
         }
 
@@ -140,7 +137,6 @@ struct RootFeature {
     enum Action: Equatable {
         case launch
         case launchFinished(LaunchState, StatusCheckResult?)
-        case storeCreditProductsReceived(AppResult<[StoreCreditProduct]>)
         case sponsorshipProductsReceived(AppResult<[SponsorshipProduct]>)
         case sponsorshipCreditsCacheReceived(UUID, AppResult<SponsorshipCreditsResponse?>)
         case sponsorshipCreditsReceived(UUID, AppResult<SponsorshipCreditsResponse>)
@@ -169,7 +165,6 @@ struct RootFeature {
     @Dependency(SignOutUseCaseKey.self) private var signOutUseCase
     @Dependency(\.authenticationExpiredEventClient) private var authenticationExpiredEventClient
     @Dependency(\.imageCacheClient) private var imageCacheClient
-    @Dependency(\.storeCreditUsecase) private var storeCreditUsecase
     @Dependency(\.sponsorshipUsecase) private var sponsorshipUsecase
 
     var body: some ReducerOf<Self> {
@@ -195,18 +190,6 @@ struct RootFeature {
                     }
                 }
                 .cancellable(id: SceneSessionCancellationID.authenticationExpiredEvents, cancelInFlight: true)
-                let productEffect: Effect<Action>
-                if state.storeCreditCatalog.hasAttemptedLoad {
-                    productEffect = .none
-                } else {
-                    state.$storeCreditCatalog.withLock {
-                        $0.hasAttemptedLoad = true
-                        $0.isLoading = true
-                    }
-                    productEffect = .task(Action.storeCreditProductsReceived) {
-                        try await storeCreditUsecase.loadProducts()
-                    }
-                }
                 let sponsorshipProductEffect: Effect<Action>
                 if state.sponsorshipProductCatalog.hasAttemptedLoad {
                     sponsorshipProductEffect = .none
@@ -233,7 +216,6 @@ struct RootFeature {
                 return .merge(
                     launchEffect,
                     authenticationExpiredEffect,
-                    productEffect,
                     sponsorshipProductEffect,
                     sponsorshipCreditsEffect
                 )
@@ -281,21 +263,6 @@ struct RootFeature {
                 return .send(.map(.sponsorshipEligibilityChanged))
 
             case .sponsorshipEntitlementReceived(_, .failure):
-                return .none
-
-            case .storeCreditProductsReceived(.success(let products)):
-                state.$storeCreditCatalog.withLock {
-                    $0.products = products
-                    $0.errorMessage = products.isEmpty ? "購入できる商品がありません。" : nil
-                    $0.isLoading = false
-                }
-                return .none
-
-            case .storeCreditProductsReceived(.failure(let error)):
-                state.$storeCreditCatalog.withLock {
-                    $0.errorMessage = error.message
-                    $0.isLoading = false
-                }
                 return .none
 
             case .sponsorshipProductsReceived(.success(let products)):
@@ -397,7 +364,7 @@ struct RootFeature {
                             AdvertiserDashboardFeature.State(
                                 userRole: userRole,
                                 appState: state.$appState,
-                                storeCreditCatalog: state.$storeCreditCatalog
+                                sponsorshipProductCatalog: state.$sponsorshipProductCatalog
                             ))
                         return .none
                     }
@@ -956,7 +923,7 @@ struct RootFeature {
             AdvertiserDashboardFeature.State(
                 userRole: userRole,
                 appState: state.$appState,
-                storeCreditCatalog: state.$storeCreditCatalog
+                sponsorshipProductCatalog: state.$sponsorshipProductCatalog
             ))
         return true
     }

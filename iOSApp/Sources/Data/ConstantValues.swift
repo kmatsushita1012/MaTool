@@ -107,8 +107,6 @@ struct ConstantValues: Sendable {
     let admobAppId: String?
     let publicMapInterstitialAdUnitId: String?
     let publicMapBannerAdUnitId: String?
-    let storeCreditProductId500: String?
-    let storeCreditProductId1000: String?
 
     init(
         apiBaseUrl: String,
@@ -122,9 +120,7 @@ struct ConstantValues: Sendable {
         isLiquidGlassEnabled: Bool,
         admobAppId: String?,
         publicMapInterstitialAdUnitId: String?,
-        publicMapBannerAdUnitId: String?,
-        storeCreditProductId500: String?,
-        storeCreditProductId1000: String?
+        publicMapBannerAdUnitId: String?
     ) {
         self.apiBaseUrl = apiBaseUrl
         self.appStatusUrl = appStatusUrl
@@ -138,8 +134,6 @@ struct ConstantValues: Sendable {
         self.admobAppId = admobAppId
         self.publicMapInterstitialAdUnitId = publicMapInterstitialAdUnitId
         self.publicMapBannerAdUnitId = publicMapBannerAdUnitId
-        self.storeCreditProductId500 = storeCreditProductId500
-        self.storeCreditProductId1000 = storeCreditProductId1000
     }
 
 }
@@ -151,8 +145,6 @@ extension ConstantValues: DependencyKey {
     private static let admobAppIdKey = "MATOOL_ADMOB_APP_ID"
     private static let publicMapInterstitialAdUnitIdKey = "MATOOL_PUBLIC_MAP_INTERSTITIAL_AD_UNIT_ID"
     private static let publicMapBannerAdUnitIdKey = "MATOOL_PUBLIC_MAP_BANNER_AD_UNIT_ID"
-    private static let storeCreditProductId500Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_500"
-    private static let storeCreditProductId1000Key = "MATOOL_STORE_CREDIT_PRODUCT_ID_1000"
     #if DEBUG
         private static let festivalAdminIDKey = "FESTIVAL_ADMIN_ID"
         private static let festivalAdminPasswordKey = "FESTIVAL_ADMIN_PASSWORD"
@@ -175,8 +167,6 @@ extension ConstantValues: DependencyKey {
         admobAppId: nil,
         publicMapInterstitialAdUnitId: nil,
         publicMapBannerAdUnitId: nil,
-        storeCreditProductId500: "credit-500",
-        storeCreditProductId1000: "credit-1000"
     )
 
     private static func value(fromXCConfig key: String) -> String {
@@ -260,7 +250,5 @@ extension ConstantValues: DependencyKey {
         admobAppId: optionalValue(fromXCConfig: admobAppIdKey),
         publicMapInterstitialAdUnitId: optionalValue(fromXCConfig: publicMapInterstitialAdUnitIdKey),
         publicMapBannerAdUnitId: optionalValue(fromXCConfig: publicMapBannerAdUnitIdKey),
-        storeCreditProductId500: optionalValue(fromXCConfig: storeCreditProductId500Key),
-        storeCreditProductId1000: optionalValue(fromXCConfig: storeCreditProductId1000Key),
     )
 }

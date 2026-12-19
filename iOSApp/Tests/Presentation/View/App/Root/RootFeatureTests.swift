@@ -70,18 +70,18 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-    @Test("既に商品一覧を試行したセッションでは商品取得を重複実行しない")
+    @Test("既に協賛商品一覧を試行したセッションでは取得を重複実行しない")
     @MainActor
     func launchSkipsPreviouslyAttemptedProductLoad() async {
-        let catalog = StoreCreditUsecaseSpy()
+        let usecase = SponsorshipUsecaseSpy()
         let launch = LaunchSceneUseCaseSpy(response: (.loading, nil))
         var initial = RootFeature.State()
-        initial.$storeCreditCatalog.withLock { $0.hasAttemptedLoad = true }
+        initial.$sponsorshipProductCatalog.withLock { $0.hasAttemptedLoad = true }
         let store = TestStore(initialState: initial) {
             RootFeature()
         } withDependencies: {
             $0.installTestSpies()
-            $0.storeCreditUsecase = catalog
+            $0.sponsorshipUsecase = usecase
             $0[LaunchSceneUseCaseKey.self] = launch
         }
         store.exhaustivity = .off
@@ -89,7 +89,7 @@ struct RootFeatureTests {
         await store.send(.launch)
         await store.receive(.launchFinished(.loading, nil))
 
-        #expect(await catalog.productLoadCount == 0)
+        #expect(await usecase.productLoadCount == 0)
         #expect(await launch.calls == 1)
         await store.finish()
     }
@@ -133,23 +133,23 @@ struct RootFeatureTests {
         await store.finish()
     }
 
-    @Test("クレジット商品取得失敗はカタログのエラー状態へ保存する")
+    @Test("協賛商品取得失敗はカタログのエラー状態へ保存する")
     @MainActor
     func productLoadFailureIsKeptInCatalog() async {
         var initial = RootFeature.State()
-        initial.$storeCreditCatalog.withLock { $0.isLoading = true }
+        initial.$sponsorshipProductCatalog.withLock { $0.isLoading = true }
         let store = TestStore(initialState: initial) {
             RootFeature()
         }
         let error = AppError.be(.network("offline"))
 
-        await store.send(.storeCreditProductsReceived(.failure(error))) {
-            $0.$storeCreditCatalog.withLock {
+        await store.send(.sponsorshipProductsReceived(.failure(error))) {
+            $0.$sponsorshipProductCatalog.withLock {
                 $0.errorMessage = error.message
                 $0.isLoading = false
             }
         }
-        #expect(store.state.storeCreditCatalog.errorMessage == error.message)
+        #expect(store.state.sponsorshipProductCatalog.errorMessage == error.message)
         await store.finish()
     }
 
@@ -2100,9 +2100,7 @@ private func rootTestConstantValues() -> ConstantValues {
         isLiquidGlassEnabled: false,
         admobAppId: nil,
         publicMapInterstitialAdUnitId: nil,
-        publicMapBannerAdUnitId: nil,
-        storeCreditProductId500: nil,
-        storeCreditProductId1000: nil
+        publicMapBannerAdUnitId: nil
     )
 }
 

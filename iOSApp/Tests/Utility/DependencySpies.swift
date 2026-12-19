@@ -24,7 +24,6 @@ extension DependencyValues {
         self[SceneDataFetcherKey.self] = UnconfiguredSceneDataFetcherSpy()
         self[PublicMapAdUsecaseKey.self] = PublicMapAdUsecaseSpy()
         self[StoreAdBannerUsecaseKey.self] = StoreAdBannerUsecaseSpy()
-        self[StoreCreditUsecaseKey.self] = StoreCreditUsecaseSpy()
         self[SponsorshipUsecaseKey.self] = SponsorshipUsecaseSpy()
         self[StoreKitClientKey.self] = StoreKitClientSpy()
         self[SponsorshipDataFetcherKey.self] = SponsorshipDataFetcherSpy()
@@ -67,8 +66,6 @@ extension ConstantValues {
         admobAppId: nil,
         publicMapInterstitialAdUnitId: nil,
         publicMapBannerAdUnitId: nil,
-        storeCreditProductId500: "credit-500",
-        storeCreditProductId1000: "credit-1000"
     )
 }
 

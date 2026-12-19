@@ -163,6 +163,9 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
                 credits: []
             )
     }
+    func loadAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse {
+        SponsorshipAvailabilityResponse(editionId: "edition", platinumCount: 0)
+    }
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
         caches[festivalId]
     }
@@ -175,10 +178,10 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
         }
     }
     func loadAdvertiserSponsorships() async throws -> [AdvertiserSponsorship] {
-        throw SpyInvocationError.unexpected("loadAdvertiserSponsorships")
+        []
     }
     func loadAdvertiserPurchases() async throws -> [PurchaseHistoryItem] {
-        throw SpyInvocationError.unexpected("loadAdvertiserPurchases")
+        []
     }
     func purchase(festivalId: Festival.ID, productId: SponsorshipProductID, name: String, userRole: UserRole)
         async throws -> SponsorshipPurchaseOutcome

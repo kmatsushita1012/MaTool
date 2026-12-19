@@ -95,7 +95,6 @@ iOSApp/Sources/Application/AppState.swift
 iOSApp/Sources/Application/AuthAccountUseCases.swift
 iOSApp/Sources/Application/AutoCreateEditionUseCase.swift
 iOSApp/Sources/Application/Common/LaunchEditionConsistency.swift
-iOSApp/Sources/Application/Common/StoreCreditTransactionRecovery.swift
 iOSApp/Sources/Application/ConfirmSignInUseCase.swift
 iOSApp/Sources/Application/CreateDistrictUseCase.swift
 iOSApp/Sources/Application/CreateRouteUseCase.swift
@@ -129,7 +128,7 @@ iOSApp/Sources/Application/SelectFestivalUseCase.swift
 iOSApp/Sources/Application/SignInUseCase.swift
 iOSApp/Sources/Application/SignOutUseCase.swift
 iOSApp/Sources/Application/StoreAdBannerUsecase.swift
-iOSApp/Sources/Application/StoreCreditUsecase.swift
+iOSApp/Sources/Application/SponsorshipUsecase.swift
 iOSApp/Sources/Application/UpdateRouteUseCase.swift
 iOSApp/Sources/Application/UploadImageUseCase.swift
 iOSApp/Sources/Data/Client/AdManager.swift
@@ -150,7 +149,6 @@ iOSApp/Sources/Data/Client/UserDefaultsManager.swift
 iOSApp/Sources/Data/ConstantValues.swift
 iOSApp/Sources/Data/DebugAPIEnvironment.swift
 iOSApp/Sources/Data/Fetcher/AdvertiserAuthDataFetcher.swift
-iOSApp/Sources/Data/Fetcher/CreditDataFetcher.swift
 iOSApp/Sources/Data/Fetcher/DataFetcher.swift
 iOSApp/Sources/Data/Fetcher/DistrictDataFetcher.swift
 iOSApp/Sources/Data/Fetcher/EditionDataFetcher.swift
@@ -183,8 +181,9 @@ iOSApp/Sources/Presentation/View/Admin/Region/Edition/PeriodDraftEditFeature.swi
 iOSApp/Sources/Presentation/View/Admin/Region/Top/FestivalDashboardFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/Auth/AdvertiserAuthFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/Auth/AdvertiserSignUpFeature.swift
-iOSApp/Sources/Presentation/View/Advertiser/Credit/StoreCreditFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/Dashboard/AdvertiserDashboardFeature.swift
+iOSApp/Sources/Presentation/View/Advertiser/Dashboard/AdvertiserSponsorshipFeature.swift
+iOSApp/Sources/Presentation/View/Advertiser/Dashboard/SponsorshipPurchaseHistoryFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/StoreDashboard/StoreDashboardFeature.swift
 iOSApp/Sources/Presentation/View/Advertiser/StoreEdit/StoreEditFeature.swift
 iOSApp/Sources/Presentation/View/App/Onboarding/Onboarding.swift

@@ -45,6 +45,7 @@ protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
     func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
+    func loadAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse?
     func savePublicSponsorshipsCache(_ response: SponsorshipCreditsResponse) async throws
     func deletePublicSponsorshipsCache(festivalId: Festival.ID, editionId: Edition.ID) async
@@ -86,6 +87,10 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
 
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         try await dataFetcher.fetchPublicSponsorships(festivalId: festivalId)
+    }
+
+    func loadAvailability(festivalId: Festival.ID) async throws -> SponsorshipAvailabilityResponse {
+        try await dataFetcher.fetchAvailability(festivalId: festivalId)
     }
 
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse? {
