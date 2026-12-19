@@ -121,7 +121,9 @@ actor SponsorshipDataFetcherSpy: SponsorshipDataFetcherProtocol {
 }
 
 actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
+    private let entitlementResponse: SponsorshipEntitlementResponse
     private(set) var productLoadCount = 0
+    private(set) var entitlementFestivalIDs: [Festival.ID] = []
     private(set) var publicSponsorshipLoads: [Festival.ID] = []
     private let publicSponsorships: SponsorshipCreditsResponse?
     private let publicSponsorshipsFailure: AppError?
@@ -129,11 +131,13 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     private var caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
 
     init(
+        entitlementResponse: SponsorshipEntitlementResponse = .init(editionId: "edition", plan: nil),
         publicSponsorships: SponsorshipCreditsResponse? = nil,
         publicSponsorshipsFailure: AppError? = nil,
         publicSponsorshipsProvider: (@Sendable (Festival.ID) async throws -> SponsorshipCreditsResponse)? = nil,
         caches: [Festival.ID: SponsorshipCreditsResponse] = [:]
     ) {
+        self.entitlementResponse = entitlementResponse
         self.publicSponsorships = publicSponsorships
         self.publicSponsorshipsFailure = publicSponsorshipsFailure
         self.publicSponsorshipsProvider = publicSponsorshipsProvider
@@ -143,6 +147,10 @@ actor SponsorshipUsecaseSpy: SponsorshipUsecaseProtocol {
     func loadProducts() async throws -> [SponsorshipProduct] {
         productLoadCount += 1
         return []
+    }
+    func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse {
+        entitlementFestivalIDs.append(festivalId)
+        return entitlementResponse
     }
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {
         publicSponsorshipLoads.append(festivalId)

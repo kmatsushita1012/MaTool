@@ -20,8 +20,13 @@ extension DependencyValues {
 }
 
 protocol PublicMapAdUsecaseProtocol: Sendable {
-    func prepareSession() async
-    func handleDistrictSelectionResult(userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool) async
+    func prepareSession(isAdSuppressed: @escaping @Sendable () -> Bool) async
+    func handleDistrictSelectionResult(
+        userRole: UserRole,
+        districtId: District.ID,
+        hasDisplayableContent: Bool,
+        isAdSuppressed: @escaping @Sendable () -> Bool
+    ) async
 }
 
 struct PublicMapAdCounter: Equatable, Sendable {
@@ -80,36 +85,51 @@ actor PublicMapAdUsecase: PublicMapAdUsecaseProtocol {
     @Dependency(UserDefaltsManagerKey.self) var userDefaults
     @Dependency(\.adManager) var adManager
 
-    func prepareSession() async {
+    func prepareSession(isAdSuppressed: @escaping @Sendable () -> Bool) async {
         counter = .init()
+        guard !isAdSuppressed() else { return }
         await adManager.configureIfNeeded()
+        guard !isAdSuppressed() else { return }
         await adManager.preloadInterstitial(for: .publicMapInterstitial)
     }
 
     func handleDistrictSelectionResult(
         userRole: UserRole,
         districtId: District.ID,
-        hasDisplayableContent: Bool
+        hasDisplayableContent: Bool,
+        isAdSuppressed: @escaping @Sendable () -> Bool
     ) async {
+        guard !isAdSuppressed() else { return }
         guard hasDisplayableContent else {
+            guard !isAdSuppressed() else { return }
             await adManager.preloadInterstitial(for: .publicMapInterstitial)
             return
         }
-        await evaluateAndMaybePresent(userRole: userRole, districtId: districtId)
+        await evaluateAndMaybePresent(
+            userRole: userRole,
+            districtId: districtId,
+            isAdSuppressed: isAdSuppressed
+        )
     }
 
-    private func evaluateAndMaybePresent(userRole: UserRole, districtId: District.ID) async {
+    private func evaluateAndMaybePresent(
+        userRole: UserRole,
+        districtId: District.ID,
+        isAdSuppressed: @escaping @Sendable () -> Bool
+    ) async {
         let decision = PublicMapAdPolicy.evaluate(
             userRole: userRole,
             targetDistrictId: districtId,
             defaultDistrictId: userDefaults.defaultDistrictId,
             counter: counter
         )
-        counter = decision.counter
-
         if decision.shouldShowInterstitial {
+            guard !isAdSuppressed() else { return }
+            counter = decision.counter
             await adManager.presentInterstitial(for: .publicMapInterstitial)
         } else {
+            guard !isAdSuppressed() else { return }
+            counter = decision.counter
             await adManager.preloadInterstitial(for: .publicMapInterstitial)
         }
     }

@@ -424,8 +424,9 @@ actor AppStatusClientSpy: AppStatusClientProtocol {
 }
 
 final class AdManagerSpy: AdManagerProtocol, @unchecked Sendable {
-    let isEnabled = false
+    let isEnabled: Bool
     @MainActor private(set) var calls: [String] = []
+    init(isEnabled: Bool = false) { self.isEnabled = isEnabled }
     @MainActor func configureIfNeeded() { calls.append("configure") }
     @MainActor func preloadInterstitial(for placement: AdPlacement) { calls.append("preload") }
     @MainActor func presentInterstitial(for placement: AdPlacement) { calls.append("present") }

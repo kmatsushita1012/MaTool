@@ -27,7 +27,9 @@ struct PublicMapView: View {
                     onToastDismissed: { routeStore.send(.toastDismissed) }
                 ) {
                     PublicRouteMapView(
-                        store: routeStore
+                        store: routeStore,
+                        isPublicMapBannerAdEnabled: store.isPublicMapBannerAdEnabled,
+                        publicMapBannerAdUnitID: store.publicMapBannerAdUnitID
                     )
                     .id(routeStore.district.id)
                 }

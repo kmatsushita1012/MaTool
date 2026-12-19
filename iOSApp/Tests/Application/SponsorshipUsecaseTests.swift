@@ -5,6 +5,43 @@ import Testing
 @testable import iOSApp
 
 struct SponsorshipUsecaseTests {
+    @Test("資格確認には失効していないSilver取引の署名情報だけを送る")
+    func fetchesCurrentEntitlementWithVerifiedSilverTransactions() async throws {
+        let silver = StoreKitTransactionInfo(
+            transactionId: "silver",
+            signedTransactionInfo: "silver-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.silverSingle.rawValue
+        )
+        let revokedSilver = StoreKitTransactionInfo(
+            transactionId: "revoked",
+            signedTransactionInfo: "revoked-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.silverAnnual.rawValue,
+            revocationDate: Date()
+        )
+        let gold = StoreKitTransactionInfo(
+            transactionId: "gold",
+            signedTransactionInfo: "gold-jws",
+            appAccountToken: nil,
+            productId: SponsorshipProductID.goldSingle.rawValue
+        )
+        let fetcher = SponsorshipDataFetcherSpy(
+            entitlement: SponsorshipEntitlementResponse(editionId: "edition", plan: .silver)
+        )
+        let storeKit = StoreKitClientSpy(allTransactionHistory: [silver, revokedSilver, gold])
+
+        let response = try await withDependencies {
+            $0[StoreKitClientKey.self] = storeKit
+            $0[SponsorshipDataFetcherKey.self] = fetcher
+        } operation: {
+            try await SponsorshipUsecase().fetchCurrentEntitlement(festivalId: "festival")
+        }
+
+        #expect(response == SponsorshipEntitlementResponse(editionId: "edition", plan: .silver))
+        #expect(await fetcher.calls() == [.entitlement("festival", ["silver-jws"])])
+    }
+
     @Test("公開協賛一覧キャッシュの保存・取得・破棄はUserDefaultsClientを使う")
     func publicSponsorshipCreditsCacheUsesUserDefaultsClient() async throws {
         let response = SponsorshipCreditsResponse(

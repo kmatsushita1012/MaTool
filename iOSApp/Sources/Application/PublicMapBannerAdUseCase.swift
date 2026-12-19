@@ -13,6 +13,7 @@ extension DependencyValues {
 
 protocol PublicMapBannerAdUseCaseProtocol: Sendable {
     var isEnabled: Bool { get }
+    func canShow(isAdSuppressed: Bool) -> Bool
     @MainActor func configureIfNeeded()
 }
 
@@ -21,6 +22,10 @@ struct PublicMapBannerAdUseCase: PublicMapBannerAdUseCaseProtocol {
 
     var isEnabled: Bool {
         adManager.isEnabled
+    }
+
+    func canShow(isAdSuppressed: Bool) -> Bool {
+        !isAdSuppressed && isEnabled
     }
 
     @MainActor

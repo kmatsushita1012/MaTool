@@ -364,6 +364,38 @@ struct PublicMapFeatureTests {
         #expect(await ad.selections.first?.hasDisplayableContent == false)
     }
 
+    @Test("地区選択エフェクトは協賛資格の切替後に最新の状態で広告抑止を判定する")
+    @MainActor
+    func districtSelectionUsesLatestSponsorshipEligibility() async throws {
+        var appState = AppStateFixture.state()
+        let role = UserRole.guest
+        let context = try #require(appState.sponsorshipEntitlementContext(for: role))
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        let sharedAppState = Shared<AppState?>(value: appState)
+        let ad = PublicMapAdUsecaseSpy()
+        let store = TestStore(
+            initialState: PublicMapFeature.State(
+                festival: AppStateFixture.festival(),
+                userRole: role,
+                appState: sharedAppState
+            )
+        ) {
+            PublicMapFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0[PublicMapAdUsecaseKey.self] = ad
+        }
+        store.exhaustivity = .off
+
+        await store.send(.districtContentEvaluated(AppStateFixture.district(), true))
+        await store.finish()
+        #expect(await ad.selections.count == 1)
+
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: .silver)
+        sharedAppState.withLock { $0 = appState }
+        #expect(await ad.isAdSuppressed(forSelectionAt: 0) == true)
+    }
+
     @Test("地図の表示エラーは別の操作を妨げずToastに保持される")
     @MainActor
     func displayErrorOnlyUpdatesToast() async {

@@ -41,8 +41,15 @@ struct PublicRouteFeature {
         }
 
         let districtId: District.ID
+        let userRole: UserRole
         @Shared fileprivate var appState: AppState?
         var isRouteLoading: Bool = false
+        var isAdSuppressed: Bool {
+            guard let appState,
+                appState.district(id: districtId)?.festivalId == appState.festivalState.festival.id
+            else { return true }
+            return appState.shouldSuppressAdvertisements(for: userRole)
+        }
         @ObservationStateIgnored var routeLoadGeneration = 0
         var appStateDistrict: District? {
             appState?.district(id: districtId)
@@ -260,19 +267,24 @@ extension PublicRouteFeature.State {
         districtId: District.ID,
         district: District,
         routeId: Route.ID?,
+        userRole: UserRole = .guest,
         appState: Shared<AppState?>,
         mapRegion: Shared<MKCoordinateRegion>,
         toast: Shared<MapToast?>
     ) {
         self.districtId = districtId
+        self.userRole = userRole
         self._appState = appState
         self._district = district
         self.selectedRouteId = routeId
         self._mapRegion = mapRegion
         self._toast = toast
         self.replay = .initial(routeId)
-        if let festivalId = appState.wrappedValue?.festivalState.festival.id {
-            self.adBanner = StoreAdBannerFeature.State(festivalId: festivalId)
+        if appState.wrappedValue != nil {
+            self.adBanner = StoreAdBannerFeature.State(
+                userRole: userRole,
+                appState: appState
+            )
         }
         let current = appState.wrappedValue
         let district = current?.district(id: districtId)

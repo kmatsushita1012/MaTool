@@ -1,3 +1,4 @@
+import ComposableArchitecture
 import Dependencies
 import Shared
 import Testing
@@ -90,7 +91,7 @@ struct PublicMapAdUsecaseTests {
             PublicMapAdUsecase()
         }
 
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: { false })
 
         #expect(await spy.calls == ["configure", "preload"])
     }
@@ -106,7 +107,7 @@ struct PublicMapAdUsecaseTests {
         }
 
         await useCase.handleDistrictSelectionResult(
-            userRole: .guest, districtId: "empty", hasDisplayableContent: false
+            userRole: .guest, districtId: "empty", hasDisplayableContent: false, isAdSuppressed: { false }
         )
         #expect(await spy.calls == ["preload"])
     }
@@ -122,10 +123,10 @@ struct PublicMapAdUsecaseTests {
             PublicMapAdUsecase()
         }
 
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: { false })
         for _ in 0..<6 {
             await useCase.handleDistrictSelectionResult(
-                userRole: .guest, districtId: "other", hasDisplayableContent: true
+                userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: { false }
             )
         }
         #expect(
@@ -147,14 +148,78 @@ struct PublicMapAdUsecaseTests {
 
         for _ in 0..<5 {
             await useCase.handleDistrictSelectionResult(
-                userRole: .guest, districtId: "other", hasDisplayableContent: true
+                userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: { false }
             )
         }
-        await useCase.prepareSession()
+        await useCase.prepareSession(isAdSuppressed: { false })
         await useCase.handleDistrictSelectionResult(
-            userRole: .guest, districtId: "other", hasDisplayableContent: true
+            userRole: .guest, districtId: "other", hasDisplayableContent: true, isAdSuppressed: { false }
         )
 
         #expect(await spy.calls.filter { $0 == "present" }.isEmpty)
+    }
+
+    @Test("未確認または協賛資格ありなら全画面広告を初期化・先読み・表示しない")
+    func suppressesInterstitialPreparationAndPresentation() async {
+        let spy = AdManagerSpy()
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.adManager = spy
+        } operation: {
+            PublicMapAdUsecase()
+        }
+
+        await useCase.prepareSession(isAdSuppressed: { true })
+        await useCase.handleDistrictSelectionResult(
+            userRole: .guest,
+            districtId: "district",
+            hasDisplayableContent: false,
+            isAdSuppressed: { true }
+        )
+        await useCase.handleDistrictSelectionResult(
+            userRole: .guest,
+            districtId: "district",
+            hasDisplayableContent: true,
+            isAdSuppressed: { true }
+        )
+
+        #expect(await spy.calls.isEmpty)
+    }
+
+    @Test("資格確認後に処理される地区選択は最新の資格状態で広告を抑止する")
+    @MainActor
+    func rechecksSponsorshipEligibilityWhenHandlingDistrictSelection() async throws {
+        var appState = AppStateFixture.state()
+        let role = UserRole.guest
+        let context = try #require(appState.sponsorshipEntitlementContext(for: role))
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: nil)
+        let sharedAppState = Shared<AppState?>(value: appState)
+        let isAdSuppressed: @Sendable () -> Bool = {
+            sharedAppState.wrappedValue?.shouldSuppressAdvertisements(for: role) ?? true
+        }
+        let spy = AdManagerSpy()
+        let useCase = withDependencies {
+            $0.installTestSpies()
+            $0.adManager = spy
+        } operation: {
+            PublicMapAdUsecase()
+        }
+
+        #expect(!isAdSuppressed())
+        await useCase.prepareSession(isAdSuppressed: isAdSuppressed)
+        let callsBeforeEligibilityChanges = await spy.calls
+
+        appState.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: context, plan: .silver)
+        sharedAppState.withLock { $0 = appState }
+        #expect(isAdSuppressed())
+
+        await useCase.handleDistrictSelectionResult(
+            userRole: role,
+            districtId: "district",
+            hasDisplayableContent: true,
+            isAdSuppressed: isAdSuppressed
+        )
+
+        #expect(await spy.calls == callsBeforeEligibilityChanges)
     }
 }

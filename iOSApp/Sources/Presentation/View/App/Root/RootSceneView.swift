@@ -5,6 +5,7 @@ import SwiftUI
 public struct RootSceneView: View {
     @State private var store: StoreOf<RootFeature>
     @State private var infoSheetDetent: PresentationDetent = .large
+    @Environment(\.scenePhase) private var scenePhase
     @Dependency(\.values.isLiquidGlassEnabled) private var isLiquidGlassEnabled
 
     private var errorStatusBinding: Binding<StatusCheckResult?> {
@@ -147,6 +148,11 @@ public struct RootSceneView: View {
         .environment(\.isLiquidGlassDisabled, !isLiquidGlassEnabled)
         .task {
             store.send(.launch)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                store.send(.sceneBecameActive)
+            }
         }
     }
 

@@ -9,6 +9,7 @@ enum SceneSessionCancellationID {
     case active
     case authenticationExpiredEvents
     case authenticationExpiredSignOut
+    case sponsorshipEntitlementRefresh
 }
 
 private enum SponsorshipCreditsCancellationID: Hashable {
@@ -67,6 +68,15 @@ struct RootFeature {
         var isAuthenticationExpiredSignOutLoading = false
         var loadingSponsorshipCredits: [PublicSponsorshipCredit] = []
         fileprivate var sponsorshipCreditsRequest: SponsorshipCreditsRequestContext?
+
+        var sponsorshipEntitlementContext: SponsorshipEntitlementContext? {
+            let userRole: UserRole
+            switch launchState {
+            case .district(let role, _), .festival(let role): userRole = role
+            case .onboarding, .loading, .error: return nil
+            }
+            return appState?.sponsorshipEntitlementContext(for: userRole)
+        }
 
         var scene: Scene {
             switch launchState {
@@ -147,6 +157,9 @@ struct RootFeature {
         case emergencySignOutReceived(AppResult<LaunchState>)
         case authenticationExpiredReceived(AuthenticationExpiredEvent)
         case authenticationSignOutReceived(ForcedSignOutResult)
+        case sceneBecameActive
+        case refreshSponsorshipEntitlement
+        case sponsorshipEntitlementReceived(SponsorshipEntitlementContext, AppResult<SponsorshipEntitlementResponse>)
     }
 
     @Dependency(LaunchSceneUseCaseKey.self) private var launchSceneUseCase
@@ -224,6 +237,51 @@ struct RootFeature {
                     sponsorshipProductEffect,
                     sponsorshipCreditsEffect
                 )
+
+            case .sceneBecameActive, .refreshSponsorshipEntitlement:
+                guard let context = state.sponsorshipEntitlementContext else {
+                    state.$appState.withLock { appState in appState?.clearSponsorshipEntitlement() }
+                    let mapEffect: Effect<Action> =
+                        state.map == nil
+                        ? .none
+                        : .send(.map(.sponsorshipEligibilityChanged))
+                    return .merge(
+                        .cancel(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh),
+                        mapEffect
+                    )
+                }
+                state.$appState.withLock { appState in
+                    appState?.clearSponsorshipEntitlement(ifNotMatching: context)
+                }
+                let refreshEffect = Effect<Action>.run { [sponsorshipUsecase] send in
+                    do {
+                        let response = try await sponsorshipUsecase.fetchCurrentEntitlement(
+                            festivalId: context.festivalId
+                        )
+                        await send(.sponsorshipEntitlementReceived(context, .success(response)))
+                    } catch {
+                        await send(.sponsorshipEntitlementReceived(context, .failure(error.asAppError)))
+                    }
+                }
+                .cancellable(id: SceneSessionCancellationID.sponsorshipEntitlementRefresh, cancelInFlight: true)
+                guard state.map != nil else { return refreshEffect }
+                return .merge(refreshEffect, .send(.map(.sponsorshipEligibilityChanged)))
+
+            case .sponsorshipEntitlementReceived(let context, .success(let response)):
+                guard state.sponsorshipEntitlementContext == context else { return .none }
+                var didUpdateEntitlement = false
+                state.$appState.withLock { appState in
+                    didUpdateEntitlement =
+                        appState?.refreshSponsorshipEntitlement(
+                            context: context,
+                            response: response
+                        ) ?? false
+                }
+                guard didUpdateEntitlement, state.map != nil else { return .none }
+                return .send(.map(.sponsorshipEligibilityChanged))
+
+            case .sponsorshipEntitlementReceived(_, .failure):
+                return .none
 
             case .storeCreditProductsReceived(.success(let products)):
                 state.$storeCreditCatalog.withLock {
@@ -608,6 +666,12 @@ struct RootFeature {
         .ifLet(\.$destination, action: \.destination)
         .ifLet(\.$sheet, action: \.sheet)
         .ifLet(\.$alert, action: \.alert)
+        .onChange(of: \.sponsorshipEntitlementContext) { oldContext, newContext in
+            Reduce { _, _ in
+                guard oldContext != newContext else { return .none }
+                return .send(.refreshSponsorshipEntitlement)
+            }
+        }
     }
 
     private func currentUserRole(_ launchState: LaunchState) -> UserRole? {

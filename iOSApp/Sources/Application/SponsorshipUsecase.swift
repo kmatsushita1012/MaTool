@@ -43,6 +43,7 @@ enum SponsorshipTransactionRecoveryResult: Equatable, Sendable {
 
 protocol SponsorshipUsecaseProtocol: Sendable {
     func loadProducts() async throws -> [SponsorshipProduct]
+    func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse
     func loadPublicSponsorshipsCache(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse?
     func savePublicSponsorshipsCache(_ response: SponsorshipCreditsResponse) async throws
@@ -69,6 +70,18 @@ struct SponsorshipUsecase: SponsorshipUsecaseProtocol {
     func loadProducts() async throws -> [SponsorshipProduct] {
         let storeProducts = try await storeKitClient.sponsorshipProducts()
         return try SponsorshipProductCatalog.make(storeProducts: storeProducts).products
+    }
+
+    func fetchCurrentEntitlement(festivalId: Festival.ID) async throws -> SponsorshipEntitlementResponse {
+        let signedTransactionInfos = await storeKitClient.allTransactions().filter {
+            ($0.productId == SponsorshipProductID.silverSingle.rawValue
+                || $0.productId == SponsorshipProductID.silverAnnual.rawValue)
+                && $0.revocationDate == nil
+        }.map(\.signedTransactionInfo)
+        return try await dataFetcher.fetchEntitlement(
+            festivalId: festivalId,
+            signedTransactionInfos: signedTransactionInfos
+        )
     }
 
     func loadPublicSponsorships(festivalId: Festival.ID) async throws -> SponsorshipCreditsResponse {

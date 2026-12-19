@@ -136,21 +136,35 @@ actor PublicMapAdUsecaseSpy: PublicMapAdUsecaseProtocol {
         let userRole: UserRole
         let districtId: District.ID
         let hasDisplayableContent: Bool
+        let isAdSuppressed: @Sendable () -> Bool
     }
 
     private(set) var sessionPreparations = 0
+    private(set) var preparationSuppressionValues: [Bool] = []
     private(set) var selections: [Selection] = []
 
-    func prepareSession() async { sessionPreparations += 1 }
+    func prepareSession(isAdSuppressed: @escaping @Sendable () -> Bool) async {
+        sessionPreparations += 1
+        preparationSuppressionValues.append(isAdSuppressed())
+    }
     func handleDistrictSelectionResult(
-        userRole: UserRole, districtId: District.ID, hasDisplayableContent: Bool
+        userRole: UserRole,
+        districtId: District.ID,
+        hasDisplayableContent: Bool,
+        isAdSuppressed: @escaping @Sendable () -> Bool
     ) async {
         selections.append(
             .init(
                 userRole: userRole,
                 districtId: districtId,
-                hasDisplayableContent: hasDisplayableContent
+                hasDisplayableContent: hasDisplayableContent,
+                isAdSuppressed: isAdSuppressed
             ))
+    }
+
+    func isAdSuppressed(forSelectionAt index: Int = 0) -> Bool? {
+        guard selections.indices.contains(index) else { return nil }
+        return selections[index].isAdSuppressed()
     }
 }
 

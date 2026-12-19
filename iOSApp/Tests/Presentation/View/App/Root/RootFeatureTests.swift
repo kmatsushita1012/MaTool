@@ -5,6 +5,71 @@ import Testing
 @testable import iOSApp
 
 struct RootFeatureTests {
+    @Test("起動後の資格確認を現行session・祭典・年度のAppStateへ反映する")
+    @MainActor
+    func refreshesSponsorshipEntitlementForCurrentContext() async throws {
+        let appState = Shared<AppState?>(value: AppStateFixture.state())
+        let role = UserRole.advertiser("owner")
+        let currentAppState = try #require(appState.wrappedValue)
+        let context = try #require(currentAppState.sponsorshipEntitlementContext(for: role))
+        let response = SponsorshipEntitlementResponse(editionId: context.editionId, plan: .gold)
+        let usecase = SponsorshipUsecaseSpy(entitlementResponse: response)
+        let mapAdUsecase = PublicMapAdUsecaseSpy()
+        var initial = RootFeature.State(appState: appState)
+        initial.$launchState.withLock { $0 = .festival(role) }
+        initial.map = initial.makeMapState(userRole: role)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+            $0[PublicMapAdUsecaseKey.self] = mapAdUsecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.refreshSponsorshipEntitlement)
+        await store.receive(.sponsorshipEntitlementReceived(context, .success(response)))
+
+        #expect(
+            appState.wrappedValue?.festivalState.sponsorshipEntitlement
+                == SponsorshipEntitlement(
+                    context: context,
+                    plan: .gold
+                ))
+        #expect(await usecase.entitlementFestivalIDs == [context.festivalId])
+        #expect(await mapAdUsecase.sessionPreparations == 2)
+        #expect(await mapAdUsecase.preparationSuppressionValues == [true, true])
+        await store.finish()
+    }
+
+    @Test("起動後に資格コンテキストが確定するとFeatureから資格確認を開始する")
+    @MainActor
+    func launchContextChangeRefreshesSponsorshipEntitlement() async throws {
+        let appState = Shared<AppState?>(value: AppStateFixture.state())
+        let guestContext = try #require(appState.wrappedValue?.sponsorshipEntitlementContext(for: .guest))
+        appState.withLock {
+            $0?.festivalState.sponsorshipEntitlement = SponsorshipEntitlement(context: guestContext, plan: nil)
+        }
+        let usecase = SponsorshipUsecaseSpy()
+        var initial = RootFeature.State(appState: appState)
+        initial.map = initial.makeMapState(userRole: .guest)
+        let store = TestStore(initialState: initial) {
+            RootFeature()
+        } withDependencies: {
+            $0.installTestSpies()
+            $0.sponsorshipUsecase = usecase
+        }
+        store.exhaustivity = .off
+
+        await store.send(.launchFinished(.festival(.guest), nil))
+        await store.receive(.refreshSponsorshipEntitlement)
+        await store.receive(
+            .sponsorshipEntitlementReceived(guestContext, .success(.init(editionId: "edition", plan: nil))))
+
+        #expect(await usecase.entitlementFestivalIDs == [guestContext.festivalId])
+        await store.finish()
+    }
+
     @Test("既に商品一覧を試行したセッションでは商品取得を重複実行しない")
     @MainActor
     func launchSkipsPreviouslyAttemptedProductLoad() async {
