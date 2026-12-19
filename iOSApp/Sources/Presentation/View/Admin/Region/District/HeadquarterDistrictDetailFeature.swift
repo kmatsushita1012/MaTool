@@ -79,7 +79,7 @@ struct HeadquarterDistrictDetailFeature {
 
     var body: some ReducerOf<HeadquarterDistrictDetailFeature> {
         BindingReducer()
-        Reduce { state, action in
+        Reduce { @MainActor state, action in
             switch action {
             case .binding(_):
                 return .none

@@ -13,28 +13,19 @@ import Shared
 @Reducer
 struct RouteEditFeature {
 
+    typealias EditMode = RouteEditSession.EditMode
+    typealias Operation = RouteEditSession.Operation
+
     enum Destination: Equatable {
         case preview(ExportedItem)
         case history([EditionRouteGroup])
         case passage
     }
 
-    enum EditMode: Equatable {
-        case create
-        case update
-        case preview
-    }
-
     enum Tab: Equatable {
         case info
         case edit
         case `public`
-    }
-
-    enum Operation: Equatable {
-        case add
-        case move(Int)
-        case insert(Int)
     }
 
     enum LoadingAction: Equatable {
@@ -51,19 +42,24 @@ struct RouteEditFeature {
         case delete(AlertFeature)
     }
 
+    @MainActor
     @ObservableState
     struct State: Equatable {
-        var manager: EditManager<[Point]>
-        var route: Route
-        var passages: [RoutePassage]
+        fileprivate var editingSession: RouteEditSession
+        var route: Route { editingSession.route }
+        var points: [Point] { editingSession.points }
+        var passages: [RoutePassage] { editingSession.passages }
+        var mode: EditMode { editingSession.mode }
+        var operation: Operation { editingSession.operation }
+        var passageInsertIndex: Int? { editingSession.passageInsertIndex }
+        var canUndo: Bool { editingSession.canUndo }
+        var canRedo: Bool { editingSession.canRedo }
 
         var district: District
         var festival: Festival
         var period: Period
         @Shared fileprivate var appState: AppState?
 
-        var mode: EditMode
-        var operation: Operation = .add
         var loadingAction: LoadingAction?
         var isLoading: Bool { loadingAction != nil }
         var isSaving: Bool { loadingAction == .save }
@@ -75,7 +71,6 @@ struct RouteEditFeature {
         var tab: Tab
         var districtAreaOverlays: [DistrictAreaOverlay]
         var isDistrictAreaOverlayVisible: Bool = false
-        var passageInsertIndex: Int? = nil
         var region: MKCoordinateRegion
         var size: CGSize?
 
@@ -89,6 +84,8 @@ struct RouteEditFeature {
     enum Action: Equatable, BindableAction {
         case binding(BindingAction<State>)
         case onAppear
+        case routeDescriptionChanged(String)
+        case routeVisibilityChanged(Visibility)
         case mapLongPressed(Coordinate)
         case pointTapped(PointEntry)
         case districtAreaOverlayTapped
@@ -127,38 +124,29 @@ struct RouteEditFeature {
 
     var body: some ReducerOf<RouteEditFeature> {
         BindingReducer()
-        Reduce { state, action in
+        Reduce { @MainActor state, action in
             switch action {
             case .onAppear:
                 if !state.district.isEditable && state.mode != .preview {
                     state.alert = .notice(.notice("\(state.festival.subname)がルートの更新を停止しています。"))
                 }
                 return .none
+            case .routeDescriptionChanged(let description):
+                state.editingSession.updateRouteDescription(description)
+                return .none
+            case .routeVisibilityChanged(let visibility):
+                state.editingSession.updateRouteVisibility(visibility)
+                return .none
             case .mapLongPressed(let coordinate):
-                switch state.operation {
-                case .add:
-                    let point = Point(id: UUID().uuidString, routeId: state.route.id, coordinate: coordinate)
-                    state.points.append(point)
-                    return .none
-                case .move(let index):
-                    if index < 0 || index >= state.points.count { return .none }
-                    state.points[index].coordinate = coordinate
-                    state.operation = .add
-                    return .none
-                case .insert(let index):
-                    if index < 0 || index >= state.points.count { return .none }
-                    let point = Point(id: UUID().uuidString, routeId: state.route.id, coordinate: coordinate)
-                    state.points.insert(point, at: index)
-                    state.operation = .add
-                    return .none
-                }
+                state.editingSession.handleMapLongPress(at: coordinate)
+                return .none
             case .pointTapped(let entry):
                 state.point = PointEditFeature.State(
                     entry.point,
                     districtId: state.district.id,
                     appState: state.$appState
                 )
-                state.operation = .add
+                state.editingSession.beginAdding()
                 return .none
             case .districtAreaOverlayTapped:
                 guard state.canShowDistrictAreaOverlay else { return .none }
@@ -167,16 +155,16 @@ struct RouteEditFeature {
             case .autoPassageTapped:
                 let districts = state.appState?.festivalState.districts ?? []
                 let detector = RoutePassageAutoDetector(mode: .includeTouch)
-                state.passages = detector.makePassages(
-                    routeId: state.route.id, points: state.points, districts: districts)
+                state.editingSession.replacePassages(
+                    detector.makePassages(
+                        routeId: state.route.id, points: state.points, districts: districts
+                    ))
                 return .none
             case .undoTapped:
-                state.manager.undo()
-                state.operation = .add
+                state.editingSession.undo()
                 return .none
             case .redoTapped:
-                state.manager.redo()
-                state.operation = .add
+                state.editingSession.redo()
                 return .none
             case .saveTapped:
                 let points = state.points.normalized().reindexed()
@@ -230,8 +218,8 @@ struct RouteEditFeature {
                 return .none
             case .wholeTapped:
                 state.loadingAction = .export
-                return .task(Action.previewPrepared) { [state] in
-                    guard let appState = state.appState else {
+                return .task(Action.previewPrepared) { [state, appState = state.appState] in
+                    guard let appState else {
                         throw AppError.export(.notFound("必要な情報の取得に失敗しました。"))
                     }
                     let snapshotter = try await RouteSnapshotter(
@@ -251,8 +239,8 @@ struct RouteEditFeature {
                     return .none
                 }
                 state.loadingAction = .export
-                return .task(Action.previewPrepared) { [state] in
-                    guard let appState = state.appState else {
+                return .task(Action.previewPrepared) { [state, appState = state.appState] in
+                    guard let appState else {
                         throw AppError.export(.notFound("必要な情報の取得に失敗しました。"))
                     }
                     let snapshotter = try await RouteSnapshotter(
@@ -275,35 +263,26 @@ struct RouteEditFeature {
                     return try await fetchRouteHistoryUseCase(districtId: districtId, editionId: editionId)
                 }
             case .passageAddTapped:
-                state.passageInsertIndex = nil
+                state.editingSession.setPassageInsertIndex(nil)
                 state.destination = .passage
                 return .none
             case .passageInsertAboveTapped(let index):
-                state.passageInsertIndex = index
+                state.editingSession.setPassageInsertIndex(index)
                 state.destination = .passage
                 return .none
             case .passageInsertBelowTapped(let index):
-                state.passageInsertIndex = min(index + 1, state.passages.count)
+                state.editingSession.setPassageInsertIndex(min(index + 1, state.passages.count))
                 state.destination = .passage
                 return .none
             case .passageSelected(let districtId, let memo):
-                let newPassage = RoutePassage(routeId: state.route.id, districtId: districtId, memo: memo)
-                if let insertIndex = state.passageInsertIndex,
-                    insertIndex >= 0,
-                    insertIndex <= state.passages.count
-                {
-                    state.passages.insert(newPassage, at: insertIndex)
-                } else {
-                    state.passages.append(newPassage)
-                }
-                state.passageInsertIndex = nil
+                state.editingSession.insertPassage(districtId: districtId, memo: memo)
                 state.destination = nil
                 return .none
             case .passageDeleteTapped(let index):
-                state.passages.remove(at: index)
+                state.editingSession.deletePassage(at: index)
                 return .none
             case let .passageMoved(from: source, to: destination):
-                state.passages.move(fromOffsets: source, toOffset: destination)
+                state.editingSession.movePassages(from: source, to: destination)
                 return .none
             case .sourceSelected(let route):
                 state.loadingAction = .source
@@ -318,13 +297,13 @@ struct RouteEditFeature {
             case .copyPrepared(.success(let pack)):
                 state.loadingAction = nil
                 state.destination = nil
-                state.route = pack.route.copyWith(districtId: state.district.id, periodId: state.period.id)
-                state.mode = .create
-                state.points = pack.points.sorted().copyWith(routeId: state.route.id).normalized().reindexed()
-                state.passages = passagesForEditing(pack.passages, districts: state.districts)
+                let route = pack.route.copyWith(districtId: state.district.id, periodId: state.period.id)
+                let points = pack.points.sorted().copyWith(routeId: route.id).normalized().reindexed()
+                let passages = passagesForEditing(pack.passages, districts: state.districts)
                     .sorted { $0.order < $1.order }
-                    .copyWith(routeId: state.route.id)
+                    .copyWith(routeId: route.id)
                     .reindexed()
+                state.editingSession.replaceDraft(route: route, points: points, passages: passages)
                 let origin = state.district.base ?? state.festival.base
                 state.region = makeRegion(points: state.points, origin: origin, spanDelta: spanDelta)
                 return .none
@@ -335,38 +314,36 @@ struct RouteEditFeature {
             // MARK: - Destination
             case .point(.presented(.moveTapped)):
                 if let (point, index) = findPointIndex(state) {
-                    state.points[index] = point
-                    state.operation = .move(index)
+                    state.editingSession.beginMoving(point: point, at: index)
                     state.point = nil
                 }
                 return .none
             case .point(.presented(.insertBeforeTapped)):
                 if let (point, index) = findPointIndex(state) {
-                    state.points[index] = point
-                    state.operation = .insert(index)
+                    state.editingSession.beginInserting(point: point, at: index)
                     state.point = nil
                 }
                 return .none
             case .point(.presented(.insertAfterTapped)):
                 if let (point, index) = findPointIndex(state) {
-                    state.points[index] = point
+                    state.editingSession.updatePoint(point, at: index)
                     let targetIndex = index + 1
                     if targetIndex < state.points.count {
-                        state.operation = .insert(targetIndex)
+                        state.editingSession.beginInsertion(at: targetIndex)
                     }
                     state.point = nil
                 }
                 return .none
             case .point(.presented(.deleteTapped)):
                 if let (point, index) = findPointIndex(state, ignoreValidation: true) {
-                    state.points[index] = point
-                    state.points.remove(at: index)
+                    state.editingSession.updatePoint(point, at: index)
+                    state.editingSession.removePoint(at: index)
                     state.point = nil
                 }
                 return .none
             case .point(.presented(.doneTapped)):
                 if let (point, _) = findPointIndex(state) {
-                    state.points.upsert(point)
+                    state.editingSession.upsertPoint(point)
                     state.point = nil
                 }
                 return .none
@@ -409,9 +386,8 @@ struct RouteEditFeature {
 extension RouteEditFeature.AlertDestination.State: Equatable {}
 extension RouteEditFeature.AlertDestination.Action: Equatable {}
 
+@MainActor
 extension RouteEditFeature.State {
-    var canUndo: Bool { manager.canUndo }
-    var canRedo: Bool { manager.canRedo }
     var isSaveable: Bool { mode != .preview }
     var isConfirmDisabled: Bool { false }
     var isDeleteable: Bool { mode == .update }
@@ -434,15 +410,6 @@ extension RouteEditFeature.State {
             return "編集"
         case .preview:
             return "確認と修正"
-        }
-    }
-
-    var points: [Point] {
-        get {
-            manager.value
-        }
-        set {
-            manager.apply { $0 = newValue.normalized().reindexed() }
         }
     }
 
@@ -496,10 +463,12 @@ extension RouteEditFeature.State {
             throw PresentationError.notFound
         }
         self._appState = appState
-        self.mode = mode
-        self.manager = EditManager(draft.points.sorted().normalized().reindexed())
-        self.passages = passagesForEditing(draft.passages, districts: current.festivalState.districts)
-        self.route = draft.route
+        self.editingSession = RouteEditSession(
+            route: draft.route,
+            points: draft.points,
+            passages: passagesForEditing(draft.passages, districts: current.festivalState.districts),
+            mode: mode
+        )
         self.district = district
         self.festival = current.festivalState.festival
         self.period = period
@@ -532,6 +501,7 @@ private extension RouteEditFeature {
 }
 
 extension RouteEditFeature {
+    @MainActor
     func findPointIndex(
         _ state: State,
         ignoreValidation: Bool = false

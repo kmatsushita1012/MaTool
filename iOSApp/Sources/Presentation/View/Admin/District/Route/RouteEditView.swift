@@ -220,11 +220,21 @@ extension RouteEditView {
                 Text("出発・到着時刻は地図編集画面から先頭・末尾のピンで編集してください")
             }
             Section(header: Text("備考（任意）")) {
-                TextEditor(text: $store.route.description.nonOptional)
-                    .frame(height: 64)
+                TextEditor(
+                    text: Binding(
+                        get: { store.route.description ?? "" },
+                        set: { store.send(.routeDescriptionChanged($0)) }
+                    )
+                )
+                .frame(height: 64)
             }
             Section {
-                Picker(selection: $store.route.visibility) {
+                Picker(
+                    selection: Binding(
+                        get: { store.route.visibility },
+                        set: { store.send(.routeVisibilityChanged($0)) }
+                    )
+                ) {
                     ForEach(Visibility.allCases, id: \.self) { option in
                         Text(option.label).tag(option)
                     }
