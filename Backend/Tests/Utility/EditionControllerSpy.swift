@@ -14,4 +14,8 @@ final class EditionControllerSpy: EditionControllerProtocol, @unchecked Sendable
     func putActive(request: Request, next: Handler) async throws -> Response {
         calls.append("putActive"); return try .success()
     }
+    func delete(request: Request, next: Handler) async throws -> Response {
+        calls.append("delete")
+        return .init(statusCode: 204, headers: [:], body: "")
+    }
 }

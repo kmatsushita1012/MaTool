@@ -340,6 +340,51 @@ struct EditionListFeatureTests {
         await store.finish()
     }
 
+    @Test("年度削除後は編集先を閉じて一覧と有効年度を再取得する")
+    @MainActor
+    func deletionDismissesEditorAndRefreshesList() async {
+        let deleted = edition(id: "deleted", year: 2026)
+        let remaining = edition(id: "remaining", year: 2025)
+        let response = EditionListResponse(editions: [remaining], activeEditionId: nil)
+        let fetcher = makeSpy(
+            list: response,
+            pack: EditionPack(edition: deleted, periods: [])
+        )
+        var initial = EditionListFeature.State(festivalID: "festival")
+        initial.editions = [deleted, remaining]
+        initial.activeEditionID = deleted.id
+        initial.destination = .edit(
+            EditionEditFeature.State(
+                festivalID: "festival",
+                pack: EditionPack(edition: deleted, periods: []),
+                activeEditionID: deleted.id
+            ))
+        let store = TestStore(initialState: initial) {
+            EditionListFeature()
+        } withDependencies: {
+            $0[EditionDataFetcherKey.self] = fetcher
+            $0.editionUseCase = EditionUseCase()
+        }
+        store.exhaustivity = .off
+        let result = EditionDeletionResult(wasActive: true, appStateReloadError: nil)
+
+        await store.send(.destination(.presented(.edit(.deleteReceived(.success(result)))))) {
+            $0.destination = nil
+            $0.editions = [remaining]
+            $0.activeEditionID = nil
+            $0.isLoading = true
+        }
+        await store.receive(.listReceived(.success(response))) {
+            $0.isLoading = false
+            $0.hasLoaded = true
+            $0.editions = [remaining]
+            $0.activeEditionID = nil
+        }
+
+        #expect(await fetcher.calls() == [.fetchList("festival")])
+        await store.finish()
+    }
+
     private func makeSpy(list: EditionListResponse, pack: EditionPack) -> EditionDataFetcherSpy {
         EditionDataFetcherSpy(
             list: list,

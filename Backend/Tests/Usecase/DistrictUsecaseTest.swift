@@ -394,14 +394,24 @@ struct DistrictUsecaseTest {
             }
         )
         let performanceRepository = PerformanceRepositoryMock(queryHandler: { _ in [] })
-        let currentYearPeriod = Period.mock(id: "period-\(nowYear)", date: .init(year: nowYear, month: 1, day: 1))
-        let lastYearPeriod = Period.mock(id: "period-\(nowYear - 1)", date: .init(year: nowYear - 1, month: 1, day: 1))
-        let periodRepository = PeriodRepositoryMock(queryByYearHandler: { _, year in
-            if year == nowYear + 1 { return [] }
-            if year == nowYear { return [currentYearPeriod] }
-            if year == nowYear - 1 { return [lastYearPeriod] }
-            return []
-        })
+        let currentEdition = Edition(id: "edition-\(nowYear)", festivalId: current.festivalId, year: nowYear)
+        let currentYearPeriod = Period.mock(
+            id: "period-\(nowYear)", editionId: currentEdition.id, date: .init(year: nowYear, month: 1, day: 1))
+        let lastYearPeriod = Period.mock(
+            id: "period-\(nowYear - 1)", editionId: "edition-\(nowYear - 1)",
+            date: .init(year: nowYear - 1, month: 1, day: 1))
+        let periodRepository = PeriodRepositoryMock(
+            queryByEditionHandler: { editionId in
+                #expect(editionId == currentEdition.id)
+                return [currentYearPeriod]
+            },
+            queryByYearHandler: { _, year in
+                if year == nowYear + 1 { return [] }
+                if year == nowYear { return [currentYearPeriod] }
+                if year == nowYear - 1 { return [lastYearPeriod] }
+                return []
+            }
+        )
         let routeRepository = RouteRepositoryMock(
             queryByYearHandler: { _, year in
                 guard year == nowYear else { return [] }
@@ -421,6 +431,7 @@ struct DistrictUsecaseTest {
             districtRepository: districtRepository,
             routeRepository: routeRepository,
             periodRepository: periodRepository,
+            editionRepository: EditionRepositorySpy(getHandler: { _ in currentEdition }),
             performanceRepository: performanceRepository,
             authManagerFactory: { throw TestError.unimplemented }
         )
@@ -444,13 +455,86 @@ struct DistrictUsecaseTest {
         #expect(lastCalledPutId == current.id)
         #expect(districtRepository.getCallCount == 1)
         #expect(districtRepository.updateCallCount == 1)
-        #expect(periodRepository.queryByYearCallCount == 2)
-        #expect(routeRepository.queryByYearCallCount == 1)
+        #expect(periodRepository.queryByYearCallCount == 4)
+        #expect(periodRepository.queryByEditionCallCount == 1)
+        #expect(routeRepository.queryByYearCallCount == 2)
         #expect(routeRepository.putCallCount == 2)
         let updatedRoutes = updatedRouteCollector.values
         #expect(updatedRoutes.count == 2)
         #expect(updatedRoutes.allSatisfy { $0.visibility == .admin })
         #expect(performanceRepository.queryCallCount == 1)
+    }
+
+    @Test("visibility更新はロック取得後のRoute一覧だけを更新する")
+    func put_並行して日程とRouteが削除された後は最新一覧だけ更新() async throws {
+        let nowYear = SimpleDate.now.year
+        let current = District.mock(id: "district-1", festivalId: "festival-1", visibility: .all)
+        let incoming = District.mock(id: current.id, festivalId: current.festivalId, visibility: .admin)
+        let edition = Edition(id: "edition-\(nowYear)", festivalId: current.festivalId, year: nowYear)
+        let removedPeriod = Period.mock(
+            id: "period-removed", editionId: edition.id, date: .init(year: nowYear, month: 1, day: 1))
+        let retainedPeriod = Period.mock(
+            id: "period-retained", editionId: edition.id, date: .init(year: nowYear, month: 2, day: 1))
+        let removedRoute = Route.mock(
+            id: "route-removed", districtId: current.id, periodId: removedPeriod.id, visibility: .all)
+        let retainedRoute = Route.mock(
+            id: "route-retained", districtId: current.id, periodId: retainedPeriod.id, visibility: .all)
+        var deletionCompleted = false
+        let periodRepository = PeriodRepositoryMock(
+            queryByEditionHandler: { editionId in
+                #expect(editionId == edition.id)
+                return deletionCompleted ? [retainedPeriod] : [removedPeriod, retainedPeriod]
+            },
+            queryByYearHandler: { _, year in
+                if year == nowYear + 1 { return [] }
+                if year == nowYear {
+                    return deletionCompleted ? [retainedPeriod] : [removedPeriod, retainedPeriod]
+                }
+                return []
+            }
+        )
+        let updatedRouteCollector = RouteUpdateCollector()
+        let routeRepository = RouteRepositoryMock(
+            queryByYearHandler: { _, year in
+                guard year == nowYear else { return [] }
+                return deletionCompleted ? [retainedRoute] : [removedRoute, retainedRoute]
+            },
+            putHandler: {
+                updatedRouteCollector.append($0)
+                return $0
+            }
+        )
+        let editionRepository = EditionRepositorySpy(
+            getHandler: { _ in edition },
+            acquireWriteLockHandler: { _, _, editionId, forDeletion in
+                #expect(editionId == edition.id)
+                #expect(!forDeletion)
+                deletionCompleted = true
+                return EditionWriteLock(editionId: editionId, token: "visibility-lock")
+            }
+        )
+        let subject = make(
+            districtRepository: .init(getHandler: { _ in current }, updateHandler: { $0 }),
+            routeRepository: routeRepository,
+            periodRepository: periodRepository,
+            editionRepository: editionRepository,
+            performanceRepository: .init(queryHandler: { _ in [] }),
+            authManagerFactory: { throw TestError.unimplemented }
+        )
+
+        _ = try await subject.put(
+            id: current.id,
+            item: .mock(district: incoming, performances: []),
+            user: .district(current.id)
+        )
+
+        #expect(periodRepository.queryByYearCallCount == 4)
+        #expect(periodRepository.queryByEditionCallCount == 1)
+        #expect(routeRepository.queryByYearCallCount == 2)
+        #expect(routeRepository.putCallCount == 1)
+        let updatedRoutes = updatedRouteCollector.values
+        #expect(updatedRoutes.map(\.id) == [retainedRoute.id])
+        #expect(updatedRoutes.allSatisfy { $0.visibility == .admin })
     }
 
     @Test
@@ -589,6 +673,7 @@ private extension DistrictUsecaseTest {
         districtRepository: DistrictRepositoryMock = .init(),
         routeRepository: RouteRepositoryMock = .init(),
         periodRepository: PeriodRepositoryMock = .init(),
+        editionRepository: EditionRepositoryProtocol = EditionRepositorySpy(),
         festivalRepository: FestivalRepositoryMock = .init(),
         performanceRepository: PerformanceRepositoryMock = .init(),
         authManagerFactory: @escaping AuthManagerFactory = { throw TestError.unimplemented }
@@ -597,6 +682,7 @@ private extension DistrictUsecaseTest {
             $0[DistrictRepositoryKey.self] = districtRepository
             $0[RouteRepositoryKey.self] = routeRepository
             $0[PeriodRepositoryKey.self] = periodRepository
+            $0[EditionRepositoryKey.self] = editionRepository
             $0[FestivalRepositoryKey.self] = festivalRepository
             $0[PerformanceRepositoryKey.self] = performanceRepository
             $0[AuthManagerFactoryKey.self] = authManagerFactory

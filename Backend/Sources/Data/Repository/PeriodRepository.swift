@@ -22,6 +22,7 @@ protocol PeriodRepositoryProtocol: Sendable {
     func post(_ period: Period) async throws -> Period
     func put(_ period: Period) async throws -> Period
     func delete(id: Period.ID) async throws
+    func delete(id: Period.ID, expectedEditionId: Edition.ID) async throws
 }
 
 struct PeriodRepository: PeriodRepositoryProtocol {
@@ -44,7 +45,15 @@ struct PeriodRepository: PeriodRepositoryProtocol {
 
     func query(byEditionId editionId: Edition.ID) async throws -> [Period] {
         let keys = PeriodRecord.makeKeys(editionId: editionId)
-        let records = try await dataStore.query(queryConditions: [keys.pk, keys.sk], as: PeriodRecord.self)
+        let records = try await dataStore.query(
+            indexName: nil,
+            keyConditions: [keys.pk, keys.sk],
+            filterConditions: [],
+            limit: nil,
+            ascending: true,
+            consistentRead: true,
+            as: PeriodRecord.self
+        )
         return records.map(\.content).sorted()
     }
 
@@ -101,6 +110,25 @@ struct PeriodRepository: PeriodRepositoryProtocol {
         )
         for record in records where record.id == id {
             try await dataStore.delete(pk: record.pk, sk: record.sk)
+        }
+    }
+
+    func delete(id: Period.ID, expectedEditionId: Edition.ID) async throws {
+        let keys = PeriodRecord.makeKeys(editionId: expectedEditionId, id: id)
+        do {
+            try await dataStore.delete(
+                keys: ["pk": keys.pk, "sk": keys.sk],
+                condition: .init(
+                    .any([
+                        .absent(["pk"]),
+                        .all([
+                            .equals(["id"], id),
+                            .equals(["content", "editionId"], expectedEditionId)
+                        ])
+                    ]))
+            )
+        } catch is DataStoreConditionFailedError {
+            throw Error.conflict("日程の所属Editionが変更されました。")
         }
     }
 }

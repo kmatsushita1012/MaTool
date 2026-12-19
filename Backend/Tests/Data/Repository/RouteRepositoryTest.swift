@@ -245,6 +245,22 @@ struct RouteRepositoryTest {
         #expect(deleted.isEmpty)
     }
 
+    @Test("Edition指定削除はGSIに依存せずRouteとPeriodの一致を条件にする")
+    func deleteExpectedEditionUsesPrimaryKeyAndCondition() async throws {
+        let route = Route.mock(id: "route-1", districtId: "district-1", periodId: "period-1")
+        var deleted: [String: Codable] = [:]
+        let store = DataStoreMock(deleteHandler: { deleted = $0 })
+        let repository = make(dataStore: store)
+
+        try await repository.delete(route, expectedEditionId: "edition-1")
+
+        #expect(store.queryCallCount == 0)
+        #expect(store.deleteCallCount == 1)
+        #expect(deleted["pk"] as? String == "DISTRICT#district-1")
+        #expect(deleted["sk"] as? String == "ROUTE#edition-1#route-1")
+        #expect(store.lastDeleteCondition != nil)
+    }
+
     @Test
     func get_依存エラーを透過する() async {
         let repository = make(dataStore: .init(queryHandler: { _, _, _, _, _, _ in throw TestError.intentional }))

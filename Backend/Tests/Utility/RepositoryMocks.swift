@@ -173,6 +173,11 @@ final class RouteRepositoryMock: RouteRepositoryProtocol, @unchecked Sendable {
         guard let deleteRouteHandler else { throw TestError.unimplemented }
         try await deleteRouteHandler(route)
     }
+
+    func delete(_ route: Route, expectedEditionId: Edition.ID) async throws {
+        _ = expectedEditionId
+        try await delete(route)
+    }
 }
 
 // MARK: - LocationRepositoryMock
@@ -310,6 +315,11 @@ final class PeriodRepositoryMock: PeriodRepositoryProtocol, @unchecked Sendable 
         deleteCallCount += 1
         guard let deleteHandler else { throw TestError.unimplemented }
         try await deleteHandler(id)
+    }
+
+    func delete(id: Period.ID, expectedEditionId: Edition.ID) async throws {
+        _ = expectedEditionId
+        try await delete(id: id)
     }
 }
 

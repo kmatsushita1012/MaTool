@@ -24,6 +24,17 @@ final class ActiveEditionRepositorySpy: ActiveEditionRepositoryProtocol, @unchec
         putCallCount += 1
         return try await putHandler(activeEdition)
     }
+
+    func put(_ activeEdition: ActiveEdition, replacingEditionId: Edition.ID?) async throws -> ActiveEdition {
+        _ = replacingEditionId
+        return try await put(activeEdition)
+    }
+
+    private(set) var deletedEditionIDs: [Edition.ID] = []
+    func delete(festivalId: Festival.ID, expectedEditionId: Edition.ID) async throws {
+        _ = festivalId
+        deletedEditionIDs.append(expectedEditionId)
+    }
 }
 
 final class PeriodRepositorySpy: PeriodRepositoryProtocol, @unchecked Sendable {
@@ -71,6 +82,11 @@ final class PeriodRepositorySpy: PeriodRepositoryProtocol, @unchecked Sendable {
         deletedIDs.append(id)
         try await deleteHandler(id)
     }
+
+    func delete(id: Period.ID, expectedEditionId: Edition.ID) async throws {
+        _ = expectedEditionId
+        try await delete(id: id)
+    }
 }
 
 final class DistrictManagementRepositorySpy: DistrictRepositoryProtocol, @unchecked Sendable {
@@ -79,8 +95,12 @@ final class DistrictManagementRepositorySpy: DistrictRepositoryProtocol, @unchec
     }
 
     private let queryHandler: (Festival.ID) async throws -> [District]
+    private(set) var queryCallCount = 0
     func get(id: String) async throws -> District? { throw TestError.unimplemented }
-    func query(by festivalId: String) async throws -> [District] { try await queryHandler(festivalId) }
+    func query(by festivalId: String) async throws -> [District] {
+        queryCallCount += 1
+        return try await queryHandler(festivalId)
+    }
     func update(item: District) async throws -> District { throw TestError.unimplemented }
     func post(item: District) async throws -> District { throw TestError.unimplemented }
 }
@@ -97,10 +117,19 @@ final class RouteManagementRepositorySpy: RouteRepositoryProtocol, @unchecked Se
     private let queryHandler: (District.ID) async throws -> [Route]
     private let deleteHandler: (Route) async throws -> Void
     private(set) var deletedIDs: [Route.ID] = []
+    private var queriedRoutes: [Route] = []
+    private(set) var queriedEditionIDs: [Edition.ID] = []
 
-    func get(id: String) async throws -> Route? { throw TestError.unimplemented }
-    func query(by districtId: String) async throws -> [Route] { try await queryHandler(districtId) }
-    func query(by districtId: String, editionId: Edition.ID) async throws -> [Route] { throw TestError.unimplemented }
+    func get(id: String) async throws -> Route? { queriedRoutes.first { $0.id == id } }
+    func query(by districtId: String) async throws -> [Route] {
+        let routes = try await queryHandler(districtId)
+        queriedRoutes.append(contentsOf: routes)
+        return routes
+    }
+    func query(by districtId: String, editionId: Edition.ID) async throws -> [Route] {
+        queriedEditionIDs.append(editionId)
+        return try await query(by: districtId)
+    }
     func query(by districtId: String, year: Int) async throws -> [Route] { throw TestError.unimplemented }
     func post(_ route: Route) async throws -> Route { throw TestError.unimplemented }
     func put(_ route: Route) async throws -> Route { throw TestError.unimplemented }
@@ -109,6 +138,11 @@ final class RouteManagementRepositorySpy: RouteRepositoryProtocol, @unchecked Se
     func delete(_ route: Route) async throws {
         deletedIDs.append(route.id)
         try await deleteHandler(route)
+    }
+
+    func delete(_ route: Route, expectedEditionId: Edition.ID) async throws {
+        _ = expectedEditionId
+        try await delete(route)
     }
 }
 

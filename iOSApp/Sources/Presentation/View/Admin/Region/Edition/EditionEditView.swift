@@ -15,11 +15,13 @@ struct EditionEditScreen: View {
             isBusy: store.isBusy,
             isSaving: store.isSaving,
             isActivating: store.isActivating,
+            isDeleting: store.isDeleting,
             isDirty: store.isDirty,
             onPeriodTapped: { store.send(.periodTapped($0)) },
             onAddPeriodTapped: { store.send(.addPeriodTapped) },
             onSaveTapped: { store.send(.saveTapped) },
             onActivateTapped: { store.send(.activateTapped) },
+            onDeleteTapped: { store.send(.deleteTapped) },
             onCloseTapped: { store.send(.closeTapped) }
         )
         .navigationDestination(item: $store.scope(state: \.periodEditor, action: \.periodEditor)) {
@@ -41,11 +43,13 @@ struct EditionEditContentView: View {
     let isBusy: Bool
     let isSaving: Bool
     let isActivating: Bool
+    let isDeleting: Bool
     let isDirty: Bool
     let onPeriodTapped: (Period) -> Void
     let onAddPeriodTapped: () -> Void
     let onSaveTapped: () -> Void
     let onActivateTapped: () -> Void
+    let onDeleteTapped: () -> Void
     let onCloseTapped: () -> Void
 
     var body: some View {
@@ -90,6 +94,12 @@ struct EditionEditContentView: View {
             } header: {
                 Text("日程")
             }
+
+            Section {
+                Button("年度を削除", role: .destructive, action: onDeleteTapped)
+                    .disabled(isBusy || !hasLoaded)
+                    .loadingIndicator(isLoading: isDeleting)
+            }
         }
         .navigationTitle(Text(String(editionYear) + "年度"))
         .navigationBarTitleDisplayMode(.inline)
@@ -126,11 +136,13 @@ struct EditionEditContentView: View {
         isBusy: false,
         isSaving: false,
         isActivating: false,
+        isDeleting: false,
         isDirty: false,
         onPeriodTapped: { _ in },
         onAddPeriodTapped: {},
         onSaveTapped: {},
         onActivateTapped: {},
+        onDeleteTapped: {},
         onCloseTapped: {}
     )
 }

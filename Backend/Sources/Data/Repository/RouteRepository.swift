@@ -31,6 +31,7 @@ protocol RouteRepositoryProtocol: Sendable {
     func put(_ route: Route) async throws -> Route
     func delete(id: String) async throws
     func delete(_ route: Route) async throws
+    func delete(_ route: Route, expectedEditionId: Edition.ID) async throws
 }
 
 // MARK: - RouteRepository
@@ -62,7 +63,15 @@ struct RouteRepository: RouteRepositoryProtocol {
 
     func query(by districtId: String, editionId: Edition.ID) async throws -> [Route] {
         let keys = RouteRecord.makeKeys(districtId: districtId, editionId: editionId)
-        let records = try await store.query(queryConditions: [keys.pk, keys.sk], as: RouteRecord.self)
+        let records = try await store.query(
+            indexName: nil,
+            keyConditions: [keys.pk, keys.sk],
+            filterConditions: [],
+            limit: nil,
+            ascending: true,
+            consistentRead: true,
+            as: RouteRecord.self
+        )
         return records.map(\.content).sorted { $0.id < $1.id }
     }
 
@@ -108,6 +117,29 @@ struct RouteRepository: RouteRepositoryProtocol {
         for record in existingRecords
         where record.id == route.id && record.content.districtId == route.districtId {
             try await store.delete(pk: record.pk, sk: record.sk)
+        }
+    }
+
+    func delete(_ route: Route, expectedEditionId: Edition.ID) async throws {
+        let keys = RouteRecord.makeKeys(
+            route.id,
+            districtId: route.districtId,
+            editionId: expectedEditionId
+        )
+        do {
+            try await store.delete(
+                keys: ["pk": keys.pk, "sk": keys.sk],
+                condition: .init(
+                    .any([
+                        .absent(["pk"]),
+                        .all([
+                            .equals(["id"], route.id),
+                            .equals(["content", "periodId"], route.periodId)
+                        ])
+                    ]))
+            )
+        } catch is DataStoreConditionFailedError {
+            throw Error.conflict("削除対象のルートが変更されました。")
         }
     }
 

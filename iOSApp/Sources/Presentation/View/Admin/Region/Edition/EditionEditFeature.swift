@@ -14,6 +14,7 @@ struct EditionEditFeature {
         var isLoading = false
         var isSaving = false
         var isActivating = false
+        var isDeleting = false
         var hasLoaded = false
         var hasLoadError = false
         @Shared fileprivate var appState: AppState?
@@ -22,7 +23,7 @@ struct EditionEditFeature {
 
         var isActive: Bool { activeEditionID == edition.id }
         var isDirty: Bool { periods != serverPeriods }
-        var isBusy: Bool { isLoading || isSaving || isActivating }
+        var isBusy: Bool { isLoading || isSaving || isActivating || isDeleting }
 
         init(
             festivalID: Festival.ID,
@@ -65,6 +66,9 @@ struct EditionEditFeature {
         case saveReceived(AppResult<EditionPack>)
         case activateTapped
         case activationReceived(AppResult<EditionActivationResult>)
+        case deleteTapped
+        case deleteConfirmed
+        case deleteReceived(AppResult<EditionDeletionResult>)
         case packReceived(AppResult<EditionPack>)
         case serverSnapshotReceived(AppResult<EditionPack>)
         case periodEditor(PresentationAction<PeriodDraftEditFeature.Action>)
@@ -75,6 +79,7 @@ struct EditionEditFeature {
     @Dependency(\.dismiss) private var dismiss
     @Dependency(SaveEditionPackUseCaseKey.self) private var saveEditionPackUseCase
     @Dependency(ActivateEditionUseCaseKey.self) private var activateEditionUseCase
+    @Dependency(DeleteEditionUseCaseKey.self) private var deleteEditionUseCase
 
     var body: some ReducerOf<Self> {
         BindingReducer()
@@ -83,6 +88,7 @@ struct EditionEditFeature {
             case .binding:
                 return .none
             case .closeTapped:
+                guard !state.isDeleting else { return .none }
                 return .dismiss
             case .onAppear:
                 guard !state.hasLoaded else { return .none }
@@ -141,6 +147,50 @@ struct EditionEditFeature {
                 state.isActivating = false
                 state.alert = AlertFeature.error("有効化に失敗しました。\n\(error.message)")
                 return .none
+            case .deleteTapped:
+                guard !state.isBusy, state.hasLoaded else { return .none }
+                var warnings = [
+                    "この年度の日程・ルート・地点・通過情報はすべて削除され、元に戻せません。"
+                ]
+                if state.isActive {
+                    warnings.append("現在の有効年度も解除されます。")
+                }
+                if state.isDirty {
+                    warnings.append("未保存の編集内容も破棄されます。")
+                }
+                state.alert = AlertFeature.State {
+                    TextState("\(String(state.edition.year))年度を削除しますか？")
+                } actions: {
+                    ButtonState(role: .cancel, action: .cancelTapped) {
+                        TextState("キャンセル")
+                    }
+                    ButtonState(role: .destructive, action: .confirmTapped) {
+                        TextState("削除")
+                    }
+                } message: {
+                    TextState(warnings.joined(separator: "\n"))
+                }
+                return .none
+            case .deleteConfirmed:
+                guard !state.isBusy, state.hasLoaded else { return .none }
+                state.isDeleting = true
+                let appState = state.$appState
+                return .task(Action.deleteReceived) {
+                    [festivalID = state.festivalID, year = state.edition.year, wasActive = state.isActive] in
+                    try await deleteEditionUseCase(
+                        festivalID: festivalID,
+                        year: year,
+                        wasActive: wasActive,
+                        appState: appState
+                    )
+                }
+            case .deleteReceived(.success):
+                state.isDeleting = false
+                return .none
+            case .deleteReceived(.failure(let error)):
+                state.isDeleting = false
+                state.alert = AlertFeature.error("年度の削除に失敗しました。画面はそのままです。\n\(error.message)")
+                return .none
             case .packReceived(.success(let pack)):
                 state.isLoading = false
                 state.hasLoaded = true
@@ -168,7 +218,10 @@ struct EditionEditFeature {
                 state.periods.removeAll { $0.id == id }
                 state.periodEditor = nil
                 return .none
-            case .alert(.presented):
+            case .alert(.presented(.confirmTapped)):
+                state.alert = nil
+                return .send(.deleteConfirmed)
+            case .alert(.presented(.cancelTapped)), .alert(.presented(.okTapped)), .alert(.dismiss):
                 state.alert = nil
                 return .none
             default:

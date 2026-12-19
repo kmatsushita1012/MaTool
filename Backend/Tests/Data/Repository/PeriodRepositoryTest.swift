@@ -150,6 +150,21 @@ struct PeriodRepositoryTest {
         #expect(deleted["sk"] as? String == "PERIOD#period-1")
     }
 
+    @Test("Edition指定削除はGSIに依存せず対象キーを条件付き・冪等に削除する")
+    func deleteExpectedEditionUsesPrimaryKeyAndCondition() async throws {
+        var deleted: [String: Codable] = [:]
+        let store = DataStoreMock(deleteHandler: { deleted = $0 })
+        let repository = make(dataStore: store)
+
+        try await repository.delete(id: "period-1", expectedEditionId: "edition-1")
+
+        #expect(store.queryCallCount == 0)
+        #expect(store.deleteCallCount == 1)
+        #expect(deleted["pk"] as? String == "EDITION#edition-1")
+        #expect(deleted["sk"] as? String == "PERIOD#period-1")
+        #expect(store.lastDeleteCondition != nil)
+    }
+
     @Test
     func query_依存エラーを透過する() async {
         let repository = make(dataStore: .init(queryHandler: { _, _, _, _, _, _ in throw TestError.intentional }))

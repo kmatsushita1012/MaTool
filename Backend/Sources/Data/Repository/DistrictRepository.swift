@@ -48,7 +48,15 @@ struct DistrictRepository: DistrictRepositoryProtocol {
 
     func query(by festivalId: String) async throws -> [District] {
         let keys = DRecord.makeKeys(festivalId: festivalId)
-        let records = try await store.query(queryConditions: [keys.pk, keys.sk], as: DRecord.self)
+        let records = try await store.query(
+            indexName: nil,
+            keyConditions: [keys.pk, keys.sk],
+            filterConditions: [],
+            limit: nil,
+            ascending: true,
+            consistentRead: true,
+            as: DRecord.self
+        )
         return records.map(\.content)
     }
 

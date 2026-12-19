@@ -211,6 +211,178 @@ struct EditionUsecaseTest {
         #expect(foreignPeriodRepository.putCallCount == 0)
     }
 
+    @Test("削除の認可・未存在・年度ロック競合を検証する")
+    func deleteChecksAuthorizationExistenceAndLock() async {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository
+        )
+
+        await #expect(throws: Error.unauthorized("ログインしてください。")) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .guest)
+        }
+        await #expect(throws: Error.forbidden("対象祭典の本部ユーザーのみ操作できます。")) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter("other"))
+        }
+
+        let missingEditionRepository = EditionRepositorySpy()
+        let missingSubject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: missingEditionRepository
+        )
+        await #expect(throws: Error.notFound("指定されたEditionが見つかりません。")) {
+            try await missingSubject.delete(
+                festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+
+        let competingEditionRepository = EditionRepositorySpy(
+            getByYearHandler: { _, _ in edition },
+            acquireWriteLockHandler: { _, _, _, forDeletion in
+                #expect(forDeletion)
+                throw Error.conflict("このEditionは別の更新または削除処理中です。")
+            }
+        )
+        let periods = PeriodRepositorySpy()
+        let competingSubject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: competingEditionRepository,
+            periodRepository: periods
+        )
+        await #expect(throws: Error.conflict("このEditionは別の更新または削除処理中です。")) {
+            try await competingSubject.delete(
+                festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+
+        #expect(editionRepository.acquiredLocks.isEmpty)
+        #expect(competingEditionRepository.acquiredForDeletion == [true])
+        #expect(periods.queryByEditionCallCount == 0)
+    }
+
+    @Test("Periodが0件ならActiveEditionだけ解除して年度を削除する")
+    func deleteEmptyEditionDoesNotQueryDistrictsOrActivateAnotherEdition() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let periodRepository = PeriodRepositorySpy(queryByEditionHandler: { _ in [] })
+        let districtRepository = DistrictManagementRepositorySpy()
+        let routeRepository = RouteManagementRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: districtRepository,
+            routeRepository: routeRepository
+        )
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(activeEditionRepository.deletedEditionIDs == [edition.id])
+        #expect(activeEditionRepository.putCallCount == 0)
+        #expect(periodRepository.queryByEditionCallCount == 1)
+        #expect(periodRepository.deletedIDs.isEmpty)
+        #expect(districtRepository.queryCallCount == 0)
+        #expect(routeRepository.queriedEditionIDs.isEmpty)
+        #expect(editionRepository.acquiredForDeletion == [true])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+    }
+
+    @Test("複数地区の全Routeと子要素を削除し別年度Routeを保護する")
+    func deleteEditionCascadesOnlyItsPeriodsRoutesAndChildren() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let firstPeriod = period(id: "period-1", edition: edition)
+        let secondPeriod = period(id: "period-2", edition: edition, date: .init(year: 2026, month: 2, day: 23))
+        let firstDistrict = District.mock(id: "district-1", festivalId: festival.id)
+        let secondDistrict = District.mock(id: "district-2", festivalId: festival.id)
+        let firstRoute = Route.mock(id: "route-1", districtId: firstDistrict.id, periodId: firstPeriod.id)
+        let secondRoute = Route.mock(id: "route-2", districtId: secondDistrict.id, periodId: secondPeriod.id)
+        let otherEditionRoute = Route.mock(id: "route-other", districtId: firstDistrict.id, periodId: "period-other")
+        let periodRepository = PeriodRepositorySpy(
+            queryByEditionHandler: { _ in [firstPeriod, secondPeriod] }
+        )
+        let districtRepository = DistrictManagementRepositorySpy(queryHandler: { _ in
+            [firstDistrict, secondDistrict]
+        })
+        let routeRepository = RouteManagementRepositorySpy(queryHandler: { districtId in
+            districtId == firstDistrict.id ? [firstRoute, otherEditionRoute] : [secondRoute]
+        })
+        let pointRepository = PointManagementRepositorySpy()
+        let passageRepository = PassageManagementRepositorySpy()
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: districtRepository,
+            routeRepository: routeRepository,
+            pointRepository: pointRepository,
+            passageRepository: passageRepository
+        )
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(districtRepository.queryCallCount == 1)
+        #expect(routeRepository.queriedEditionIDs == [edition.id, edition.id])
+        #expect(routeRepository.deletedIDs == [firstRoute.id, secondRoute.id])
+        #expect(pointRepository.deletedRouteIDs == [firstRoute.id, secondRoute.id])
+        #expect(passageRepository.deletedRouteIDs == [firstRoute.id, secondRoute.id])
+        #expect(periodRepository.deletedIDs == [firstPeriod.id, secondPeriod.id])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+        #expect(activeEditionRepository.putCallCount == 0)
+    }
+
+    @Test("途中失敗を再試行すると削除を完了する")
+    func deleteCanResumeAfterPartialFailure() async throws {
+        let festival = Festival.mock(id: "festival-1")
+        let edition = Edition(id: "edition-2026", festivalId: festival.id, year: 2026)
+        let targetPeriod = period(id: "period-1", edition: edition)
+        let district = District.mock(id: "district-1", festivalId: festival.id)
+        let route = Route.mock(id: "route-1", districtId: district.id, periodId: targetPeriod.id)
+        var shouldFail = true
+        let routeRepository = RouteManagementRepositorySpy(
+            queryHandler: { _ in [route] },
+            deleteHandler: { _ in
+                if shouldFail {
+                    shouldFail = false
+                    throw TestError.intentional
+                }
+            }
+        )
+        let editionRepository = EditionRepositorySpy(getByYearHandler: { _, _ in edition })
+        let periodRepository = PeriodRepositorySpy(queryByEditionHandler: { _ in [targetPeriod] })
+        let activeEditionRepository = ActiveEditionRepositorySpy()
+        let subject = make(
+            festivalRepository: FestivalRepositorySpy(festivals: [festival]),
+            editionRepository: editionRepository,
+            activeEditionRepository: activeEditionRepository,
+            periodRepository: periodRepository,
+            districtRepository: DistrictManagementRepositorySpy(queryHandler: { _ in [district] }),
+            routeRepository: routeRepository
+        )
+
+        await #expect(throws: TestError.intentional) {
+            try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+        }
+        #expect(editionRepository.deletedEditions.isEmpty)
+        #expect(editionRepository.releasedLocks.map(\.editionId) == [edition.id])
+        #expect(periodRepository.deletedIDs.isEmpty)
+
+        try await subject.delete(festivalId: festival.id, year: edition.year, user: .headquarter(festival.id))
+
+        #expect(editionRepository.acquiredForDeletion == [true, true])
+        #expect(activeEditionRepository.deletedEditionIDs == [edition.id, edition.id])
+        #expect(routeRepository.deletedIDs == [route.id, route.id])
+        #expect(periodRepository.deletedIDs == [targetPeriod.id])
+        #expect(editionRepository.deletedEditions.map(\.editionId) == [edition.id])
+    }
+
     @Test
     func putActive_過去Editionへの切り戻しを許可する() async throws {
         let festival = Festival.mock(id: "festival-1")

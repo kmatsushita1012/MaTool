@@ -52,7 +52,15 @@ struct PassageRepository: PassageRepositoryProtocol {
 
     func query(by routeId: String) async throws -> [RoutePassage] {
         let keys = PRecord.makeKeys(routeId: routeId)
-        let records = try await store.query(queryConditions: [keys.pk, keys.sk], ascending: true, as: PRecord.self)
+        let records = try await store.query(
+            indexName: nil,
+            keyConditions: [keys.pk, keys.sk],
+            filterConditions: [],
+            limit: nil,
+            ascending: true,
+            consistentRead: true,
+            as: PRecord.self
+        )
         return records.map(\.content)
     }
 

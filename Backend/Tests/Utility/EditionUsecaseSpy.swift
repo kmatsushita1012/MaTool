@@ -17,6 +17,9 @@ final class EditionUsecaseSpy: EditionUsecaseProtocol, @unchecked Sendable {
         },
         putActiveHandler: @escaping (Festival.ID, Edition.ID, UserRole) async throws -> ActiveEdition = { _, _, _ in
             throw TestError.unimplemented
+        },
+        deleteHandler: @escaping (Festival.ID, Int, UserRole) async throws -> Void = { _, _, _ in
+            throw TestError.unimplemented
         }
     ) {
         self.queryHandler = queryHandler
@@ -24,6 +27,7 @@ final class EditionUsecaseSpy: EditionUsecaseProtocol, @unchecked Sendable {
         self.getHandler = getHandler
         self.putHandler = putHandler
         self.putActiveHandler = putActiveHandler
+        self.deleteHandler = deleteHandler
     }
 
     private let queryHandler: (Festival.ID, UserRole) async throws -> EditionListResponse
@@ -31,6 +35,7 @@ final class EditionUsecaseSpy: EditionUsecaseProtocol, @unchecked Sendable {
     private let getHandler: (Festival.ID, Int, UserRole) async throws -> EditionPack
     private let putHandler: (Festival.ID, Int, EditionPack, UserRole) async throws -> EditionPack
     private let putActiveHandler: (Festival.ID, Edition.ID, UserRole) async throws -> ActiveEdition
+    private let deleteHandler: (Festival.ID, Int, UserRole) async throws -> Void
     private(set) var calls: [String] = []
 
     func query(festivalId: Festival.ID, user: UserRole) async throws -> EditionListResponse {
@@ -56,5 +61,10 @@ final class EditionUsecaseSpy: EditionUsecaseProtocol, @unchecked Sendable {
     func putActive(festivalId: Festival.ID, editionId: Edition.ID, user: UserRole) async throws -> ActiveEdition {
         calls.append("putActive")
         return try await putActiveHandler(festivalId, editionId, user)
+    }
+
+    func delete(festivalId: Festival.ID, year: Int, user: UserRole) async throws {
+        calls.append("delete")
+        try await deleteHandler(festivalId, year, user)
     }
 }

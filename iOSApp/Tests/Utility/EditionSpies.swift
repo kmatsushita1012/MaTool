@@ -9,6 +9,7 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
         case fetch
         case update
         case activate
+        case delete
     }
 
     enum Call: Equatable, Sendable {
@@ -17,6 +18,7 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
         case fetch(Festival.ID, Int)
         case update(Int, [Period.ID])
         case activate(Festival.ID, Edition.ID)
+        case delete(Festival.ID, Int)
     }
 
     private(set) var list: EditionListResponse
@@ -76,6 +78,16 @@ actor EditionDataFetcherSpy: EditionDataFetcherProtocol {
         return ActiveEdition(festivalId: festivalID, editionId: editionID)
     }
 
+    func delete(festivalID: Festival.ID, year: Int) async throws {
+        recorded.append(.delete(festivalID, year))
+        try checkFailure(.delete)
+        let deletedEditionID = list.editions.first(where: { $0.year == year })?.id
+        list = EditionListResponse(
+            editions: list.editions.filter { $0.year != year },
+            activeEditionId: list.activeEditionId == deletedEditionID ? nil : list.activeEditionId
+        )
+    }
+
     private func checkFailure(_ operation: Operation) throws {
         if let error = failures[operation] { throw error }
     }
@@ -104,6 +116,37 @@ actor ActivateEditionUseCaseSpy: ActivateEditionUseCaseProtocol {
         appState: Shared<AppState?>
     ) async throws -> EditionActivationResult {
         recordedCalls.append(Call(festivalID: festivalID, editionID: editionID))
+        if let failure { throw failure }
+        return response
+    }
+}
+
+actor DeleteEditionUseCaseSpy: DeleteEditionUseCaseProtocol {
+    struct Call: Equatable, Sendable {
+        let festivalID: Festival.ID
+        let year: Int
+        let wasActive: Bool
+    }
+
+    private let response: EditionDeletionResult
+    private let failure: AppError?
+    private var recordedCalls: [Call] = []
+
+    init(response: EditionDeletionResult, failure: AppError? = nil) {
+        self.response = response
+        self.failure = failure
+    }
+
+    func calls() -> [Call] { recordedCalls }
+
+    func callAsFunction(
+        festivalID: Festival.ID,
+        year: Int,
+        wasActive: Bool,
+        appState: Shared<AppState?>
+    ) async throws -> EditionDeletionResult {
+        _ = appState
+        recordedCalls.append(Call(festivalID: festivalID, year: year, wasActive: wasActive))
         if let failure { throw failure }
         return response
     }

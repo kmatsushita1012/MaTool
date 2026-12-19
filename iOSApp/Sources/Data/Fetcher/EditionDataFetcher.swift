@@ -7,6 +7,7 @@ protocol EditionDataFetcherProtocol: DataFetcher {
     func fetch(festivalID: Festival.ID, year: Int) async throws -> EditionPack
     func update(_ pack: EditionPack) async throws -> EditionPack
     func activate(festivalID: Festival.ID, editionID: Edition.ID) async throws -> ActiveEdition
+    func delete(festivalID: Festival.ID, year: Int) async throws
 }
 
 enum EditionDataFetcherKey: DependencyKey {
@@ -50,6 +51,13 @@ struct EditionDataFetcher: EditionDataFetcherProtocol {
         try await client.put(
             path: "/v1/festivals/\(festivalID)/active-edition",
             body: ActiveEditionUpdateForm(editionId: editionID),
+            accessToken: await getToken()
+        )
+    }
+
+    func delete(festivalID: Festival.ID, year: Int) async throws {
+        try await client.delete(
+            path: "/v1/festivals/\(festivalID)/editions/\(year)",
             accessToken: await getToken()
         )
     }
