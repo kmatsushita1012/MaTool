@@ -2,4 +2,5 @@
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
+python3 "$repo_root/scripts/swift_tools.py" format-staged
 exec "$repo_root/scripts/swift-check.sh" --staged

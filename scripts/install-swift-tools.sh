@@ -26,7 +26,7 @@ if [[ -n "$format_command" ]] && "$format_command" --version | grep -Fq "$SWIFT_
     ln -sf "$format_command" "$tool_bin/swift-format"
 else
     format_source="$tool_cache/swift-format-$SWIFT_FORMAT_TAG"
-    if [[ ! -d "$format_source/.git" ]]; then
+    if [[ ! -d "$format_source/.git" || ! -f "$format_source/Package.swift" ]]; then
         rm -rf "$format_source"
         git clone --depth 1 --branch "$SWIFT_FORMAT_TAG" https://github.com/swiftlang/swift-format.git "$format_source"
     fi

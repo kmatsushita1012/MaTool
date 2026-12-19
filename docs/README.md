@@ -171,13 +171,15 @@ macOS では固定バージョンの Swift と Xcode Command Line Tools、Linux 
 | コマンド | 内容 |
 | --- | --- |
 | `make format` | Backend・Shared・iOSApp の Swift ソース、テスト、Package.swift を整形 |
+| `make format-staged` | ステージ済み Swift ファイルを自動整形し、整形結果をステージ |
 | `make format-check` | Formatter の差分を検査 |
 | `make lint` | 固定ルールの SwiftLint を全対象へ実行 |
 | `make check` | リポジトリ規約、アーキテクチャ検査、検査器のテスト、SwiftLint、Formatter を実行 |
 | `make install-hooks` | この worktree の Git pre-commit hook を有効化 |
 
-pre-commit hook はステージ済みツリーだけに `make check` 相当の検査を実行します。部分ステージした変更も
-コミット内容のスナップショットで確認します。CI の `Swift quality checks` は全 PR で同じ検査を行い、
+pre-commit hook はステージ済み Swift ファイルを自動整形してから、ステージ済みツリーに `make check` 相当の
+検査を実行します。部分ステージした変更はステージ内容と作業ツリーを個別に整形し、未ステージの変更を保ちます。
+CI の `Swift quality checks` は全 PR で同じ検査を行い、
 変更パスに依存する既存テストジョブとは独立しています。main のブランチ保護ではこのチェックを必須にします。
 
 アーキテクチャ検査は Swift の字句構造を追跡し、レイヤー別の import・既知の型参照・呼び出し、

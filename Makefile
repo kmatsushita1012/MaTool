@@ -1,7 +1,10 @@
-.PHONY: format format-check lint check install-swift-tools install-hooks
+.PHONY: format format-staged format-check lint check install-swift-tools install-hooks
 
 format:
 	./scripts/swift-format.sh
+
+format-staged:
+	python3 scripts/swift_tools.py format-staged
 
 format-check:
 	./scripts/swift-format-check.sh
